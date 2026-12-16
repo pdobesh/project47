@@ -10,7 +10,9 @@ and stops the run with Agent.cancel(); a tool call it refuses never runs (cancel
     tool calls     the 9th tool call is refused (the output tool report_triage does not count)
     loop           the same tool with the same canonical JSON input, the third time
     malformed      input that does not match the tool's input schema: the first one gets one
-                   repair turn (the model sees why), the second ends the run; every one is counted
+                   repair turn (the model sees why), the second ends the run; every one is counted.
+                   Strands turns input that is not JSON into {}, which fails only on a required
+                   field, so core.check_tools refuses tools without one
     unknown tool   a tool name the agent was not given
     wall clock     90 s since the run started, from an injectable clock; core.py also starts a
                    timer, because a model call that hangs reaches no hook
