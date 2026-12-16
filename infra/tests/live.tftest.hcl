@@ -18,6 +18,7 @@ mock_provider "aws" {
 
 variables {
   cases_package = "tests/fixtures/package.placeholder"
+  live_package  = "tests/fixtures/package.placeholder"
 }
 
 run "kill_switch_is_on_and_only_true_or_false" {

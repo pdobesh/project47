@@ -4,6 +4,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 # tools/ is not a package; load the script as a module (dataclasses need it in sys.modules).
 SPEC = importlib.util.spec_from_file_location("apply_tool", Path(__file__).resolve().parent.parent / "apply.py")
 apply_tool = importlib.util.module_from_spec(SPEC)
@@ -116,9 +118,11 @@ def test_infra_of_this_repository_passes_the_guard():
     assert apply_tool.module_problems(apply_tool.ROOT / "infra") == []
 
 
-def test_infra_builds_the_cases_package_with_this_python_before_its_plan():
+def test_infra_builds_the_cases_and_live_packages_with_this_python_before_its_plan():
+    script = str(apply_tool.ROOT / "tools" / "package_lambda.py")
     assert apply_tool.package_commands("infra") == [
-        [sys.executable, str(apply_tool.ROOT / "tools" / "package_lambda.py"), "cases"]
+        [sys.executable, script, "cases"],
+        [sys.executable, script, "live"],
     ]
     assert apply_tool.package_commands("bootstrap") == []
 
@@ -128,14 +132,16 @@ def test_the_package_build_gets_no_aws_variable():
     assert apply_tool.package_env(env) == {"PATH": "p", "TF_IN_AUTOMATION": "1"}
 
 
-def test_the_infra_default_package_path_is_where_the_build_writes():
-    """infra/variables.tf reads ../build/lambda/rl-tool-cases.zip; package_lambda.py writes there."""
+@pytest.mark.parametrize("function", ["cases", "live"])
+def test_the_infra_default_package_paths_are_where_the_build_writes(function):
+    """infra/variables.tf reads ../build/lambda/rl-tool-<function>.zip; package_lambda.py writes there."""
     spec = importlib.util.spec_from_file_location("package_lambda_for_apply", apply_tool.ROOT / "tools" / "package_lambda.py")
     pkg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pkg)
-    default = (pkg.OUT_DIR / f"{pkg.FUNCTIONS['cases']}.zip").relative_to(apply_tool.ROOT).as_posix()
+    default = (pkg.OUT_DIR / f"{pkg.FUNCTIONS[function]}.zip").relative_to(apply_tool.ROOT).as_posix()
     variables = (apply_tool.ROOT / "infra" / "variables.tf").read_text(encoding="utf-8")
     assert f'default     = "../{default}"' in variables
+    assert function in apply_tool.MODULES["infra"]["packages"]
 
 
 def test_executable_inside_the_repository_is_refused(tmp_path, monkeypatch):

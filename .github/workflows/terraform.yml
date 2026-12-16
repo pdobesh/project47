@@ -4,6 +4,8 @@ name: terraform
 # request that touches it.
 # No AWS access of any kind (docs/adr/0001-no-aws-access-from-ci.md): the tests use a mocked provider.
 # The owner applies with tools/apply.py.
+# infra/'s tests also read the tool schema, the Cedar templates and their golden renders in gateway/,
+# so a change there runs them too.
 
 on:
   pull_request:
@@ -12,6 +14,9 @@ on:
       - "infra/**"
       - "infra-agent/**"
       - "agent/release.json"
+      - "gateway/tools.schema.json"
+      - "gateway/policies/**"
+      - "gateway/tests/rendered/**"
       - ".terraform-version"
       - ".github/workflows/terraform.yml"
   push:
@@ -21,6 +26,9 @@ on:
       - "infra/**"
       - "infra-agent/**"
       - "agent/release.json"
+      - "gateway/tools.schema.json"
+      - "gateway/policies/**"
+      - "gateway/tests/rendered/**"
       - ".terraform-version"
       - ".github/workflows/terraform.yml"
 

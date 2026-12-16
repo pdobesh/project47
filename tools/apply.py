@@ -12,7 +12,7 @@ What it does, in order:
      the lock file, a provisioner, or a module from a non-local source. `terraform plan` runs as the
      apply identity before you confirm anything, so this check and pull request review are the
      defence against malicious code, not the plan summary.
-  5. Builds the module's Lambda packages with tools/package_lambda.py (infra: the cases function),
+  5. Builds the module's Lambda packages with tools/package_lambda.py (infra: the cases and live functions),
      from this same checked checkout, so the zip that is applied is the merged code. The build runs
      without any AWS_* variable: it needs no AWS and never sees the apply profile.
      terraform init (backend from backend.hcl, lock file read-only) and plan into a plan file.
@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 MODULES = {
     "bootstrap": {"profile": "tf-admin", "outputs_after_apply": ["aws_config_snippet"], "packages": []},
-    "infra": {"profile": "rl-apply", "outputs_after_apply": [], "packages": ["cases"]},
+    "infra": {"profile": "rl-apply", "outputs_after_apply": [], "packages": ["cases", "live"]},
 }
 
 PLAN_FILE = "tfplan"

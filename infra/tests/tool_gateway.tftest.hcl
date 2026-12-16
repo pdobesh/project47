@@ -18,9 +18,10 @@ mock_provider "aws" {
 
 variables {
   cases_package = "tests/fixtures/package.placeholder"
+  live_package  = "tests/fixtures/package.placeholder"
 }
 
-run "gateway_is_iam_mcp_without_search_or_engine" {
+run "gateway_is_iam_mcp_without_search" {
   command = plan
 
   assert {
@@ -45,11 +46,12 @@ run "gateway_is_iam_mcp_without_search_or_engine" {
 
   assert {
     condition = (
-      length(output.gateway_settings.cases.gateway.policy_engine) == 0
+      length(output.gateway_settings.cases.gateway.policy_engine) == 1
+      && output.gateway_settings.cases.gateway.policy_engine[0].mode == "LOG_ONLY"
       && output.gateway_settings.cases.gateway.interceptors == 0
       && output.gateway_settings.cases.gateway.exception_level == null
     )
-    error_message = "Session A: no policy engine (decision C5), no interceptor, no debug detail in errors."
+    error_message = "Session B: the policy engine in LOG_ONLY (decision C5; tests/policies.tftest.hcl checks it), no interceptor, no debug detail in errors."
   }
 }
 

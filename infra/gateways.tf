@@ -1,5 +1,8 @@
-# The tool gateways (PLAN.md, Phase A5 and Session B). Phase A5: the cases gateway, IAM only (no
-# policy engine yet, decision C5). Session B adds the live gateway as a second instance.
+# The tool gateways (PLAN.md, Phase A5 and Session B), two instances of module tool-gateway.
+#   cases  Phase A5, IAM only. Phase B3 attaches the policy engine in var.cases_policy_mode
+#          (LOG_ONLY until the live matrix passes, decision C5).
+#   live   Phase B3. Created in ENFORCE with the engine attached: it denies every call until its
+#          own policies exist (policy_engine.tf), so it fails closed during its own creation.
 #
 # The roles come from bootstrap/ (decision I1). rl-apply cannot read IAM, so their ARNs are built here
 # from the account; tests/tool_gateway.tftest.hcl checks them against bootstrap/'s golden files.
@@ -22,5 +25,23 @@ module "cases_gateway" {
   environment       = { EVIDENCE_BUCKET = aws_s3_bucket.this["rl-evidence"].bucket }
   tools             = local.tools
   mcp_version       = var.mcp_version
+  policy_engine     = { arn = aws_bedrockagentcore_policy_engine.tools.policy_engine_arn, mode = var.cases_policy_mode }
+  tags              = local.tags
+}
+
+module "live_gateway" {
+  source = "./modules/tool-gateway"
+
+  name              = "rl-tools-live"
+  target_name       = "live"
+  gateway_role_arn  = "${local.role_arn_prefix}/rl-gateway-live"
+  function_name     = "rl-tool-live"
+  function_role_arn = "${local.role_arn_prefix}/rl-tool-live"
+  package           = var.live_package
+  handler           = "gateway.functions.live.handler.lambda_handler"
+  environment       = { EVIDENCE_BUCKET = aws_s3_bucket.this["rl-evidence"].bucket }
+  tools             = local.tools
+  mcp_version       = var.mcp_version
+  policy_engine     = { arn = aws_bedrockagentcore_policy_engine.tools.policy_engine_arn, mode = "ENFORCE" }
   tags              = local.tags
 }
