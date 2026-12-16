@@ -377,6 +377,45 @@ The laptop lock has 150 packages and the arm64 lock has 144. The laptop lock ins
 On this laptop, pytest needs `--basetemp` inside the repository, because its default folder in
 `%TEMP%` is not writable.
 
+A2 to A5 done on 2026-12-16 (branch `a2-a5-agent-core`). The new modules are `agent/model.py`,
+`agent/limits.py`, `agent/output.py` and `agent/core.py`. The tests are `agent/tests/test_model.py`
+and `agent/tests/test_core.py`, with the scripted model in `agent/tests/fake_model.py`. No file that
+Brief 6 A7 or B1 changes is touched. The API was checked against the installed Strands 1.69.0.
+Differences from the decisions above:
+- **A2.** `max_tokens` is 2000, not 800, and top-k is 1 (`additional_request_fields`). Brief 6's
+  first live run (2026-12-15) got `ModelErrorException` from Nova Lite with 800 and no top-k
+  (`agent/local.py`). The client's read timeout is 60 s, its connect timeout 10 s, and it makes at
+  most 2 attempts. `RL_REGION` must be `eu-north-1`. `RL_MODEL_ID` must be one foundation model ID:
+  no geo prefix, no ARN.
+- **A4.** The guard is a hook provider on `BeforeModelCallEvent`, `BeforeToolCallEvent` and
+  `AfterToolCallEvent`. It reads the wall clock from an injectable clock. A `threading.Timer` covers a
+  model call that hangs.
+- **A5, "never stops".** The text-only model ends with reason `structured_output` after 3 model
+  calls, not with `limit_turns`. Strands forces `report_triage` after a turn without a tool call, and
+  the 2 attempts run out first.
+- **A5, "malformed".** "Malformed" means input outside the tool's JSON schema. Strands turns tool
+  input that is not JSON into `{}`, so the schema check catches it.
+- **A5, output model.** `report_triage` is strict Pydantic (`extra="forbid"`, no type conversion).
+  Its enums and descriptions come from `rl_common.schema`, and a test compares the tool spec with
+  schema 2. `agent.answer.finalize` then checks schema 2 in full, the evidence IDs and policy P1.
+- **A5, "schema-valid escalate".** This means the final answer `rl_common.policy.ESCALATE`, as in
+  Brief 6. A full schema 2 escalate proposal cannot exist without evidence, because `unknown` needs at
+  least one evidence ID.
+- **A3, what moves on.**
+  - The `recorder` argument of `run_triage` waits for A7, which defines the record.
+  - Setting `source` stays with the tools that A6 builds.
+  - The new reason codes (`agent.limits.REASONS`) differ from Brief 5's (`evals/metrics.py`, for
+    example `budget_stops`). A6 maps them when `agent/local.py` moves to the core.
+- **Tests in CI.** `python.yml` runs Python 3.12 with `requirements-ci.txt`, which has neither
+  Strands nor Pydantic nor boto3. Like the live client test of Brief 6, the tests that need these
+  packages skip there: all of `test_core.py` and two tests of `test_model.py`. They run locally on
+  3.13 (667 tests pass) and, from A8 on, in `agent.yml`. A local copy of the CI environment
+  (Python 3.12, `requirements-ci.txt` only) gives 638 passed and 4 skipped.
+- **For O2 (telemetry).** When tool input is not JSON, Strands logs up to 200 characters of it at
+  WARNING (logger `strands.event_loop.streaming`). That is model output, so the Runtime must keep the
+  `strands` loggers out of its log stream, or raise their level above WARNING. The O2 canary test
+  covers it.
+
 **A5. Tests with a fake model, no AWS.** A scripted model provider with these cases; each test
 asserts the reason code, a schema-valid `escalate` and that no model or tool call follows the limit:
 
