@@ -238,16 +238,24 @@ def draft(data: bytes) -> dict:
 
 
 IMPORT_CHECK = """
-import os, sys
+import os, sys, sysconfig
 import runtime_app, agent.core, agent.model, agent.output, rl_common.schema
 for name in {packages!r}:
     __import__(name)
-root = os.path.realpath(os.getcwd())
+root = os.path.realpath(os.getcwd()) + os.sep
+# The interpreter's own library folders: modules such as _sysconfigdata_* live there but are not in
+# sys.stdlib_module_names. site-packages lies inside them and does not count as the library.
+paths = sysconfig.get_paths()
+stdlib = tuple(os.path.realpath(paths[key]) + os.sep for key in ("stdlib", "platstdlib"))
+installed = tuple(os.path.realpath(paths[key]) + os.sep for key in ("purelib", "platlib"))
+def from_zip_or_stdlib(path):
+    path = os.path.realpath(path)
+    return path.startswith(root) or (path.startswith(stdlib) and not path.startswith(installed))
 outside = sorted(
     name for name, module in list(sys.modules.items())
     if getattr(module, "__file__", None)
     and name.split(".")[0] not in sys.stdlib_module_names
-    and not os.path.realpath(module.__file__).startswith(root + os.sep)
+    and not from_zip_or_stdlib(module.__file__)
 )
 if outside:
     sys.exit("loaded from outside the zip: " + ", ".join(outside[:20]))
