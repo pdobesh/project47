@@ -1,10 +1,20 @@
-# Local runs against AWS: the agent and the MCP client of the tool gateways (Phase A6 on).
-# Never installed in CI, which has no AWS access and uses requirements-ci.txt.
+# The agent on the laptop and in CI: Python 3.13 (PLAN.md, A1 and P1). One universal lock for
+# Windows and Linux, compiled with uv (uv from requirements-uv.txt, in .tools/):
 #
-#   python -m piptools compile --generate-hashes --strip-extras --output-file=requirements-agent.txt requirements-agent.in
-#   py -3.12 -m venv .venv
+#   uv pip compile requirements-agent.in --universal --python-version 3.13 --generate-hashes \
+#       --exclude-newer <date> --output-file requirements-agent.txt
+#
+# --exclude-newer keeps releases of the last few days out (the series waits a few days before it
+# uses a new release); the date used is in the header of requirements-agent.txt.
+# The zip has its own, smaller lock: agent/requirements-runtime.in.
+#
+#   .tools/python/<cpython-3.13>/python.exe -m venv .venv
 #   .venv\Scripts\python.exe -m pip install --require-hashes -r requirements-agent.txt
 mcp-proxy-for-aws==2.0.1
+mcp==2.3.0
+strands-agents==1.69.0
+bedrock-agentcore==1.30.0
+aws-opentelemetry-distro==0.24.0
 boto3
 jsonschema
 pytest

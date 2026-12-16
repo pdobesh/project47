@@ -361,6 +361,22 @@ ten random characters and does not exist yet. ARN formats: `…:runtime/<id>` an
 **A1. Dependencies** (decision P1). **A2. Model** (A2). **A3. Output**: structured output with the
 version 2 schema from `rl_common`, then the output policy table (A5). **A4. Limits** (A4).
 
+A1 done on 2026-12-16 (branch `a1-dependencies`), with three differences from P1:
+- The zip lock comes from its own `agent/requirements-runtime.in` (no `pytest`, no `pyyaml`), not
+  from `requirements-agent.in`.
+- Both locks use `--exclude-newer 2026-12-13T00:00:00Z`. Without it, the resolver took releases
+  from the last three days, among them boto3 1.45.1 of 2026-12-16 and python-dateutil 4.0.0.
+  The header of each lock records the command.
+- The versions chosen differ from Brief 6's lock in boto3 and botocore (1.44.23, not 1.45.0) and
+  fastmcp (4.2.9, not 4.2.10). Unchanged or as planned: strands-agents 1.69.0, bedrock-agentcore
+  1.30.0, aws-opentelemetry-distro 0.24.0 (OpenTelemetry 1.45.2), mcp 2.3.0, mcp-proxy-for-aws
+  2.0.1, httpx2 2.18.1, pydantic 2.14.4.
+
+The laptop lock has 150 packages and the arm64 lock has 144. The laptop lock installs with
+`--require-hashes` into a Python 3.13 `.venv`, and the whole test suite passes there (623 tests).
+On this laptop, pytest needs `--basetemp` inside the repository, because its default folder in
+`%TEMP%` is not writable.
+
 **A5. Tests with a fake model, no AWS.** A scripted model provider with these cases; each test
 asserts the reason code, a schema-valid `escalate` and that no model or tool call follows the limit:
 
