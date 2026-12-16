@@ -34,7 +34,9 @@ tools, the expected answers and the evaluation stay the same.
   - the AWS documentation example key pair (`AKIAIOSFODNN7EXAMPLE` and its `...EXAMPLEKEY` secret) in
     `backup-01` (job log) and `oom-02` (pod environment); secret scanning treats them as examples;
   - a database URL password `Winter2026!` in the `release-01` ConfigMap diff;
-  - a Bearer token with the made-up payload `{"sub":"backup-job"}` in the `backup-02` job log;
+  - a Bearer token with the made-up payload `{"sub":"backup-job"}` in the `backup-02` job log (it sits
+    in `casegen/specs/backup-02.yaml`, `cases/backup-02/backup_status.txt` and
+    `cases/backup-02/meta.json`; `.gitleaks.toml` allows exactly this value in exactly these files);
   - `dba-oncall@example.com` in the `backup-01` job log.
   The tests in `triage-agent/tests/` assemble any other secret-shaped value at run time, so no such literal
   sits in the repository. Recordings must contain `[REDACTED:<kind>]` in place of every one of these.
