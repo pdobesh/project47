@@ -5,8 +5,9 @@ role (`rl-agent`), reads real evidence through the gateway of Brief 6 and return
 proposal. It has hard limits, a kill switch, traces and a named endpoint (`live`) that is pinned to
 one version and can be rolled back. It still only reads and proposes.
 
-Status: planning. Working folder: `C:\pokusy\project47` (only this file, no git repository yet).
-Repository: not created yet. Planned: `pdobesh/project47`, **public**, same rules as `project45`.
+Status: Session A started on 2026-12-16 (owner's go-ahead). Phase 0: the tree is a copy of
+`project46` at `6a35da8` (commit `ba1c969`), branch `phase-0-skeleton`. Working folder:
+`C:\pokusy\project47`. Repository: not created yet. Planned: `pdobesh/project47`, **public**, same rules as `project45`.
 Owner decision 2026-12-14: the zip upload and `terraform apply` run in GitHub Actions. Since
 2026-12-16 this plan does that with GitHub OIDC and no stored AWS credential (D1): the account has
 had an OIDC provider since 2026-12-14, and Brief 5b runs Terraform in Actions with it. Names, roles,
@@ -199,7 +200,11 @@ The AI never does these.
 - [ ] Create the public repository `pdobesh/project47` with the `project45` settings: ruleset `main-protection`, read-only `GITHUB_TOKEN`, Actions may not create or approve pull requests, secret scanning and push protection, fork runs need approval, SHA pinning required. Actions allow-list: GitHub-owned actions and `hashicorp/setup-terraform@*` (jobs without AWS only, as in Brief 6). No `aws-actions/*`.
 - [ ] Set the repository secret `ACCOUNT_ID`, the only secret.
 - [ ] Create the environment `prod`: required reviewer = owner, admins cannot bypass, deployment branches `main` only, wait timer 0.
-- [ ] In WSL (`Ubuntu-24.04`): install `uv`. On the laptop: Python 3.13 next to 3.12 (`uv python install 3.13`).
+- [ ] Recommended, from the security review of 2026-12-16: clean up the leftovers of the private repository `aws_devops`. These are three IAM users under `/ci/` (`gha-plan`, `gha-apply`, `gha-push`), each with an active access key stored as a GitHub secret. Its environments have no required reviewer, admins can bypass them, and `allowed_actions` is `all`. `gha-apply` assumes `github-actions-apply` with `AdministratorAccess`, which reaches around every `rl-*` role. Its key was last used on 2026-11-19. `gha-plan` (`ReadOnlyAccess`, so it reads every state file in the shared bucket) is still used every night by the scheduled `terraform-drift` workflow.
+  1. Deactivate, then delete, the keys of `gha-apply` and `gha-push` (as `tf-admin`, or in the console).
+  2. Decide on the drift job: either stop its schedule and delete the `gha-plan` key, or move `aws_devops` to OIDC like `project42`.
+  3. Delete the `AWS_*` secrets and the environments `production` and `ecr-push` in `aws_devops`, then the users and the roles `github-actions-*` (with a `terraform destroy` of its `bootstrap/`, or by hand if that state is not used any more).
+  4. Optional: archive the repository, and destroy the leftover infrastructure of `cviceni/04` and `cviceni/07` if nothing uses it.
 
 ### Before Session B
 - [ ] Brief 6 finished: live gateway, `rl-agent`, kill switch parameter, Transaction Search.
@@ -311,6 +316,21 @@ jobs, `ACCOUNT_ID` the only secret, no `pull_request_target`, no token or secret
 `set -x`) and keeps blocking any secret named `AWS*`. `agent.yml` and the `check` job of
 `terraform.yml`. The jobs that assume a role are written in Session A and merged in B1, once the
 roles exist. The state move of D7 waits for the end of Brief 6.
+
+Done differently on 2026-12-16, because the copy was taken before Brief 6 ended:
+- `bootstrap/`, `infra/`, `gateway/` and `tools/` keep the name `project46` (state keys, tags, runbook
+  URLs) until the state move, so the later Brief 6 commits apply without conflicts. `CLAUDE.md` and
+  the README head say `project47` now.
+- The security agent already has the OIDC rules of Brief 5b's agent, but they apply only once
+  ADR 0007 is `accepted`. That happens in the pull request with the first job that assumes a role
+  (B1). Until then, the Brief 6 rule holds: no AWS access from CI. The agent also checks the
+  account context (its section F): IAM users with access keys, the roles they can assume, OIDC
+  trusts, and AWS secrets in the owner's other repositories. Its first run, on 2026-12-16 before
+  the repository existed, found nothing in the tree or the history, and its warnings are the
+  `aws_devops` leftovers in section 4.
+- `uv` and Python 3.13 are installed by Claude into the gitignored folder `.tools/` of this
+  repository, not system-wide: `uv` from a hash-pinned requirements file, Python 3.13 by
+  `uv python install` with `UV_PYTHON_INSTALL_DIR=.tools/python`.
 
 **Checkpoint:** the repository exists with the ruleset and the environment `prod`; the first pull
 request is merged; `python.yml`, `agent.yml` and `terraform.yml` are green; Claude has read
@@ -590,6 +610,7 @@ Answers are not written here. The table in section 1 and the run records are the
 | 34 | The kill switch is read with a cache of up to 10 s in the live tool. | K1: the test records the cache, and the measured time is read against it. |
 | 35 | The OIDC provider belongs to `projekt41`; if it is removed or changed, every pipeline here fails. | The data source fails loudly in the first plan. Break-glass (D3) still works. Moving the provider is out of scope, as in Brief 5b. |
 | 36 | The node tag of Brief 3 (`Project = project43`) and the target of the live tool (`Project = aws-reliability-lab`) differ. | Section 2: one of them changes before B4; `selfcheck` then shows `no_target` only while the node is off. |
+| 37 | A long-lived key elsewhere in the account reaches around the `rl-*` roles. The admin key of `aws_devops` behind a GitHub secret is one stolen `gh` token away, because the token on this laptop can push a workflow to any of the owner's repositories. | Section 4: the `aws_devops` cleanup. The security agent's section F lists every IAM user with an active key, and the roles that user can assume, on each run. |
 
 ---
 

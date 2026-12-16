@@ -2,6 +2,10 @@
 
 Date: 2026-12-13. Status: accepted.
 
+In project47: superseded for the deploy of `infra-agent/` and the agent zip only, by
+`0007-oidc-deploy-of-the-agent.md` (proposed). The premise "no OIDC provider" no longer holds since
+2026-12-14.
+
 ## Context
 
 Brief 5 says GitHub Actions cannot reach AWS in this account and points to
