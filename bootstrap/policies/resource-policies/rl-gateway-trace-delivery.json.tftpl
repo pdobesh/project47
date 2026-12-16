@@ -1,0 +1,25 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "GatewayTraceDeliveryWrite",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "delivery.logs.amazonaws.com"
+      },
+      "Action": "xray:PutTraceSegments",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceAccount": "${account_id}"
+        },
+        "ForAllValues:ArnLike": {
+          "logs:LogGeneratingResourceArns": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:gateway/rl-tools-*"
+        },
+        "ArnLike": {
+          "aws:SourceArn": "arn:${partition}:logs:${region}:${account_id}:delivery-source:rl-*"
+        }
+      }
+    }
+  ]
+}

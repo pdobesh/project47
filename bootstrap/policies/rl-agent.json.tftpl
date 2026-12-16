@@ -1,0 +1,52 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeOneModel",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:${partition}:bedrock:${region}::foundation-model/${model_id}"
+    },
+    {
+      "Sid": "InvokeBothGateways",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:InvokeGateway",
+      "Resource": [
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:gateway/rl-tools-cases-*",
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:gateway/rl-tools-live-*"
+      ]
+    },
+    {
+      "Sid": "RuntimeLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:/aws/bedrock-agentcore/runtimes/${agent_runtime}-*:log-stream:*"
+    },
+    {
+      "Sid": "TraceSegments",
+      "Effect": "Allow",
+      "Action": "xray:PutTraceSegments",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "${region}"
+        }
+      }
+    },
+    {
+      "Sid": "AgentCoreMetricsOnly",
+      "Effect": "Allow",
+      "Action": "cloudwatch:PutMetricData",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "${region}",
+          "cloudwatch:namespace": "bedrock-agentcore"
+        }
+      }
+    }
+  ]
+}

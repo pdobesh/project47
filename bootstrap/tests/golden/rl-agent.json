@@ -1,0 +1,83 @@
+{
+  "exclusive_inline": [
+    "rl-agent"
+  ],
+  "inline_policies": {
+    "rl-agent": {
+      "Statement": [
+        {
+          "Action": "bedrock:InvokeModel",
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock:eu-north-1::foundation-model/amazon.nova-lite-v1:0",
+          "Sid": "InvokeOneModel"
+        },
+        {
+          "Action": "bedrock-agentcore:InvokeGateway",
+          "Effect": "Allow",
+          "Resource": [
+            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-cases-*",
+            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-live-*"
+          ],
+          "Sid": "InvokeBothGateways"
+        },
+        {
+          "Action": [
+            "logs:CreateLogStream",
+            "logs:PutLogEvents"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/bedrock-agentcore/runtimes/rl_agent-*:log-stream:*",
+          "Sid": "RuntimeLogs"
+        },
+        {
+          "Action": "xray:PutTraceSegments",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "eu-north-1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "TraceSegments"
+        },
+        {
+          "Action": "cloudwatch:PutMetricData",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "eu-north-1",
+              "cloudwatch:namespace": "bedrock-agentcore"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "AgentCoreMetricsOnly"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "managed_policy_arns": [],
+  "max_session_duration": 3600,
+  "path": "/rl/",
+  "trust_policy": {
+    "Statement": [
+      {
+        "Action": "sts:AssumeRole",
+        "Condition": {
+          "ArnLike": {
+            "aws:SourceArn": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-*"
+          },
+          "StringEquals": {
+            "aws:SourceAccount": "111122223333"
+          }
+        },
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "bedrock-agentcore.amazonaws.com"
+        },
+        "Sid": "AgentCoreRuntime"
+      }
+    ],
+    "Version": "2012-10-17"
+  }
+}

@@ -23,13 +23,15 @@ and the cases are uploaded (Phases A0 to A3). The cases gateway is deployed: its
 (Phase A4) and the module `tool-gateway` with one gateway and one target (Phase A5). The MCP client
 lists its tools and calls one as `rl-triage`, and an identity without `InvokeGateway` is refused
 (Phase A6). The triage agent reads its evidence and runbooks through the cases gateway and gives a
-version 2 proposal (Phase A7). The plan's status line has the details.
+version 2 proposal (Phase A7). Session B starts with the second permissions pull request: the live
+tool, live gateway and agent roles, and Transaction Search (Phase B1, applied by the owner). The
+plan's status line has the details.
 
 | Path | What |
 |---|---|
-| `bootstrap/` | Every IAM role of the brief, applied by the owner as the admin identity |
+| `bootstrap/` | Every IAM role of the brief, and the account-wide observability settings (`observability.tf`: Transaction Search, delivery resource policies), applied by the owner as the admin identity |
 | `bootstrap/policies/` | One policy template per role, and why each pattern is what it is |
-| `bootstrap/tests/` | Mocked-provider tests and the golden file of every role |
+| `bootstrap/tests/` | Mocked-provider tests, the golden file of every role and of every resource policy (`golden/resource-policies/`) |
 | `infra/` | The lab's resources, applied by the owner as `rl-apply`: the evidence and artifacts buckets (golden files in `infra/tests/golden/`) and the cases gateway (`gateways.tf`) |
 | `infra/modules/tool-gateway/` | One gateway (`AWS_IAM`, MCP), its Lambda target, the function and its log group; used once per gateway |
 | `gateway/` | The tool schema (`tools.schema.json`), the tool functions (`functions/`), stand-in alert rules and runbooks, and their tests |
@@ -53,13 +55,16 @@ version 2 proposal (Phase A7). The plan's status line has the details.
 | `rl-triage` | the owner's read-only user | invoke Nova Lite; invoke the cases gateway, nothing else |
 | `rl-tool-cases` | Lambda | read `cases/*` in the evidence bucket |
 | `rl-gateway-cases` | AgentCore, for its own gateway only | invoke `rl-tool-cases`, ask the policy engine |
+| `rl-tool-live` | Lambda | read the kill switch; send the document `rl-evidence` to instances tagged `Project = aws-reliability-lab` and read its result; write `live/*` in the evidence bucket |
+| `rl-gateway-live` | AgentCore, for its own gateway only | invoke `rl-tool-live`, ask the policy engine |
+| `rl-agent` | AgentCore Runtime, for the runtime `rl_agent-*` only (Brief 7) | invoke Nova Lite; invoke both gateways; its own logs, trace segments and metrics in the namespace `bedrock-agentcore` |
 
 ## Checks without AWS (CI and local)
 
 ```powershell
 cd bootstrap
 terraform init -backend=false
-terraform test                     # golden files, wildcard rules, trust policies
+terraform test                     # golden files of roles and resource policies, wildcard rules, trust policies
 cd ..\infra
 terraform init -backend=false
 terraform test                     # bucket golden files, TLS and key rules; gateway, target and function settings

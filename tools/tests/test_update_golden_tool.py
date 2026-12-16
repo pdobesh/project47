@@ -26,6 +26,17 @@ def test_reads_rendered_roles_from_the_failing_assertion():
     assert update_golden.rendered_roles(lines) == {"rl-triage": {"path": "/"}}
 
 
+def test_resource_policies_have_their_own_marker():
+    lines = [
+        diagnostic('Rendered roles differ: rl-agent. Rendered: {"rl-agent": {"path": "/rl/"}}'),
+        diagnostic('Rendered resource policies differ from their golden files: rl-transaction-search. '
+                   'Rendered resource policies: {"rl-transaction-search": {"service": "logs"}}'),
+    ]
+    assert update_golden.rendered_roles(lines) == {"rl-agent": {"path": "/rl/"}}
+    assert update_golden.rendered_roles(lines, "Rendered resource policies: ") == {"rl-transaction-search": {"service": "logs"}}
+    assert set(update_golden.MARKERS.values()) == {"", "resource-policies"}
+
+
 def test_golden_path_accepts_a_role_name(tmp_path):
     assert update_golden.golden_path(tmp_path, "rl-gateway-cases") == (tmp_path / "rl-gateway-cases.json").resolve()
 
