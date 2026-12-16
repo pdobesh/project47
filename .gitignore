@@ -64,3 +64,6 @@ credentials*
 .idea/
 Thumbs.db
 .DS_Store
+
+# Project-local tools (uv, Python 3.13), installed by PLAN.md Phase 0
+.tools/

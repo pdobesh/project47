@@ -1,10 +1,24 @@
-# project46 — Tool gateway with policy
+# project47 — Live triage agent on AgentCore Runtime
+
+The triage agent runs on Amazon Bedrock AgentCore Runtime under its own role, reads evidence through
+the tool gateway of Brief 6 and returns a version 2 proposal. It has hard limits, a kill switch,
+traces and a named endpoint `live` that is pinned to one version and can be rolled back. It still
+only reads and proposes. The plan and all decisions are in [PLAN.md](PLAN.md). Status: Session A
+(the agent as code, no apply) has started.
+
+This tree started as a copy of [project46](https://github.com/pdobesh/project46) (Brief 6, tool
+gateway with policy) at `6a35da8`. Everything below this line is the README of Brief 6 as it was
+then, and it describes what this repository inherits.
+
+---
+
+## Brief 6 — Tool gateway with policy
 
 The triage agent's read-only evidence tools move behind two Amazon Bedrock AgentCore Gateways and are
 served as MCP tools. IAM decides which identity reaches which gateway; a Cedar policy decides which tool
 inputs are allowed. Both controls sit outside the model. Region `eu-north-1`, AWS Free plan account.
 
-The plan and all decisions are in [PLAN.md](PLAN.md). Status: `bootstrap/` and `infra/` are applied
+The plan of Brief 6 is in project46. Status at the copy: `bootstrap/` and `infra/` are applied
 and the cases are uploaded (Phases A0 to A3). The cases gateway is deployed: its tool function
 (Phase A4) and the module `tool-gateway` with one gateway and one target (Phase A5). The MCP client
 lists its tools and calls one as `rl-triage`, and an identity without `InvokeGateway` is refused

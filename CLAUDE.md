@@ -1,6 +1,10 @@
-# project46
+# project47
 
-Learning project "Brief 6: Tool gateway with policy". The plan, phases and decisions are in PLAN.md.
+Learning project "Brief 7: Live triage agent on AgentCore Runtime". The plan, phases and decisions
+are in PLAN.md. The tree started as a copy of `pdobesh/project46` (Brief 6) at `6a35da8`. Brief 6
+work still lands in project46 until that brief ends; it is brought over in one pull request
+(PLAN.md, section 2, "Order"). Until the state move of PLAN.md decision D7, nothing in `bootstrap/`
+or `infra/` is applied from this repository, and those roots keep the name `project46`.
 
 This repository is **public**. Every commit on every branch is published and stays in history.
 
@@ -8,8 +12,8 @@ This repository is **public**. Every commit on every branch is published and sta
 
 - Run the `public-repo-security` subagent (`.claude/agents/public-repo-security.md`):
   - before every `git push`, on the commits being pushed and the working tree;
-  - before a commit that touches `.github/workflows/`, `bootstrap/`, `infra/`, `gateway/policies/`,
-    recordings, `.gitignore` or this file;
+  - before a commit that touches `.github/workflows/`, `bootstrap/`, `infra/`, `infra-agent/`,
+    `gateway/policies/`, recordings, `results/`, `.gitignore` or this file;
   - after a change to the GitHub repository settings (ruleset, Actions permissions).
 - Verdict BLOCK: do not commit or push. Tell the owner every BLOCK finding and propose the fix.
 - Verdict WARN: tell the owner the findings and push only after the owner agrees.
@@ -44,7 +48,12 @@ This repository is **public**. Every commit on every branch is published and sta
 - Every tool result is cut, redacted and hashed inside the function, before it is returned.
 - An expected error is returned as `{"error", "retryable"}`; a tool function never raises for it.
 - A violation (schema, evidence ID, unknown tool, step or token budget, policy) ends as `escalate`.
-  Never "repair" a model answer into a valid one.
+  Never "repair" a model answer into a valid one. The one exception is the brief's: a malformed
+  tool call from Nova Lite gets one repair turn, then escalates, and the event is counted.
+- The agent gets no write tool, and it only reads and proposes.
+- Nothing reaches telemetry (spans, logs, metrics) that is not on the allow-list in
+  `agent/telemetry.py`: no evidence text, no prompt, no model answer.
+- The agent zip is built only on Linux (WSL or the `ubuntu-24.04-arm` runner), never in PowerShell.
 
 ## AWS
 
@@ -52,8 +61,10 @@ This repository is **public**. Every commit on every branch is published and sta
   uses it for checks and for `terraform plan -lock=false` of `bootstrap/`, and `rl-plan` (once it
   exists) for `infra/`. The owner's identity for every write is `tf-admin`.
 - Owner-only, never Claude: `terraform apply`, `tools/apply.py`, `tools/probe_ai.py`, the profiles
-  `tf-admin` and `rl-apply`, changes to `~/.aws/config`, the AWS console. `.claude/settings.json`
-  denies these commands.
+  `tf-admin`, `rl-apply` and `rl-operator`, `tools/triage.py` and `tools/agent_switch.py` against
+  the live endpoint, changes to `~/.aws/config`, the AWS console. On GitHub: approving a deployment
+  in the environment `prod`, secrets, variables, environments, rulesets and repository settings.
+  `.claude/settings.json` denies these commands.
 - Claude never reads `~/.aws/credentials`, never prints a key or an `AWS_*` credential variable and
   never runs `aws configure`; `.claude/settings.json` denies these too. To see which identity a
   profile is, Claude calls `sts get-caller-identity`.
@@ -63,8 +74,11 @@ This repository is **public**. Every commit on every branch is published and sta
   `WSLENV=AWS_PROFILE AWS_PROFILE=<profile> terraform.exe ...`. Never `export` an admin profile.
 - Claude may make single test calls as `rl-triage` (smoke test, one case). A full live run or the live
   decision matrix is started only when the owner asks.
-- CI has **no** AWS access: no OIDC (the Free plan SCP forbids an OIDC provider), no `id-token: write`,
-  no AWS secrets or variables (`docs/adr/0001-no-aws-access-from-ci.md`).
+- CI has **no** AWS access today: no `id-token: write`, no AWS secrets or variables
+  (`docs/adr/0001-no-aws-access-from-ci.md`). From Session B, ADR 0007 allows exactly one exception:
+  the `plan`, `apply` and `publish` jobs of `terraform.yml` and `release.yml` assume
+  `rl-ci-agent-plan` or `rl-ci-agent-deploy` through GitHub OIDC, for `infra-agent/` and the agent
+  zip only. No AWS secret, ever. The OIDC provider belongs to `projekt41` and is only read here.
 
 ## Conventions
 
@@ -74,9 +88,11 @@ This repository is **public**. Every commit on every branch is published and sta
   new commits' author emails.
 - Repository files are written in English.
 - Region `eu-north-1` only (the account's SCP allows no other).
-- Tags: `Project = aws-reliability-lab`, `Repo = project46`, `ManagedBy = <root module>`. AgentCore
-  gateway targets and policies take no tags: that is the one exception.
-- Python 3.12. On Windows, call AWS from Python with boto3, not with JSON arguments to `aws`.
+- Tags: `Project = aws-reliability-lab`, `Repo = project47` (`project46` in `bootstrap/` and `infra/`
+  until the state move), `ManagedBy = <root module>`. AgentCore gateway targets and policies take no
+  tags: that is the one exception.
+- Python 3.12 for the Lambda functions and the tools; Python 3.13 for the agent, its tests and the
+  Runtime (PLAN.md, A1). On Windows, call AWS from Python with boto3, not with JSON arguments to `aws`.
 - Terraform version pinned in `.terraform-version`; every `.terraform.lock.hcl` is committed with hashes
   for `windows_amd64` and `linux_amd64`.
 - Owner-only steps in PLAN.md are not done by Claude unless the owner asks.
