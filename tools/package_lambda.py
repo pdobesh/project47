@@ -1,11 +1,13 @@
 """Build the zip of a tool function (decision T5).
 
     python tools/package_lambda.py cases                    # writes build/lambda/rl-tool-cases.zip
+    python tools/package_lambda.py live                     # writes build/lambda/rl-tool-live.zip
     python tools/package_lambda.py cases --out other.zip
 
 The zip keeps the repository layout, so the handler finds its files the same way in a test and in
-Lambda (handler gateway.functions.cases.handler.lambda_handler). It holds:
-  gateway/__init__.py  gateway/functions/__init__.py  gateway/functions/tool_input.py
+Lambda (handler gateway.functions.<function>.handler.lambda_handler). It holds:
+  gateway/__init__.py  gateway/functions/__init__.py
+  gateway/functions/common.py  gateway/functions/tool_input.py
   gateway/functions/<function>/__init__.py  gateway/functions/<function>/handler.py
   gateway/tools.schema.json
   gateway/runbook_map.json      built now by tools/build_runbook_map.py from the sample rules
@@ -38,7 +40,7 @@ for folder in (REPO, TOOLS):  # run as a script, or loaded by path from a test
 
 import build_runbook_map  # noqa: E402
 
-FUNCTIONS = {"cases": "rl-tool-cases"}  # function folder -> Lambda function name
+FUNCTIONS = {"cases": "rl-tool-cases", "live": "rl-tool-live"}  # function folder -> Lambda function name
 OUT_DIR = REPO / "build" / "lambda"
 RUNBOOK_MAP = "gateway/runbook_map.json"
 DATE_TIME = (1980, 1, 1, 0, 0, 0)
@@ -57,6 +59,7 @@ def sources(function: str) -> list[str]:
     names = [
         "gateway/__init__.py",
         "gateway/functions/__init__.py",
+        "gateway/functions/common.py",
         "gateway/functions/tool_input.py",
         f"gateway/functions/{function}/__init__.py",
         f"gateway/functions/{function}/handler.py",

@@ -25,6 +25,7 @@ EXPECTED = [
     "gateway/functions/__init__.py",
     "gateway/functions/cases/__init__.py",
     "gateway/functions/cases/handler.py",
+    "gateway/functions/common.py",
     "gateway/functions/tool_input.py",
     "gateway/runbook_map.json",
     "gateway/tools.schema.json",
@@ -94,6 +95,33 @@ def test_the_packed_handler_runs_alone_without_third_party_packages(built, tmp_p
     assert "`rerun_backup_job`" in body["text"]
 
 
+def test_the_live_zip_holds_the_live_function_and_not_the_cases_one():
+    names = sorted(pkg.entries("live"))
+    assert names == sorted(n.replace("/cases/", "/live/") for n in EXPECTED)
+    assert pkg.FUNCTIONS["live"] == "rl-tool-live"
+
+
+def test_the_packed_live_handler_runs_alone_and_without_boto3_refuses_every_call(tmp_path):
+    """Unpacked alone with boto3 blocked, the live handler imports, but it cannot read the kill switch:
+    a read error means disabled (decision K1), so it fails closed instead of raising."""
+    with zipfile.ZipFile(io.BytesIO(pkg.build_zip("live"))) as archive:
+        archive.extractall(tmp_path)
+    code = (
+        "import json, sys\n"
+        "from types import SimpleNamespace as NS\n"
+        f"sys.path.insert(0, {str(tmp_path)!r})\n"
+        "for blocked in ('jsonschema', 'yaml', 'boto3', 'botocore'):\n"
+        "    sys.modules[blocked] = None\n"
+        "from gateway.functions.live.handler import lambda_handler\n"
+        "ctx = NS(client_context=NS(custom={'bedrockAgentCoreToolName': 'live___get_runbook'}),\n"
+        "         invoked_function_arn='arn:aws:lambda:eu-north-1:111122223333:function:rl-tool-live')\n"
+        "print(json.dumps(lambda_handler({'source': 'live', 'alert': 'DatabaseBackupStale'}, ctx)))\n"
+    )
+    done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, check=False, cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout.strip().splitlines()[-1]) == {"error": "agent disabled", "retryable": False}
+
+
 @pytest.mark.parametrize(
     "source, message",
     [
@@ -133,6 +161,6 @@ def test_main_writes_the_zip_and_prints_its_hash(tmp_path, capsys):
 
 def test_an_unknown_function_is_refused():
     with pytest.raises(pkg.PackageError, match="unknown function"):
-        pkg.sources("live")
+        pkg.sources("shell")
     with pytest.raises(SystemExit):
-        pkg.main(["live"])
+        pkg.main(["shell"])
