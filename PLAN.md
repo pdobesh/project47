@@ -201,10 +201,10 @@ The AI never does these.
 - [ ] Set the repository secret `ACCOUNT_ID`, the only secret.
 - [ ] Create the environment `prod`: required reviewer = owner, admins cannot bypass, deployment branches `main` only, wait timer 0.
 - [ ] Recommended, from the security review of 2026-12-16: clean up the leftovers of the private repository `aws_devops`. These are three IAM users under `/ci/` (`gha-plan`, `gha-apply`, `gha-push`), each with an active access key stored as a GitHub secret. Its environments have no required reviewer, admins can bypass them, and `allowed_actions` is `all`. `gha-apply` assumes `github-actions-apply` with `AdministratorAccess`, which reaches around every `rl-*` role. Its key was last used on 2026-11-19. `gha-plan` (`ReadOnlyAccess`, so it reads every state file in the shared bucket) is still used every night by the scheduled `terraform-drift` workflow.
-  1. Deactivate, then delete, the keys of `gha-apply` and `gha-push` (as `tf-admin`, or in the console).
-  2. Decide on the drift job: either stop its schedule and delete the `gha-plan` key, or move `aws_devops` to OIDC like `project42`.
-  3. Delete the `AWS_*` secrets and the environments `production` and `ecr-push` in `aws_devops`, then the users and the roles `github-actions-*` (with a `terraform destroy` of its `bootstrap/`, or by hand if that state is not used any more).
-  4. Optional: archive the repository, and destroy the leftover infrastructure of `cviceni/04` and `cviceni/07` if nothing uses it.
+  - [x] 2026-12-16, owner's choice: `aws_devops` moved to OIDC (its pull request 7). Its three roles trust only GitHub OIDC tokens with exact claims; the users `gha-*` and their keys are deleted. The plan check of the pull request and a manual drift run on `main` logged in through OIDC.
+  - [ ] Delete the six `AWS_*` secrets in `aws_devops` (repository, environments `production` and `ecr-push`). They no longer open anything, because the keys are deleted.
+  - [ ] Decide on `github-actions-apply` (`AdministratorAccess`): anyone who can push to `main` of `aws_devops` still reaches it, because a private repository on the Free plan cannot require a reviewer. Delete it if `cviceni/04` and `cviceni/07` are finished.
+  - [ ] Optional: `cviceni/04` and `cviceni/07` are not deployed (their plans create everything), so the nightly drift job comments on issues 5 and 6 every day. Remove them from the drift matrix, or archive the repository.
 
 ### Before Session B
 - [ ] Brief 6 finished: live gateway, `rl-agent`, kill switch parameter, Transaction Search.
@@ -610,7 +610,7 @@ Answers are not written here. The table in section 1 and the run records are the
 | 34 | The kill switch is read with a cache of up to 10 s in the live tool. | K1: the test records the cache, and the measured time is read against it. |
 | 35 | The OIDC provider belongs to `projekt41`; if it is removed or changed, every pipeline here fails. | The data source fails loudly in the first plan. Break-glass (D3) still works. Moving the provider is out of scope, as in Brief 5b. |
 | 36 | The node tag of Brief 3 (`Project = project43`) and the target of the live tool (`Project = aws-reliability-lab`) differ. | Section 2: one of them changes before B4; `selfcheck` then shows `no_target` only while the node is off. |
-| 37 | A long-lived key elsewhere in the account reaches around the `rl-*` roles. The admin key of `aws_devops` behind a GitHub secret is one stolen `gh` token away, because the token on this laptop can push a workflow to any of the owner's repositories. | Section 4: the `aws_devops` cleanup. The security agent's section F lists every IAM user with an active key, and the roles that user can assume, on each run. |
+| 37 | A long-lived key elsewhere in the account reaches around the `rl-*` roles. The admin key of `aws_devops` behind a GitHub secret is one stolen `gh` token away, because the token on this laptop can push a workflow to any of the owner's repositories. | Section 4: `aws_devops` moved to OIDC on 2026-12-16 and its CI users and keys are gone; its admin role remains reachable through its `main`. The security agent's section F lists every IAM user with an active key, and the roles that user can assume, on each run. |
 
 ---
 
