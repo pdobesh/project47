@@ -14,8 +14,8 @@ What it rewrites. Each file gets "schema_version": 2, so a second run finds noth
   take their schema 2 names. Final answers and violations are not recomputed.
 
 What it leaves alone: the recordings in recordings/v1/. They are what the model said. They cannot be
-replayed, because the request hash covers the tools and the tools changed; Phase A7 records one new
-run through the gateway.
+replayed, because the request hash covers the tools and the tools changed; the first evaluation through
+the gateway (after Phase A7) records new ones.
 
 evidence_refs -> evidence_ids, without repairing anything (CLAUDE.md: never repair a model answer).
 The recorded tool text is the case evidence. A reference becomes the evidence ID that the schema 2

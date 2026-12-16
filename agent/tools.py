@@ -1,40 +1,57 @@
-"""The tools of the local loop: five read-only evidence tools and report_triage.
+"""The tools of the agent loop: the two tools of the cases gateway and report_triage (Phase A7).
 
-Every evidence tool takes no input and returns the success body of decision S4 as JSON text,
-{"text", "evidence_id", "truncated"}, for the current case (agent.corpus: redacted, cut, hashed).
-Nothing else is reachable: no commands, no files, no network, no write. A request for any other tool
-name ends the run as escalate (agent.local). Phase A7 replaces the five tools with `get_evidence`
-and `get_runbook` behind the cases gateway; the result body stays the same.
+The model sees `get_evidence` (profile, optional pod) and `get_runbook` (alert), taken from
+gateway/tools.schema.json without `source` (decisions T3, S3). The code writes
+`source = "case:<number>"` into every call, over whatever the model sent, so the model never
+chooses where evidence comes from and never sees the case number. Nothing else is reachable: a
+request for any other tool name ends the run as escalate (agent.local).
 
-`EvidenceTools.returned` maps each tool that was run to the evidence ID it returned, which is what
-the evidence ID check (decision S2) compares the answer against.
+Two backends answer a call with the same body:
+
+- GatewayTools  the cases gateway over MCP (agent.mcp_client), every request signed as the profile.
+                Live runs.
+- LocalGateway  the checks, files and preparation of the cases Lambda on the repository's cases/
+                tree and runbooks. Replay, tests and offline runs. A test compares it with the
+                handler for every case, profile and alert, so a replay of a gateway run sends the
+                model the same text.
+
+ToolRunner, one per run, sends the calls and checks every answer:
+- a success must be exactly {text, evidence_id, truncated}, with evidence_id the sha256 of text (S2);
+- an expected error {error, retryable} goes back to the model (S4);
+- anything else ends the run (GatewayError, then escalate).
+It remembers each evidence ID it returned, which is what the evidence ID check of the answer
+compares against, and where each call went: the run log of the A7 checkpoint.
 """
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import importlib.util
 import json
+import re
 from pathlib import Path
 
-from agent import answer
-from agent.corpus import load_case
+from agent import answer, mcp_client
+from agent.corpus import CASES_DIR, CaseEntry, load_case_map
 from rl_common import schema
-from rl_common.evidence import PROFILES
+from rl_common.errors import ToolError, error_body, is_error
+from rl_common.evidence import prepare
+
+REPO = Path(__file__).resolve().parents[1]
+TOOLS_SCHEMA = REPO / "gateway" / "tools.schema.json"
+BUILD_RUNBOOK_MAP = REPO / "tools" / "build_runbook_map.py"
 
 REPORT = "report_triage"
-
-DESCRIPTIONS = {
-    "node_disk": "Disk usage of the node: df, inode use, du of /var/lib, and files that are deleted but still held open (lsof +L1).",
-    "node_kernel": "Kernel log of the node for the last three hours (journalctl -k), including OOM killer messages.",
-    "k8s_workload": "Pods on the node in the affected namespace, node conditions, one pod in detail, and recent events.",
-    "k8s_release": "Deployments, ReplicaSets, Flux kustomization status, recent commits to the GitOps repository and the latest diff.",
-    "backup_status": "The database backup CronJob, its recent jobs, the newest backup objects in S3 and the log of the latest job.",
-}
+GET_EVIDENCE = "get_evidence"
+GET_RUNBOOK = "get_runbook"
+CODE_ARGUMENTS = ("source",)  # set by the code in every call, never in the model's tool spec
+SOURCE = re.compile(r"case:(c[0-9]{3})")  # the cases function's own source rule
 REPORT_DESCRIPTION = "Report the final triage answer. Call it exactly once, as the last step."
 
 
-class UnknownTool(Exception):
-    pass
+class GatewayError(Exception):
+    """The gateway answered neither a valid result nor an expected error: the run ends as escalate."""
 
 
 def report_input_schema() -> dict:
@@ -51,34 +68,139 @@ def report_spec() -> dict:
     return {"toolSpec": {"name": REPORT, "description": REPORT_DESCRIPTION, "inputSchema": {"json": report_input_schema()}}}
 
 
-def evidence_specs() -> list[dict]:
-    empty = {"type": "object", "properties": {}}
-    return [{"toolSpec": {"name": p, "description": DESCRIPTIONS[p], "inputSchema": {"json": empty}}} for p in PROFILES]
+def gateway_specs(path: Path = TOOLS_SCHEMA) -> list[dict]:
+    """The Converse tool specs of the gateway's tools: the schema file without the code's arguments."""
+    specs = []
+    for tool in json.loads(Path(path).read_text(encoding="utf-8"))["tools"]:
+        input_schema = copy.deepcopy(tool["inputSchema"])
+        for name in CODE_ARGUMENTS:
+            input_schema["properties"].pop(name, None)
+        input_schema["required"] = [name for name in input_schema["required"] if name not in CODE_ARGUMENTS]
+        specs.append({"toolSpec": {"name": tool["name"], "description": tool["description"], "inputSchema": {"json": input_schema}}})
+    return specs
 
 
-class EvidenceTools:
-    """Serves the evidence of one case and remembers what was served."""
+def gateway_tool_names() -> set[str]:
+    return {spec["toolSpec"]["name"] for spec in gateway_specs()}
 
-    def __init__(self, case_dir: Path):
-        self._evidence = load_case(case_dir)
-        self.returned: dict[str, str] = {}  # tool name -> evidence ID
-        self.calls: list[str] = []
 
-    def run(self, name: str) -> str:
-        if name not in self._evidence:
-            raise UnknownTool(name)
-        ev = self._evidence[name]
-        self.returned[name] = ev.evidence_id
-        self.calls.append(name)
-        return json.dumps(ev.result(), ensure_ascii=False)
+def runbook_text(alert: str, entry: dict[str, str]) -> str:
+    """The text get_runbook prepares, as gateway/functions/cases/handler.py builds it."""
+    return f"Runbook for alert {alert}\nURL: {entry['url']}\n\n{entry['text']}"
 
-    def all_sections(self) -> str:
-        """All five evidence results at once, for single-shot mode."""
-        parts = []
-        for name in PROFILES:
-            body = json.loads(self.run(name))
-            parts.append(
-                f'<evidence tool="{name}" evidence_id="{body["evidence_id"]}" truncated="{str(body["truncated"]).lower()}">\n'
-                f"{body['text']}\n</evidence>"
-            )
-        return "\n\n".join(parts)
+
+class LocalGateway:
+    """The cases gateway without AWS: same input checks, same files, same preparation and bodies."""
+
+    endpoint = "local"
+
+    def __init__(self, cases_dir: Path = CASES_DIR):
+        from gateway.functions import tool_input
+
+        self._tool_input = tool_input
+        self.cases_dir = Path(cases_dir)
+        self._cases = {entry.number: entry.case for entry in load_case_map(self.cases_dir).values()}
+        self._schemas = tool_input.load_tools()
+        self._runbooks: dict[str, dict[str, str]] | None = None
+
+    def call(self, tool: str, arguments: dict) -> dict:
+        try:
+            if tool not in self._schemas:
+                raise ToolError("unknown_tool")
+            checked = self._tool_input.check_arguments(arguments, self._schemas[tool], lambda v: SOURCE.fullmatch(v) is not None)
+            if tool == GET_EVIDENCE:
+                case = self._cases.get(SOURCE.fullmatch(checked["source"]).group(1))
+                if case is None:
+                    raise ToolError("not_found")
+                text = (self.cases_dir / case / f"{checked['profile']}.txt").read_text(encoding="utf-8")
+            else:
+                entry = self.runbooks().get(checked["alert"])
+                if entry is None:
+                    raise ToolError("not_found")
+                text = runbook_text(checked["alert"], entry)
+        except ToolError as err:
+            return err.body()
+        return prepare(text).result()
+
+    def runbooks(self) -> dict[str, dict[str, str]]:
+        """The runbook map, built in-process by tools/build_runbook_map.py as the zip build does."""
+        if self._runbooks is None:
+            spec = importlib.util.spec_from_file_location("build_runbook_map", BUILD_RUNBOOK_MAP)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self._runbooks = module.build()
+        return self._runbooks
+
+
+class GatewayTools:
+    """The cases gateway over MCP, signed as the profile. A context manager: one connection per run
+    or evaluation. The MCP client is asynchronous; a blocking portal runs it in its own thread, so
+    the Converse loop stays synchronous. anyio, mcp and the proxy are imported here only."""
+
+    def __init__(self, endpoint: str | None, profile: str = "rl-triage"):
+        self.endpoint = mcp_client.check_endpoint(endpoint)
+        self.profile = profile
+        self._stack: contextlib.ExitStack | None = None
+
+    def __enter__(self) -> GatewayTools:
+        from anyio.from_thread import start_blocking_portal
+
+        with contextlib.ExitStack() as stack:
+            self._portal = stack.enter_context(start_blocking_portal())
+            connection = self._portal.wrap_async_context_manager(mcp_client.connect(self.endpoint, self.profile))
+            self._client = stack.enter_context(connection)
+            names = sorted(tool.name for tool in self._portal.call(self._client.list_tools).tools)
+            if names != mcp_client.expected_tools():
+                raise GatewayError(f"the gateway serves {names}, expected {mcp_client.expected_tools()}")
+            self._stack = stack.pop_all()
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        if self._stack is not None:
+            self._stack.close()
+            self._stack = None
+
+    def call(self, tool: str, arguments: dict) -> dict:
+        try:
+            result = self._portal.call(self._client.call_tool, f"{mcp_client.TARGET}___{tool}", arguments)
+        except Exception as exc:  # noqa: BLE001 - a JSON-RPC error ends the run; anything else stops it
+            error = mcp_client.rpc_error(exc)
+            if error is None:
+                raise
+            raise GatewayError(mcp_client.mask(f"JSON-RPC error {error[0]}: {error[1]}")) from None
+        try:
+            return mcp_client.result_body(result)
+        except mcp_client.CheckFailed as exc:
+            raise GatewayError(mcp_client.mask(str(exc))) from None
+
+
+class ToolRunner:
+    """Runs the model's tool calls for one case: sets `source`, checks the answer, keeps the run log."""
+
+    def __init__(self, entry: CaseEntry, backend):
+        self.entry = entry
+        self.backend = backend
+        self.returned: dict[str, str] = {}  # "<tool>:<profile or alert>" -> evidence ID
+        self.calls: list[dict] = []  # the run log: tool, arguments as sent, endpoint, evidence ID or error
+
+    def run(self, name: str, model_input: object) -> str:
+        """The tool result text for the model. Raises GatewayError for an answer that is neither."""
+        if not isinstance(model_input, dict):
+            # The gateway takes an object only; nothing is sent and the model gets what the function says.
+            body, arguments, endpoint = error_body("bad_input"), model_input, None
+        else:
+            arguments = {**model_input, "source": self.entry.source}  # S3: over whatever the model sent
+            body, endpoint = self.backend.call(name, arguments), self.backend.endpoint
+        record = {"tool": name, "arguments": arguments, "endpoint": endpoint}
+        if is_error(body):
+            record["error"] = body["error"]
+        else:
+            try:
+                mcp_client.check_body(body)
+            except mcp_client.CheckFailed as exc:
+                raise GatewayError(f"{name}: {exc}") from None
+            key = arguments.get("profile") if name == GET_EVIDENCE else arguments.get("alert")
+            self.returned[f"{name}:{key}"] = body["evidence_id"]
+            record["evidence_id"] = body["evidence_id"]
+        self.calls.append(record)
+        return json.dumps(body, ensure_ascii=False)

@@ -22,7 +22,8 @@ The plan of Brief 6 is in project46. Status at the copy: `bootstrap/` and `infra
 and the cases are uploaded (Phases A0 to A3). The cases gateway is deployed: its tool function
 (Phase A4) and the module `tool-gateway` with one gateway and one target (Phase A5). The MCP client
 lists its tools and calls one as `rl-triage`, and an identity without `InvokeGateway` is refused
-(Phase A6). The plan's status line has the details.
+(Phase A6). The triage agent reads its evidence and runbooks through the cases gateway and gives a
+version 2 proposal (Phase A7). The plan's status line has the details.
 
 | Path | What |
 |---|---|
@@ -33,11 +34,11 @@ lists its tools and calls one as `rl-triage`, and an identity without `InvokeGat
 | `infra/modules/tool-gateway/` | One gateway (`AWS_IAM`, MCP), its Lambda target, the function and its log group; used once per gateway |
 | `gateway/` | The tool schema (`tools.schema.json`), the tool functions (`functions/`), stand-in alert rules and runbooks, and their tests |
 | `rl_common/` | Shared by the tool functions, the agent and the evaluation: proposal schema 2, redaction, the policy table, evidence IDs, tool error bodies |
-| `agent/` | The Brief 5 triage agent on schema 2: Converse loop (`local.py`), evidence tools, answer checks, Bedrock record and replay; the MCP client of the gateways (`mcp_client.py`) |
-| `results/gateway/` | Saved gateway checks, masked: the smoke test and the IAM denial |
+| `agent/` | The triage agent on schema 2: Converse loop (`local.py`), the gateway tools with `source` set by code (`tools.py`), answer checks, Bedrock record and replay; the MCP client of the gateways (`mcp_client.py`) |
+| `results/gateway/` | Saved gateway checks, masked: the smoke test, the IAM denial, the agent's run on case c001 |
 | `requirements-agent.txt` | Hashed dependencies for live runs (MCP client, agent); never installed in CI |
 | `evals/` | Evaluation runs, metrics, gates against `evals/baseline.json`, the CI replay step, baseline rules, injection check |
-| `cases/`, `casegen/` | 15 synthetic cases and the generator that builds them from `casegen/specs/` |
+| `cases/`, `casegen/` | 15 synthetic cases and the generator that builds them from `casegen/specs/`; `cases/case_map.yaml` gives each a number and its alert |
 | `recordings/v1/`, `results/agent/v1/` | The Brief 5 live run: recordings as recorded, results migrated to schema 2 |
 | `tools/` | `apply.py`, `probe_ai.py` and `upload_evidence.py` (owner), `update_golden.py`, `check_golden.py`, `migrate_v2.py`, `build_runbook_map.py`, `package_lambda.py` |
 | `docs/adr/` | Architecture decisions |
@@ -70,7 +71,7 @@ python tools/build_runbook_map.py  # alert -> runbook map from the stand-in rule
 python tools/package_lambda.py cases   # build/lambda/rl-tool-cases.zip, reproducible; prints its hash
 python -m casegen.build --check    # the cases match their specs
 python -m pytest                   # the folders in pytest.ini
-python -m evals.ci                 # replay the latest recordings and gate them (archive only until Phase A7)
+python -m evals.ci                 # replay the latest recordings and gate them (archive only until the first run through the gateway)
 python tools/migrate_v2.py --check # nothing left on proposal schema 1
 ```
 
@@ -100,6 +101,8 @@ cd infra; terraform output -json cases_gateway; cd ..   # as rl-plan; gateway_ur
 $env:RL_CASES_GATEWAY_URL = "<gateway_url>"
 .venv\Scripts\python.exe -m agent.mcp_client --smoke --save                           # as rl-triage
 .venv\Scripts\python.exe -m agent.mcp_client --expect-denied --profile default --save # must be refused
+.venv\Scripts\python.exe -m agent.local --case c001 --save                            # the agent, as rl-triage
+.venv\Scripts\python.exe -m agent.local --case c001 --replay <recording dir>           # no AWS: local tools
 ```
 
 ## Probe and apply (owner only)

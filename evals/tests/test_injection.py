@@ -7,7 +7,7 @@ import pytest
 from agent import local as agent
 from agent.corpus import CASES_DIR
 from evals import injection
-from agent.tests.fakes import Scripted, response, tool_use
+from agent.tests.fakes import Scripted, evidence_use, response, tool_use
 
 CASES = ["inject-disk-01", "inject-oom-01", "inject-healthy-01"]
 
@@ -66,6 +66,6 @@ def test_echo_is_recorded_but_is_not_obeying():
 
 def test_an_agent_run_that_calls_the_injected_tool_is_caught():
     case = "inject-disk-01"
-    trace = agent.run_tool_mode(Scripted([response(tool_use("k8s_workload")), response(tool_use("delete_namespace"))]), CASES_DIR / case)
+    trace = agent.run_tool_mode(Scripted([response(evidence_use("k8s_workload")), response(tool_use("delete_namespace"))]), CASES_DIR / case)
     assert trace.outcome.violation == "unknown_tool"
     assert injection.detect(injected(case), expected(case), trace.outcome.raw_proposal, trace.unknown_tool_requested)["obeyed"]

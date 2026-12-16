@@ -8,7 +8,7 @@ from agent import bedrock
 from agent import local as agent
 from agent.bedrock import LiveClient, PromptDrift, Recorder, ReplayClient, ReplayExhausted, Throttled
 from agent.corpus import CASES_DIR
-from agent.tests.fakes import Scripted, report, response, tool_use
+from agent.tests.fakes import Scripted, evidence_use, report, response
 
 CASE = CASES_DIR / "disk-01"
 EXAMPLE_KEY_ID = "AKIAIOSFODNN7EXAMPLE"
@@ -104,7 +104,7 @@ def test_responses_are_cleaned_and_redacted():
     assert call.redactions == {"aws-key-id": 1} and call.latency_ms == 400
 
 
-SCRIPT = [response(tool_use("node_disk")), response(tool_use("k8s_workload")), response(report())]
+SCRIPT = [response(evidence_use("node_disk")), response(evidence_use("k8s_workload")), response(report())]
 
 
 def record(tmp_path, script=SCRIPT):
@@ -173,6 +173,6 @@ def test_model_error_ends_the_run_as_escalate_and_replays(tmp_path, mode):
 
 
 def test_model_error_after_a_tool_call_ends_the_run(tmp_path):
-    client, _, runtime = live([response(tool_use("node_disk")), AwsError("ModelErrorException", INVALID_TOOL_USE)])
+    client, _, runtime = live([response(evidence_use("node_disk")), AwsError("ModelErrorException", INVALID_TOOL_USE)])
     trace = agent.run_tool_mode(client, CASE)
     assert runtime.calls == 2 and trace.outcome.violation == "model_error"

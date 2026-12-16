@@ -33,13 +33,13 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))  # run as a script: python tools/upload_evidence.py
 
+from agent.corpus import NUMBER, CaseMapError, load_case_map  # noqa: E402,F401  (NUMBER: tests)
 from rl_common.evidence import PROFILES  # noqa: E402
 
 CASES_DIR = REPO / "cases"
 CASE_MAP = CASES_DIR / "case_map.yaml"
 REGION = "eu-north-1"
 DEFAULT_PROFILE = "rl-apply"
-NUMBER = re.compile(r"c[0-9]{3}")
 CASE_KEY = re.compile(rf"cases/c[0-9]{{3}}/({'|'.join(PROFILES)})\.txt")
 LIVE_KEY = re.compile(r"live/[0-9a-f]{64}\.txt")
 CONTENT_TYPE = "text/plain; charset=utf-8"
@@ -56,22 +56,13 @@ class Upload:
 
 
 def load_map(path: Path = CASE_MAP, cases_dir: Path = CASES_DIR) -> dict[str, str]:
-    """case directory name -> number. Refuses a map that is not one to one or names no real case."""
-    import yaml  # only here: the rest of the script and its tests need no YAML parser
-
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or not raw:
-        raise UploadError(f"{path.name}: expected a mapping of case numbers to case directories")
-    by_case: dict[str, str] = {}
-    for number, case in raw.items():
-        if not isinstance(number, str) or not NUMBER.fullmatch(number):
-            raise UploadError(f"{path.name}: {number!r} is not a case number like c001")
-        if not isinstance(case, str) or "/" in case or "\\" in case or case.startswith(".") or not (Path(cases_dir) / case).is_dir():
-            raise UploadError(f"{path.name}: {number} names {case!r}, which is not a case directory")
-        if case in by_case:
-            raise UploadError(f"{path.name}: {case} has two numbers, {by_case[case]} and {number}")
-        by_case[case] = number
-    return by_case
+    """case directory name -> number, from agent.corpus.load_case_map, the one reader of the map.
+    Refuses a map that is not one to one, names no real case or gives a case no alert."""
+    try:
+        entries = load_case_map(cases_dir, path)
+    except CaseMapError as exc:
+        raise UploadError(str(exc)) from None
+    return {case: entry.number for case, entry in entries.items()}
 
 
 def plan(args: list[str], case_map: dict[str, str], cases_dir: Path = CASES_DIR) -> list[Upload]:

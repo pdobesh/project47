@@ -15,6 +15,15 @@ def tool_use(name: str, input: object = None, use_id: str | None = None) -> dict
     return {"toolUse": {"toolUseId": use_id or f"tu-{name}", "name": name, "input": {} if input is None else input}}
 
 
+def evidence_use(profile: str, **extra) -> dict:
+    """The model asks get_evidence for one profile. Tool use ID tu-<profile>."""
+    return tool_use("get_evidence", {"profile": profile, **extra}, f"tu-{profile}")
+
+
+def runbook_use(alert: str) -> dict:
+    return tool_use("get_runbook", {"alert": alert}, "tu-runbook")
+
+
 @cache
 def evidence_id(case: str, profile: str) -> str:
     """The evidence ID a tool returns for one profile of one case."""
