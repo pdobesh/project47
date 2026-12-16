@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from agent.corpus import load_case, load_case_map
+from gateway.functions import common
 from gateway.functions.cases import handler
 from rl_common.errors import is_error
 from rl_common.evidence import LIMIT_CHARS, PROFILES, evidence_id
@@ -76,8 +77,8 @@ def runbooks(monkeypatch, tmp_path):
 
     path = tmp_path / "runbook_map.json"
     path.write_text(build_runbook_map.render(build_runbook_map.build()), encoding="utf-8")
-    monkeypatch.setattr(handler, "RUNBOOK_MAP_PATH", path)
-    monkeypatch.setattr(handler, "_RUNBOOKS", None)
+    monkeypatch.setattr(common, "RUNBOOK_MAP_PATH", path)
+    monkeypatch.setattr(common, "_RUNBOOKS", None)
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -323,8 +324,8 @@ def test_the_agent_s_local_tools_answer_exactly_as_the_function(s3, runbooks):
 def test_a_damaged_runbook_map_raises(s3, runbooks, monkeypatch, tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text('{"NodeFilesystemAlmostFull": {"url": "u"}}', encoding="utf-8")
-    monkeypatch.setattr(handler, "RUNBOOK_MAP_PATH", bad)
-    monkeypatch.setattr(handler, "_RUNBOOKS", None)
+    monkeypatch.setattr(common, "RUNBOOK_MAP_PATH", bad)
+    monkeypatch.setattr(common, "_RUNBOOKS", None)
     with pytest.raises(ValueError, match="not a map"):
         runbook("NodeFilesystemAlmostFull")
 
@@ -356,4 +357,4 @@ def test_the_log_line_has_the_outcome_but_never_the_text_or_a_rejected_argument(
 
 
 def test_the_function_serves_exactly_the_tools_of_the_schema():
-    assert set(handler.HANDLERS) == set(handler._tools())
+    assert set(handler.HANDLERS) == set(common.tool_schemas(handler.HANDLERS))

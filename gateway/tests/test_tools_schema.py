@@ -98,7 +98,8 @@ def test_the_checks_import_only_the_standard_library():
         f"sys.path.insert(0, {str(REPO)!r})\n"
         "for blocked in ('jsonschema', 'yaml', 'boto3', 'botocore'):\n"
         "    sys.modules[blocked] = None\n"
-        "import gateway.functions.tool_input, gateway.functions.cases.handler\n"
+        "import gateway.functions.tool_input, gateway.functions.common\n"
+        "import gateway.functions.cases.handler, gateway.functions.live.handler\n"
     )
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr

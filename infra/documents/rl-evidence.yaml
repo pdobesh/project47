@@ -1,0 +1,75 @@
+# Stand-in for the rl-evidence document of Brief 3 (PLAN.md, decision X1). The live tool function
+# sends it with SSM Run Command to the lab's tagged instances (decision L1). Replace this file with
+# Brief 3's document when it exists: the name, the two parameters and their rules stay.
+#
+# Read-only by design: every command only reads, and kubectl is used with get and describe only
+# (gateway/tests/test_evidence_document.py checks both). The two parameters reach the script only
+# through SSM's own checks: `profile` is one of allowedValues and `pod` matches allowedPattern, so
+# neither can carry a quote, a space or a shell character. The function checks both again first.
+# The pod detail comes from `kubectl describe`, never `-o yaml`: describe prints an environment
+# variable's name and value on one line, the shape the function's redaction recognises.
+schemaVersion: "2.2"
+description: "Read-only evidence of a lab node, one profile per run (project46 stand-in, decision X1)."
+parameters:
+  profile:
+    type: String
+    description: "One of node_disk, node_kernel, k8s_workload, k8s_release, backup_status."
+    allowedValues:
+      - node_disk
+      - node_kernel
+      - k8s_workload
+      - k8s_release
+      - backup_status
+  pod:
+    type: String
+    description: "Optional pod name: lower-case letters, digits and hyphens, 1 to 63 characters."
+    default: ""
+    allowedPattern: "^([a-z0-9-]{1,63})?$"
+mainSteps:
+  - action: aws:runShellScript
+    name: collect
+    precondition:
+      StringEquals:
+        - platformType
+        - Linux
+    inputs:
+      timeoutSeconds: "15"
+      runCommand:
+        - |
+          profile='{{ profile }}'
+          pod='{{ pod }}'
+          node="$(hostname)"
+          k() { if command -v kubectl >/dev/null 2>&1; then kubectl "$@" 2>&1; else echo "kubectl is not installed on this node"; fi; }
+          echo "profile ${profile} on ${node}"
+          case "${profile}" in
+            node_disk)
+              df -h 2>&1
+              df -i 2>&1
+              du -xsh /var/lib/* 2>/dev/null | sort -rh | head -n 15
+              if command -v lsof >/dev/null 2>&1; then lsof -nP +L1 2>/dev/null | head -n 20; else echo "lsof is not installed on this node"; fi
+              ;;
+            node_kernel)
+              journalctl -k --since "-3h" --no-pager 2>&1 | tail -n 200
+              ;;
+            k8s_workload)
+              k get node "${node}" -o wide
+              k get pods --all-namespaces -o wide --field-selector "spec.nodeName=${node}"
+              if [ -n "${pod}" ]; then
+                ns="$(k get pods --all-namespaces --field-selector "metadata.name=${pod}" --no-headers -o custom-columns=NS:.metadata.namespace | head -n 1)"
+                case "${ns}" in
+                  ""|*" "*) echo "pod ${pod}: not found" ;;
+                  *) k describe pod "${pod}" --namespace "${ns}" | tail -n 120 ;;
+                esac
+              fi
+              k get events --all-namespaces --sort-by=.lastTimestamp | tail -n 40
+              ;;
+            k8s_release)
+              k get deployments,replicasets --all-namespaces -o wide
+              k get kustomizations.kustomize.toolkit.fluxcd.io --all-namespaces
+              echo "GitOps commits and diff: not available on this node (stand-in)"
+              ;;
+            backup_status)
+              k get cronjobs,jobs --all-namespaces | grep -i -e NAME -e backup
+              echo "Backup objects and job log: not available on this node (stand-in)"
+              ;;
+          esac

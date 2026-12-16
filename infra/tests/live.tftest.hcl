@@ -1,0 +1,90 @@
+# The kill switch and the evidence document stand-in (live.tf, Phase B2), with a mocked provider: no
+# AWS credentials, no network calls to AWS. CI runs it on every pull request that touches infra/.
+#
+# The names are checked against rl-tool-live's golden role policy in bootstrap/, which is rendered
+# for the same account 111122223333: the switch it may read and the document it may send.
+# gateway/tests/test_evidence_document.py checks the document's script and its rules against the
+# function's own input rules.
+
+mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "111122223333"
+      arn        = "arn:aws:iam::111122223333:user/reader"
+      user_id    = "reader"
+    }
+  }
+}
+
+variables {
+  cases_package = "tests/fixtures/package.placeholder"
+}
+
+run "kill_switch_is_on_and_only_true_or_false" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_ssm_parameter.kill_switch.name == "/rl/agent/enabled"
+      && aws_ssm_parameter.kill_switch.type == "String"
+      && aws_ssm_parameter.kill_switch.insecure_value == "true"
+      && aws_ssm_parameter.kill_switch.allowed_pattern == "^(true|false)$"
+    )
+    error_message = "The kill switch is the String parameter /rl/agent/enabled, created as true, and SSM accepts only true or false (decision K1)."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.kill_switch.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" })
+    error_message = "The kill switch carries the three tags of the lab."
+  }
+}
+
+run "evidence_document_is_a_linux_command_with_checked_parameters" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_ssm_document.evidence.name == "rl-evidence"
+      && aws_ssm_document.evidence.document_type == "Command"
+      && aws_ssm_document.evidence.document_format == "YAML"
+      && aws_ssm_document.evidence.target_type == "/AWS::EC2::Instance"
+      && aws_ssm_document.evidence.content == file("documents/rl-evidence.yaml")
+    )
+    error_message = "rl-evidence is a YAML Command document for EC2 instances, with the content of documents/rl-evidence.yaml (decision X1)."
+  }
+
+  assert {
+    condition = (
+      yamldecode(aws_ssm_document.evidence.content).schemaVersion == "2.2"
+      && yamldecode(aws_ssm_document.evidence.content).parameters.profile.allowedValues == ["node_disk", "node_kernel", "k8s_workload", "k8s_release", "backup_status"]
+      && yamldecode(aws_ssm_document.evidence.content).parameters.pod.allowedPattern == "^([a-z0-9-]{1,63})?$"
+      && length(yamldecode(aws_ssm_document.evidence.content).mainSteps) == 1
+    )
+    error_message = "The document takes profile from the five profiles and pod by pattern, in one step."
+  }
+
+  assert {
+    condition     = aws_ssm_document.evidence.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" })
+    error_message = "The document carries the three tags of the lab."
+  }
+}
+
+run "names_match_what_rl_tool_live_may_use" {
+  command = plan
+
+  assert {
+    condition = contains(flatten([
+      for s in jsondecode(file("../bootstrap/tests/golden/rl-tool-live.json")).inline_policies["rl-tool-live"].Statement :
+      flatten([s.Resource]) if contains(flatten([s.Action]), "ssm:GetParameter")
+    ]), "arn:aws:ssm:eu-north-1:111122223333:parameter${aws_ssm_parameter.kill_switch.name}")
+    error_message = "rl-tool-live may read exactly this parameter."
+  }
+
+  assert {
+    condition = contains(flatten([
+      for s in jsondecode(file("../bootstrap/tests/golden/rl-tool-live.json")).inline_policies["rl-tool-live"].Statement :
+      flatten([s.Resource]) if contains(flatten([s.Action]), "ssm:SendCommand")
+    ]), "arn:aws:ssm:eu-north-1:111122223333:document/${aws_ssm_document.evidence.name}")
+    error_message = "rl-tool-live may send exactly this document."
+  }
+}
