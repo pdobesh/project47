@@ -65,6 +65,10 @@ def test_dry_run_prints_keys_and_calls_no_aws(capsys):
 # --- a small tree ---------------------------------------------------------------------------------
 
 
+def entry(case: str, alert: str = "KubePodOOMKilled") -> str:
+    return f"{{case: {case}, alert: {alert}}}"
+
+
 @pytest.fixture
 def tree(tmp_path):
     cases = tmp_path / "cases"
@@ -73,7 +77,7 @@ def tree(tmp_path):
         for profile in PROFILES:
             (cases / name / f"{profile}.txt").write_text(f"{name} {profile}\n", encoding="utf-8")
         (cases / name / "expected.json").write_text("{}", encoding="utf-8")
-    (cases / "case_map.yaml").write_text("c001: beta\nc002: alpha\n", encoding="utf-8")
+    (cases / "case_map.yaml").write_text(f"c001: {entry('beta')}\nc002: {entry('alpha')}\n", encoding="utf-8")
     return cases
 
 
@@ -129,12 +133,17 @@ def test_a_file_that_is_not_utf8_is_refused(tree):
 @pytest.mark.parametrize(
     "text, message",
     [
-        ("- alpha\n", "expected a mapping"),
-        ("c1: alpha\n", "not a case number"),
-        ("C001: alpha\n", "not a case number"),
-        ("c001: gamma\n", "not a case directory"),
-        ("c001: ../alpha\n", "not a case directory"),
-        ("c001: alpha\nc002: alpha\n", "two numbers"),
+        ("- alpha\n", "must be a mapping"),
+        (f"c1: {entry('alpha')}\n", "not a case number"),
+        (f"C001: {entry('alpha')}\n", "not a case number"),
+        (f"c001: {entry('gamma')}\n", "not a case directory"),
+        (f"c001: {entry('../alpha')}\n", "not a case directory"),
+        (f"c001: {entry('alpha')}\nc002: {entry('alpha')}\n", "two numbers"),
+        ("c001: alpha\n", "exactly a case and an alert"),  # the A3 format, before alerts
+        ("c001: {case: alpha}\n", "exactly a case and an alert"),
+        ("c001: {case: alpha, alert: KubePodOOMKilled, note: x}\n", "exactly a case and an alert"),
+        (f"c001: {entry('alpha', 'Kube Pod')}\n", "not an alert name"),
+        ("c001: {case: alpha, alert: 7}\n", "not an alert name"),
     ],
 )
 def test_a_bad_map_is_refused(tree, text, message):

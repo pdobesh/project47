@@ -4,9 +4,10 @@
 
 - The latest recordings are the last directory under recordings/ by name (labels start with the date).
 - recordings/v1/ and results/agent/v1/ hold the Brief 5 run (schema 1, local tools). It cannot be
-  replayed, because the tools changed (Phase A2), so it is never the latest. Until the first schema 2
-  run is committed (Phase A7), the baseline must come from that archive, and the archive is only
-  checked for redaction: the step warns and passes. Live results without recordings fail.
+  replayed, because the tools changed (Phases A2 and A7), so it is never the latest. Until the first
+  evaluation through the cases gateway is committed, the baseline must come from that archive, and
+  the archive is only checked for redaction: the step warns and passes. Live results without
+  recordings fail.
 - The latest live results file must have recordings with the same label, and those recordings must be
   committed with results/agent/<label>.json and evals/baseline.json.
 - boto3 and botocore are made unimportable first: a replay that tried to reach AWS would fail.
@@ -67,7 +68,7 @@ def check_archive(recordings: Path, results: Path, baseline: Path, log=print) ->
     if problems:
         return 1
     log(f"::warning::no schema 2 recordings yet: replay and gates wait for the first run through the gateway "
-        f"(Phase A7); the archived run {ARCHIVE}/{source.stem} passed the redaction check")
+        f"(owner-started); the archived run {ARCHIVE}/{source.stem} passed the redaction check")
     return 0
 
 

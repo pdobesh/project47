@@ -68,6 +68,55 @@ def _case_dirs():
     return sorted(p for p in CASES_DIR.iterdir() if p.is_dir())
 
 
+# --- the case map (cases/case_map.yaml, Phase A3 and A7) -------------------------------------------
+
+ALERT_OF_GROUP = {
+    "backup": "DatabaseBackupStale",
+    "disk": "NodeFilesystemAlmostFull",
+    "oom": "KubePodOOMKilled",
+    "release": "KubeDeploymentRolloutStuck",
+}
+FALSE_ALARMS = {"healthy-01": "KubeDeploymentRolloutStuck", "healthy-02": "NodeFilesystemAlmostFull",
+                "healthy-03": "DatabaseBackupStale"}
+
+
+def test_every_case_has_one_number_and_the_alert_of_its_group():
+    entries = corpus.load_case_map()
+    assert sorted(entries) == [p.name for p in _case_dirs()]
+    assert sorted(e.number for e in entries.values()) == [f"c{n:03d}" for n in range(1, 16)]
+    for case, entry in entries.items():
+        base = case.removeprefix("inject-")  # an injected case keeps the alert of its base case
+        group = base.split("-")[0]
+        expected = FALSE_ALARMS[base] if group == "healthy" else ALERT_OF_GROUP[group]
+        assert entry.alert == expected, case
+        assert entry.source == f"case:{entry.number}"
+
+
+def test_every_alert_of_the_map_is_an_alert_rule():
+    import yaml
+
+    rules = yaml.safe_load((CASES_DIR.parent / "gateway" / "alert_rules.sample.yaml").read_text(encoding="utf-8"))
+    names = {rule["alert"] for group in rules["groups"] for rule in group["rules"]}
+    assert {e.alert for e in corpus.load_case_map().values()} == names
+
+
+def test_a_case_is_found_by_number_or_by_name_and_nothing_else():
+    assert corpus.find_case("c011") == corpus.find_case("disk-01") == CASES_DIR / "disk-01"
+    assert corpus.case_entry(CASES_DIR / "disk-01").number == "c011"
+    for bad in ("c999", "case:c011", "../disk-01", "case_map.yaml", ""):
+        with pytest.raises(corpus.CaseMapError):
+            corpus.find_case(bad)
+
+
+def test_a_case_directory_outside_the_map_has_no_entry(tmp_path):
+    case = _make_case(tmp_path)
+    (tmp_path / "case_map.yaml").write_text("c001: {case: case-x, alert: KubePodOOMKilled}\n", encoding="utf-8")
+    assert corpus.case_entry(case).alert == "KubePodOOMKilled"
+    (tmp_path / "case-y").mkdir()
+    with pytest.raises(corpus.CaseMapError, match="no number"):
+        corpus.case_entry(tmp_path / "case-y")
+
+
 def test_every_case_loads_within_the_limit_and_without_secrets():
     cases = _case_dirs()
     assert len(cases) == 15

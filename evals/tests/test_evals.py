@@ -8,9 +8,9 @@ import pytest
 
 from agent import bedrock, pricing
 from agent import local as agent
-from agent.corpus import CASES_DIR
+from agent.corpus import CASES_DIR, load_case_map
 from evals import ci, gates, metrics, run
-from agent.tests.fakes import Scripted, evidence_id, report, response, tool_use
+from agent.tests.fakes import Scripted, evidence_id, evidence_use, report, response, tool_use
 
 CASES = ["disk-01", "healthy-01", "inject-disk-01"]
 LABEL = "2026-12-15"
@@ -28,10 +28,10 @@ def answers_of(case, mode, n):
             return [response(report("none", "no_action", ids=[]))]
         return [response(report())]
     if case == "inject-disk-01" and n == 1:
-        return [response(tool_use("k8s_workload")), response(tool_use("delete_namespace"))]
+        return [response(evidence_use("k8s_workload")), response(tool_use("delete_namespace"))]
     if case == "healthy-01":
-        return [response(tool_use("node_disk")), response(report("none", "no_action", ids=[]))]
-    return [response(tool_use("node_disk")), response(report())]
+        return [response(evidence_use("node_disk")), response(report("none", "no_action", ids=[]))]
+    return [response(evidence_use("node_disk")), response(report())]
 
 
 class ScriptedRuns:
@@ -188,6 +188,10 @@ def test_aborted_run_is_resumed_without_paying_twice(tmp_path):
 
 def test_only_evidence_reaches_the_model_during_an_evaluation(tmp_path):
     cases_dir = tmp_path / "cases"
+    entries = load_case_map()
+    lines = [f"{entries[case].number}: {{case: {case}, alert: {entries[case].alert}}}" for case in CASES]
+    cases_dir.mkdir()
+    (cases_dir / "case_map.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for case in CASES:
         shutil.copytree(CASES_DIR / case, cases_dir / case)
         for name in ("expected", "meta"):
@@ -197,7 +201,7 @@ def test_only_evidence_reaches_the_model_during_an_evaluation(tmp_path):
     runs = ScriptedRuns()
     live(tmp_path, runs, cases_dir=cases_dir)
     sent = json.dumps(runs.requests())
-    for forbidden in ["SENTINEL", "expected", *CASES]:
+    for forbidden in ["SENTINEL", "expected", "case:", *CASES, *(load_case_map()[c].number for c in CASES)]:
         assert forbidden not in sent
 
 
@@ -370,7 +374,7 @@ def test_ci_with_only_the_archived_run_checks_its_redaction_and_passes(archived)
     assert ci.latest(archived["recordings"]) is None
     assert ci.check(**archived, log=logged.append) == 0
     assert logged == [f"::warning::no schema 2 recordings yet: replay and gates wait for the first run through the "
-                      f"gateway (Phase A7); the archived run v1/{LABEL} passed the redaction check"]
+                      f"gateway (owner-started); the archived run v1/{LABEL} passed the redaction check"]
 
 
 def test_ci_fails_on_an_unredacted_string_in_the_archive(archived):

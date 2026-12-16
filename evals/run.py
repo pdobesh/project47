@@ -17,7 +17,9 @@ equal to the live results except `source` and `generated_at`.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,10 +28,10 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from agent import answer, bedrock, pricing
+from agent import answer, bedrock, pricing, tools
 from agent import local as agent
 from agent.bedrock import Recorder, ReplayClient
-from agent.corpus import CASES_DIR, load_case
+from agent.corpus import CASES_DIR, case_entry, load_case
 from evals import baseline_rules, metrics
 
 HERE = Path(__file__).resolve().parents[1]
@@ -89,7 +91,7 @@ def agent_record(case: str, mode: str, n: int, trace: agent.Trace) -> dict:
 def baseline_record(case: str, cases_dir: Path) -> dict:
     raw = baseline_rules.triage(Path(cases_dir) / case)
     returned = [ev.evidence_id for ev in load_case(Path(cases_dir) / case).values()]
-    out = answer.finalize(raw, returned)
+    out = answer.finalize(raw, returned, case_entry(Path(cases_dir) / case).alert)
     return {
         "case": case, "mode": "baseline", "run": 1,
         "final": out.final, "violation": out.violation, "detail": out.detail, "raw_proposal": raw,
@@ -100,7 +102,7 @@ def baseline_record(case: str, cases_dir: Path) -> dict:
 def _replay_run(run_dir: Path, case: str, mode: str, n: int, cases_dir: Path, allow_drift: bool, drift: list) -> dict:
     client = ReplayClient(run_dir, allow_drift=allow_drift)
     try:
-        trace = agent.MODES[mode](client, Path(cases_dir) / case)
+        trace = agent.MODES[mode](client, Path(cases_dir) / case, gateway=tools.LocalGateway(cases_dir))
     except bedrock.ReplayExhausted as exc:
         raise ReplayMismatch(f"{exc}; re-record") from exc
     if client.remaining:
@@ -123,7 +125,9 @@ def _step_totals(root: Path) -> dict:
 
 def live(label: str, profile: str = "rl-triage", cases: list[str] | None = None, runs: int = RUNS, resume: bool = False,
          client_for=None, cases_dir: Path = CASES_DIR, recordings: Path = RECORDINGS, results: Path = RESULTS,
-         log=print) -> Path:
+         log=print, gateway=None, endpoint: str | None = None) -> Path:
+    """`gateway`: the tools' backend. Default: the cases gateway at `endpoint` for a real live run,
+    local tools when `client_for` scripts the model (tests)."""
     if not LABEL.match(label):
         raise SystemExit(f"label {label!r} must look like 2026-12-15 or 2026-12-15b")
     root = Path(recordings) / label
@@ -133,6 +137,13 @@ def live(label: str, profile: str = "rl-triage", cases: list[str] | None = None,
     prices = pricing.load()
     if (prices["model_id"], prices["region"]) != (bedrock.MODEL_ID, bedrock.REGION):
         raise SystemExit("pricing.json is for another model or region: run pricing.py")
+    connect = gateway is None and client_for is None
+    if gateway is None:
+        # One gateway connection for the whole run, like the one Bedrock client; it opens in the try below.
+        try:
+            gateway = tools.GatewayTools(endpoint, profile) if connect else tools.LocalGateway(cases_dir)
+        except ValueError as exc:  # no endpoint, or not the cases gateway in eu-north-1
+            raise SystemExit(str(exc)) from None
     if client_for is None:
         shared = bedrock.LiveClient(profile)
         client_for = lambda case, mode, n: shared  # noqa: E731  one client keeps the pacing across runs
@@ -142,6 +153,8 @@ def live(label: str, profile: str = "rl-triage", cases: list[str] | None = None,
         "inference": agent.INFERENCE, "additional_model_request_fields": agent.ADDITIONAL_FIELDS, "max_calls_per_run": agent.MAX_CALLS, "max_tokens_per_run": agent.MAX_TOKENS_PER_RUN,
         "quotas": {"on_demand_requests_per_minute": 10, "min_interval_s": bedrock.MIN_INTERVAL_S, "backoff_s": list(bedrock.BACKOFF_S)},
         "cases": cases, "modes": list(MODES), "runs": runs, "pricing": prices,
+        # Never the URL: the manifest is committed, and the URL names the gateway's ID.
+        "tools": "local" if gateway.endpoint == "local" else "cases gateway (MCP, SigV4)",
     }
     if resume and (root / "manifest.json").exists():
         # Keep every earlier attempt: when it started, which commit ran it and why it stopped.
@@ -151,7 +164,10 @@ def live(label: str, profile: str = "rl-triage", cases: list[str] | None = None,
     _write_json(root / "manifest.json", manifest)
     records, drift, todo = [], [], list(plan(cases, MODES, runs))
     started = time.monotonic()
+    stack = contextlib.ExitStack()
     try:
+        if connect:
+            stack.enter_context(gateway)
         for i, (case, mode, n) in enumerate(todo, start=1):
             run_dir = root / case / mode / f"run{n}"
             if run_dir.exists():
@@ -159,7 +175,7 @@ def live(label: str, profile: str = "rl-triage", cases: list[str] | None = None,
                 how = "replayed"
             else:
                 try:
-                    trace = agent.MODES[mode](client_for(case, mode, n), Path(cases_dir) / case, Recorder(run_dir))
+                    trace = agent.MODES[mode](client_for(case, mode, n), Path(cases_dir) / case, Recorder(run_dir), gateway=gateway)
                 except BaseException:
                     shutil.rmtree(run_dir, ignore_errors=True)
                     raise
@@ -177,6 +193,8 @@ def live(label: str, profile: str = "rl-triage", cases: list[str] | None = None,
         manifest.update(status="aborted", aborted_at=_now(), error=type(exc).__name__)
         _write_json(root / "manifest.json", manifest)
         raise
+    finally:
+        stack.close()
     out = _results(records, cases, cases_dir, manifest, "live", drift)
     path = Path(results) / f"{label}.json"
     _write_json(path, out)
@@ -208,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     how.add_argument("--live", action="store_true", help="call Bedrock (costs money; owner's go-ahead)")
     how.add_argument("--replay", type=Path, metavar="DIR", help="replay recordings/<label>")
     parser.add_argument("--profile", default="rl-triage")
+    parser.add_argument("--endpoint", default=os.environ.get("RL_CASES_GATEWAY_URL"), help="cases gateway URL for --live")
     parser.add_argument("--label", default=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     parser.add_argument("--runs", type=int, default=RUNS)
     parser.add_argument("--cases", nargs="+", metavar="ID")
@@ -217,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.live:
-            path = live(args.label, args.profile, args.cases, args.runs, args.resume)
+            path = live(args.label, args.profile, args.cases, args.runs, args.resume, endpoint=args.endpoint)
         else:
             path = replay(args.replay, args.out, args.allow_prompt_drift)
     except (bedrock.PromptDrift, ReplayMismatch) as exc:

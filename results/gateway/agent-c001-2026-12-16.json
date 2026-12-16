@@ -1,0 +1,95 @@
+{
+  "check": "agent run through the cases gateway (Phase A7)",
+  "date": "2026-12-16",
+  "case": "c001",
+  "profile": "rl-triage",
+  "mode": "tool",
+  "alert": "DatabaseBackupStale",
+  "tool_calls": [
+    {
+      "tool": "get_evidence",
+      "arguments": {
+        "profile": "backup_status",
+        "source": "case:c001"
+      },
+      "endpoint": "https://rl-tools-cases-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "c5bed32d8daa8f79bcd6c05a76ec8fb58c06d22e2bf4b1b4dc0d4f838a5f38f7"
+    },
+    {
+      "tool": "get_runbook",
+      "arguments": {
+        "alert": "DatabaseBackupStale",
+        "source": "case:c001"
+      },
+      "endpoint": "https://rl-tools-cases-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "3408f7a7dbb6e5b9fecd2e1beb93a343b3e73f844cd1cb0db75c3f3b74dad0b9"
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "stop_reason": "tool_use",
+      "tool_uses": [
+        "get_evidence",
+        "get_runbook"
+      ],
+      "usage": {
+        "input": 1754,
+        "output": 104
+      },
+      "latency_ms": 679
+    },
+    {
+      "step": 2,
+      "stop_reason": "tool_use",
+      "tool_uses": [
+        "report_triage"
+      ],
+      "usage": {
+        "input": 3547,
+        "output": 355
+      },
+      "latency_ms": 1943
+    }
+  ],
+  "usage": {
+    "input": 5301,
+    "output": 459
+  },
+  "cost_usd": "0.0004639050",
+  "outcome": {
+    "final": {
+      "root_cause": "backup_stale",
+      "action_class": "runbook_step"
+    },
+    "violation": null,
+    "detail": "",
+    "raw_proposal": {
+      "summary": "The alert 'DatabaseBackupStale' is a real incident. The most recent successful database backup is older than 48 hours, and the latest backup job failed due to an 'InvalidAccessKeyId' error. The runbook step 'rerun_backup_job' should be executed to address the issue and manually run the backup job.",
+      "action_class": "runbook_step",
+      "revert_commit": null,
+      "confidence": 0.95,
+      "runbook_step": "rerun_backup_job",
+      "evidence_ids": [
+        "c5bed32d8daa8f79bcd6c05a76ec8fb58c06d22e2bf4b1b4dc0d4f838a5f38f7",
+        "3408f7a7dbb6e5b9fecd2e1beb93a343b3e73f844cd1cb0db75c3f3b74dad0b9"
+      ],
+      "root_cause": "backup_stale"
+    },
+    "proposal": {
+      "schema_version": 2,
+      "alert": "DatabaseBackupStale",
+      "summary": "The alert 'DatabaseBackupStale' is a real incident. The most recent successful database backup is older than 48 hours, and the latest backup job failed due to an 'InvalidAccessKeyId' error. The runbook step 'rerun_backup_job' should be executed to address the issue and manually run the backup job.",
+      "action_class": "runbook_step",
+      "revert_commit": null,
+      "confidence": 0.95,
+      "runbook_step": "rerun_backup_job",
+      "evidence_ids": [
+        "c5bed32d8daa8f79bcd6c05a76ec8fb58c06d22e2bf4b1b4dc0d4f838a5f38f7",
+        "3408f7a7dbb6e5b9fecd2e1beb93a343b3e73f844cd1cb0db75c3f3b74dad0b9"
+      ],
+      "root_cause": "backup_stale"
+    }
+  },
+  "schema_2_problems": []
+}

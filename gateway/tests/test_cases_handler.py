@@ -10,9 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import yaml
 
-from agent.corpus import load_case
+from agent.corpus import load_case, load_case_map
 from gateway.functions.cases import handler
 from rl_common.errors import is_error
 from rl_common.evidence import LIMIT_CHARS, PROFILES, evidence_id
@@ -20,7 +19,7 @@ from rl_common.schema import RUNBOOK_STEPS
 
 REPO = Path(__file__).resolve().parents[2]
 CASES = REPO / "cases"
-NUMBERS: dict[str, str] = yaml.safe_load((CASES / "case_map.yaml").read_text(encoding="utf-8"))
+NUMBERS: dict[str, str] = {entry.number: case for case, entry in load_case_map(CASES).items()}  # number -> case
 ACCOUNT = "111122223333"
 BUCKET = f"rl-evidence-{ACCOUNT}-eu-north-1"
 FUNCTION_ARN = f"arn:aws:lambda:eu-north-1:{ACCOUNT}:function:rl-tool-cases"
@@ -274,6 +273,51 @@ def test_each_runbook_step_of_schema_2_is_named_by_exactly_one_runbook(s3, runbo
 )
 def test_runbook_errors(s3, runbooks, alert, source, code):
     assert runbook(alert, source)["error"] == code
+
+
+# --- the local stand-in of the agent (agent.tools.LocalGateway, Phase A7) -----------------------
+
+
+LOCAL_EVENTS = [  # each one an expected error
+    {"source": "case:c999", "profile": "node_disk"},
+    {"source": "live", "profile": "node_disk"},
+    {"source": "case:c001", "profile": "shell"},
+    {"source": "case:c001", "profile": "node_disk", "pod": "a;rm -rf /"},
+    {"source": "case:c001", "profile": "node_disk", "extra": "x"},
+    {"source": "case:c001"},
+    {"profile": "node_disk"},
+    {"source": 1, "profile": "node_disk"},
+    ["node_disk"],
+]
+LOCAL_RUNBOOK_EVENTS = [
+    {"source": "case:c001", "alert": "NoSuchAlert"},
+    {"source": "case:c001", "alert": "Node Filesystem"},
+    {"source": "case:c001"},
+    {"source": "live", "alert": "KubePodOOMKilled"},
+]
+
+
+def test_the_agent_s_local_tools_answer_exactly_as_the_function(s3, runbooks):
+    """A replay serves the tools locally: every body must be the one the gateway gave (S2, S4)."""
+    from agent.tools import LocalGateway
+
+    local = LocalGateway(CASES)
+    for number in NUMBERS:
+        for profile in PROFILES:
+            event = {"source": f"case:{number}", "profile": profile}
+            assert local.call("get_evidence", dict(event)) == evidence(**event), f"{number}/{profile}"
+    for alert in runbooks:
+        assert local.call("get_runbook", {"source": "case:c001", "alert": alert}) == runbook(alert), alert
+    with_pod = {"source": "case:c001", "profile": "node_disk", "pod": "orders-api-6f9c7d8b5-x2k9p"}
+    assert local.call("get_evidence", dict(with_pod)) == evidence(**with_pod)
+    for event in LOCAL_EVENTS:
+        expected = handler.lambda_handler(event, context())
+        assert local.call("get_evidence", event) == expected and is_error(expected), event
+    for event in LOCAL_RUNBOOK_EVENTS:
+        expected = handler.lambda_handler(event, context(tool="cases___get_runbook"))
+        assert local.call("get_runbook", event) == expected and is_error(expected), event
+    assert local.call("delete_namespace", {"source": "case:c001"}) == handler.lambda_handler(
+        {"source": "case:c001"}, context(tool="cases___delete_namespace"))
 
 
 def test_a_damaged_runbook_map_raises(s3, runbooks, monkeypatch, tmp_path):
