@@ -116,6 +116,21 @@ def test_malformed_alert_is_the_callers_bug():
         core.run_triage("Node Disk Full\n", [], ScriptedModel([]), SYSTEM)
 
 
+def test_tool_without_a_required_field_is_refused():
+    """Input that is not JSON reaches a tool as {}; without a required field it would not count as malformed."""
+    from strands import tool
+
+    @tool
+    def list_alerts() -> str:
+        """List the alerts."""
+        return "[]"
+
+    model = ScriptedModel([])
+    with pytest.raises(ValueError, match="list_alerts"):
+        core.run_triage(ALERT, [*Tools().all(), list_alerts], model, SYSTEM)
+    assert model.calls == 0
+
+
 # --- the limits (A5 table) -------------------------------------------------------------------------
 
 

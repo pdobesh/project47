@@ -60,9 +60,11 @@ def run_triage(
     clock: Callable[[], float] = time.monotonic,
     timer: Callable[..., threading.Timer] = threading.Timer,
 ) -> Triage:
-    """Run one triage. Raises ValueError only for a malformed alert name, which is the caller's bug."""
+    """Run one triage. Raises ValueError only for the caller's bugs: a malformed alert name, or a tool
+    without a required input field (see check_tools)."""
     if not isinstance(alert, str) or not re.match(schema.ALERT_PATTERN, alert):
         raise ValueError("alert does not match the alert pattern of schema 2")
+    check_tools(tools)
 
     from strands import Agent
     from strands.agent.conversation_manager import NullConversationManager
@@ -98,6 +100,17 @@ def run_triage(
         alert=alert,
     )
     return _triage(outcome, guard, result.stop_reason, result.invocation_context)
+
+
+def check_tools(tools: Sequence[object]) -> None:
+    """Every tool needs at least one required input field. Strands turns tool input that is not JSON
+    into {}; only a required field lets the guard see that as malformed instead of running the tool
+    with no input."""
+    for item in tools:
+        spec = getattr(item, "tool_spec", None) or {}
+        if not spec.get("inputSchema", {}).get("json", {}).get("required"):
+            name = spec.get("name", type(item).__name__)
+            raise ValueError(f"tool {name} has no required input field, so malformed input would pass as {{}}")
 
 
 def _triage(outcome: answer.Outcome, guard: Guard, stop_reason: str, context) -> Triage:

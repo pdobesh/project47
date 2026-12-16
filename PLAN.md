@@ -394,7 +394,8 @@ Differences from the decisions above:
   calls, not with `limit_turns`. Strands forces `report_triage` after a turn without a tool call, and
   the 2 attempts run out first.
 - **A5, "malformed".** "Malformed" means input outside the tool's JSON schema. Strands turns tool
-  input that is not JSON into `{}`, so the schema check catches it.
+  input that is not JSON into `{}`, so the schema check catches it, but only for a tool with a
+  required field. `run_triage` therefore refuses a tool without one. The gateway tools have them.
 - **A5, output model.** `report_triage` is strict Pydantic (`extra="forbid"`, no type conversion).
   Its enums and descriptions come from `rl_common.schema`, and a test compares the tool spec with
   schema 2. `agent.answer.finalize` then checks schema 2 in full, the evidence IDs and policy P1.
@@ -409,7 +410,7 @@ Differences from the decisions above:
 - **Tests in CI.** `python.yml` runs Python 3.12 with `requirements-ci.txt`, which has neither
   Strands nor Pydantic nor boto3. Like the live client test of Brief 6, the tests that need these
   packages skip there: all of `test_core.py` and two tests of `test_model.py`. They run locally on
-  3.13 (667 tests pass) and, from A8 on, in `agent.yml`. A local copy of the CI environment
+  3.13 (668 tests pass) and, from A8 on, in `agent.yml`. A local copy of the CI environment
   (Python 3.12, `requirements-ci.txt` only) gives 638 passed and 4 skipped.
 - **For O2 (telemetry).** When tool input is not JSON, Strands logs up to 200 characters of it at
   WARNING (logger `strands.event_loop.streaming`). That is model output, so the Runtime must keep the
