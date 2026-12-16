@@ -1,0 +1,116 @@
+"""One triage run with Strands (decision A3): the core that the local run and the Runtime share.
+
+    triage = run_triage(alert, tools, model, system_prompt)
+
+The entry points (agent/local.py, later agent/runtime_app.py) build the arguments: the model from
+agent.model, the gateway tools with `source` set by the code, the system prompt from its file. This
+module knows no profile, no gateway and no case. The model sees the alert name and nothing else
+about the run: never a case ID, which could give the answer away.
+
+Every run ends with a schema 2 answer or with escalate and a reason code (agent.limits.REASONS).
+Nothing here keeps evidence text, a prompt or a model answer outside the returned Triage, and the
+Triage holds the model's answer only as raw_proposal and proposal, for the record (decision A7).
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass, field
+
+from agent import answer, output
+from agent.limits import Guard, Limits
+from rl_common import schema
+
+TASK = "Alert: {alert}\nTriage this alert. Read the evidence you need with the tools, then call report_triage once."
+
+
+@dataclass
+class Triage:
+    outcome: answer.Outcome
+    reason: str | None  # None, or a key of agent.limits.REASONS
+    stop_reason: str  # Strands' stop reason, or "error" when the call raised
+    turns: int = 0
+    tool_calls: int = 0
+    malformed_tool_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+    evidence_ids: list[str] = field(default_factory=list)  # every ID a tool returned, in order
+
+    @property
+    def escalated(self) -> bool:
+        return self.outcome.final["action_class"] == "escalate"
+
+    def as_dict(self) -> dict:
+        data = asdict(self)
+        data["outcome"] = self.outcome.as_dict()
+        return data
+
+
+def run_triage(
+    alert: str,
+    tools: Sequence[object],
+    model,
+    system_prompt: str,
+    limits: Limits = Limits(),
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    timer: Callable[..., threading.Timer] = threading.Timer,
+) -> Triage:
+    """Run one triage. Raises ValueError only for a malformed alert name, which is the caller's bug."""
+    if not isinstance(alert, str) or not re.match(schema.ALERT_PATTERN, alert):
+        raise ValueError("alert does not match the alert pattern of schema 2")
+
+    from strands import Agent
+    from strands.agent.conversation_manager import NullConversationManager
+
+    guard = Guard(limits, output.OUTPUT_TOOL, clock)
+    agent = Agent(
+        model=model,
+        tools=list(tools),
+        system_prompt=system_prompt,
+        hooks=[guard],
+        callback_handler=None,
+        conversation_manager=NullConversationManager(),
+    )
+    # A model call that hangs reaches no hook; the client's read timeout ends it, this ends the run.
+    deadline = timer(limits.wall_clock_s, guard.stop, args=(agent, "limit_wall_clock"))
+    deadline.daemon = True
+    deadline.start()
+    try:
+        result = agent(TASK.format(alert=alert), structured_output_model=output.report_triage, limits=limits.strands())
+    except Exception as error:  # noqa: BLE001 - every failure must end as escalate, see below
+        # Only the exception's type is kept: its message may quote the prompt or the evidence.
+        outcome = answer.escalate(guard.reason or "model_error", guard.detail or type(error).__name__)
+        return _triage(outcome, guard, "error", None)
+    finally:
+        deadline.cancel()
+
+    outcome = output.decide(
+        stop_reason=result.stop_reason,
+        structured=result.structured_output,
+        guard_reason=guard.reason,
+        guard_detail=guard.detail,
+        returned_ids=guard.returned_ids,
+        alert=alert,
+    )
+    return _triage(outcome, guard, result.stop_reason, result.invocation_context)
+
+
+def _triage(outcome: answer.Outcome, guard: Guard, stop_reason: str, context) -> Triage:
+    usage = dict(context.usage) if context is not None else {}
+    return Triage(
+        outcome=outcome,
+        reason=outcome.violation,
+        stop_reason=stop_reason,
+        turns=usage.get("turns_taken", 0),
+        tool_calls=guard.tool_calls,
+        malformed_tool_calls=guard.malformed_tool_calls,
+        input_tokens=usage.get("inputTokens", 0),
+        output_tokens=usage.get("outputTokens", 0),
+        total_tokens=usage.get("totalTokens", 0),
+        evidence_ids=list(guard.returned_ids),
+    )
