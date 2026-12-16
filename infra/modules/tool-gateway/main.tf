@@ -10,8 +10,9 @@
 #   vpc_config         the function reads S3 over the public endpoint; no VPC, no NAT.
 #   lambda permission  the gateway calls the function with its own role (gateway_iam_role), not
 #                      through a resource policy on the function.
-# Trace delivery and the policy engine's logs come in Session B (B5); the engine itself is the
-# variable policy_engine, null until then.
+# The policy engine is the variable policy_engine (an ARN and a mode, or null): the engine and its
+# policies are created in infra/policy_engine.tf, once for both gateways. Trace delivery and the
+# engine's logs come in Phase B5.
 
 resource "aws_cloudwatch_log_group" "function" {
   name              = "/aws/lambda/${var.function_name}"

@@ -19,11 +19,52 @@ output "cases_gateway" {
   }
 }
 
+output "live_gateway" {
+  description = "IDs and MCP endpoint of the live gateway (Session B)."
+  value = {
+    gateway_id   = module.live_gateway.gateway_id
+    gateway_arn  = module.live_gateway.gateway_arn
+    gateway_url  = module.live_gateway.gateway_url
+    target_id    = module.live_gateway.target_id
+    function_arn = module.live_gateway.function_arn
+  }
+}
+
+output "policy_engine" {
+  description = "ID and ARN of the policy engine rl_tools, and the IDs of its policies."
+  value = {
+    policy_engine_id  = aws_bedrockagentcore_policy_engine.tools.policy_engine_id
+    policy_engine_arn = aws_bedrockagentcore_policy_engine.tools.policy_engine_arn
+    policy_ids        = { for name, policy in aws_bedrockagentcore_policy.tools : name => policy.policy_id }
+  }
+}
+
 # Settings of every gateway from configuration only; tests/tool_gateway.tftest.hcl checks them.
 output "gateway_settings" {
   description = "Gateway, target, function and log group settings per gateway."
   value = {
     cases = module.cases_gateway.settings
+    live  = module.live_gateway.settings
+  }
+}
+
+# Everything that decides what a policy allows: tests/policies.tftest.hcl compares each statement
+# with gateway/tests/rendered/<name>.cedar.
+output "policy_documents" {
+  description = "Name, description, validation mode and Cedar statement of every policy, and the engine."
+  value = {
+    engine = {
+      name = aws_bedrockagentcore_policy_engine.tools.name
+      tags = aws_bedrockagentcore_policy_engine.tools.tags
+    }
+    policies = {
+      for name, policy in aws_bedrockagentcore_policy.tools : name => {
+        name            = policy.name
+        description     = policy.description
+        validation_mode = policy.validation_mode
+        statements      = [for d in policy.definition : [for c in d.cedar : c.statement]]
+      }
+    }
   }
 }
 

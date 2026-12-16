@@ -25,17 +25,19 @@ lists its tools and calls one as `rl-triage`, and an identity without `InvokeGat
 (Phase A6). The triage agent reads its evidence and runbooks through the cases gateway and gives a
 version 2 proposal (Phase A7). Session B starts with the second permissions pull request: the live
 tool, live gateway and agent roles, and Transaction Search (Phase B1, applied by the owner). Phase
-B2 adds the kill switch, the `rl-evidence` document stand-in and the live tool function. The plan's
-status line has the details.
+B2 adds the kill switch, the `rl-evidence` document stand-in and the live tool function (applied).
+Phase B3 adds the policy engine `rl_tools` with four Cedar policies, attaches it to the cases gateway
+in `LOG_ONLY`, and creates the live gateway in `ENFORCE`. The plan's status line has the details.
 
 | Path | What |
 |---|---|
 | `bootstrap/` | Every IAM role of the brief, and the account-wide observability settings (`observability.tf`: Transaction Search, delivery resource policies), applied by the owner as the admin identity |
 | `bootstrap/policies/` | One policy template per role, and why each pattern is what it is |
 | `bootstrap/tests/` | Mocked-provider tests, the golden file of every role and of every resource policy (`golden/resource-policies/`) |
-| `infra/` | The lab's resources, applied by the owner as `rl-apply`: the evidence and artifacts buckets (golden files in `infra/tests/golden/`), the cases gateway (`gateways.tf`), the kill switch and the `rl-evidence` document (`live.tf`, `documents/`) |
+| `infra/` | The lab's resources, applied by the owner as `rl-apply`: the evidence and artifacts buckets (golden files in `infra/tests/golden/`), both gateways (`gateways.tf`), the policy engine and its policies (`policy_engine.tf`), the kill switch and the `rl-evidence` document (`live.tf`, `documents/`) |
 | `infra/modules/tool-gateway/` | One gateway (`AWS_IAM`, MCP), its Lambda target, the function and its log group; used once per gateway |
 | `gateway/` | The tool schema (`tools.schema.json`), the tool functions (`functions/cases/`, `functions/live/`, shared code in `functions/common.py`), stand-in alert rules and runbooks, and their tests |
+| `gateway/policies/` | The Cedar policy templates, one per tool and gateway, and `render.py`, which renders them as Terraform does; golden renders in `gateway/tests/rendered/` |
 | `rl_common/` | Shared by the tool functions, the agent and the evaluation: proposal schema 2, redaction, the policy table, evidence IDs, tool error bodies |
 | `agent/` | The triage agent on schema 2: Converse loop (`local.py`), the gateway tools with `source` set by code (`tools.py`), answer checks, Bedrock record and replay; the MCP client of the gateways (`mcp_client.py`) |
 | `results/gateway/` | Saved gateway checks, masked: the smoke test, the IAM denial, the agent's run on case c001 |
@@ -68,7 +70,7 @@ terraform init -backend=false
 terraform test                     # golden files of roles and resource policies, wildcard rules, trust policies
 cd ..\infra
 terraform init -backend=false
-terraform test                     # bucket golden files, TLS and key rules; gateway, target and function settings; kill switch and document
+terraform test                     # bucket golden files, TLS and key rules; gateway, target and function settings; kill switch and document; policies against their golden renders
 cd ..
 python tools/update_golden.py      # after a policy change: rewrite the golden files, then review the diff
 python tools/update_golden.py --module infra
@@ -76,6 +78,7 @@ python tools/upload_evidence.py --dry-run --all   # the keys an upload would wri
 python tools/build_runbook_map.py  # alert -> runbook map from the stand-in rules
 python tools/package_lambda.py cases   # build/lambda/rl-tool-cases.zip, reproducible; prints its hash
 python tools/package_lambda.py live    # build/lambda/rl-tool-live.zip
+python -m gateway.policies.render --check   # the golden Cedar renders match the templates (--write rewrites them)
 python -m casegen.build --check    # the cases match their specs
 python -m pytest                   # the folders in pytest.ini
 python -m evals.ci                 # replay the latest recordings and gate them (archive only until the first run through the gateway)
