@@ -1,0 +1,19 @@
+# gitleaks configuration: the default rules, plus one narrow exception for a documented fake secret.
+# Every exception names the rule, the exact files and the exact fake value, all three at once
+# (condition AND), and points to docs/adr/0002-synthetic-evidence.md, which lists the fakes.
+
+title = "project47"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake Bearer token of the backup-02 case, payload {\"sub\":\"backup-job\"} (ADR 0002)"
+condition = "AND"
+targetRules = ["jwt"]
+paths = [
+  '''^casegen/specs/backup-02\.yaml$''',
+  '''^cases/backup-02/backup_status\.txt$''',
+  '''^cases/backup-02/meta\.json$''',
+]
+regexes = ['''\.eyJzdWIiOiJiYWNrdXAtam9iIn0\.''']
