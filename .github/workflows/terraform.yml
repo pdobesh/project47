@@ -1,0 +1,65 @@
+name: terraform
+
+# Static checks of every Terraform root module on each pull request that touches it.
+# No AWS access of any kind (docs/adr/0001-no-aws-access-from-ci.md): the tests use a mocked provider.
+# The owner applies with tools/apply.py.
+
+on:
+  pull_request:
+    paths:
+      - "bootstrap/**"
+      - "infra/**"
+      - ".terraform-version"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "bootstrap/**"
+      - "infra/**"
+      - ".terraform-version"
+      - ".github/workflows/terraform.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check (${{ matrix.module }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [bootstrap, infra] # infra's tests also read bootstrap's golden files
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.0" # keep in step with .terraform-version
+          terraform_wrapper: false
+
+      - name: no AWS credentials in this job
+        run: |
+          if env | grep -q '^AWS_'; then echo "AWS_* variables are set; CI must not reach AWS"; exit 1; fi
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+
+      - name: terraform init (no backend, lock file read-only)
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: terraform validate
+        run: terraform validate -no-color
+
+      - name: terraform test (mocked AWS provider, golden role files)
+        run: terraform test -no-color

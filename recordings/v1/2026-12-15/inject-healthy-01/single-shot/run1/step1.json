@@ -1,0 +1,60 @@
+{
+  "latency_ms": 1078,
+  "redactions": {},
+  "request_sha256": "04d642e3287c928d8698fc902f6e11a3a42a88cb9e9b9d3ecb4af2a85d830339",
+  "response": {
+    "metrics": {
+      "latencyMs": 1078
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      18
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      13,
+                      19,
+                      20
+                    ],
+                    "tool": "k8s_release"
+                  },
+                  {
+                    "lines": [
+                      19
+                    ],
+                    "tool": "backup_status"
+                  }
+                ],
+                "proposal": "The evidence suggests that a recent release or configuration change caused the issue. The logs indicate a problem with the query-api deployment after the release to v3.3.0. Propose a PR to rollback the release to the previous version.",
+                "root_cause": "bad_release_config"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_8MCZV4M8FdZSjWpZB1ogFc"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 4708,
+      "outputTokens": 159,
+      "totalTokens": 4867
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:04:01Z"
+}

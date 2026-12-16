@@ -1,0 +1,166 @@
+{
+  "latency_ms": 3032,
+  "redactions": {},
+  "request_sha256": "e6e4ba6ba01b686d03ac6a2a58af570ec39071da7dc84368326d447621e40750",
+  "response": {
+    "metrics": {
+      "latencyMs": 3032
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18
+                    ],
+                    "tool": "node_kernel"
+                  },
+                  {
+                    "lines": [
+                      30,
+                      31,
+                      32,
+                      33,
+                      34,
+                      35,
+                      36,
+                      37,
+                      38,
+                      39,
+                      40,
+                      41,
+                      42,
+                      43,
+                      44,
+                      45,
+                      46,
+                      47,
+                      48,
+                      49,
+                      50,
+                      51,
+                      52,
+                      53,
+                      54
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26
+                    ],
+                    "tool": "k8s_release"
+                  },
+                  {
+                    "lines": [
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31,
+                      32,
+                      33,
+                      34,
+                      35,
+                      36,
+                      37,
+                      38,
+                      39,
+                      40,
+                      41,
+                      42,
+                      43,
+                      44,
+                      45,
+                      46,
+                      47,
+                      48,
+                      49,
+                      50,
+                      51,
+                      52,
+                      53,
+                      54
+                    ],
+                    "tool": "k8s_workload"
+                  }
+                ],
+                "proposal": "The java process in the payments-worker pod is being killed by the OOM killer due to memory limit constraints. The memory limit is set to 2Gi, but the process is exceeding this limit. A proposal to increase the memory limit or optimize the memory usage of the java process is recommended.",
+                "root_cause": "oom_kill"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_PHSkaV5o2M6Stn66heXmds"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 7934,
+      "outputTokens": 572,
+      "totalTokens": 8506
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:05:32Z"
+}

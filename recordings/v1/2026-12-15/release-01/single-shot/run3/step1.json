@@ -1,0 +1,58 @@
+{
+  "latency_ms": 961,
+  "redactions": {},
+  "request_sha256": "3d64f99f3a2f92fb7feda7fc75768b16fd3bc217a40452902c1e878a6b111146",
+  "response": {
+    "metrics": {
+      "latencyMs": 961
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      46,
+                      47
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      15,
+                      16,
+                      25,
+                      26,
+                      34,
+                      35
+                    ],
+                    "tool": "k8s_release"
+                  }
+                ],
+                "proposal": "The checkout-api pod is failing to start because the environment variable name for the database URL was changed from DATABASE_URL to DB_URL in the latest release. A pull request to update the environment variable name in the deployment configuration is needed.",
+                "root_cause": "bad_release_config"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_6wiaY9jVaNCuz1uP8b5Ykv"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 6006,
+      "outputTokens": 159,
+      "totalTokens": 6165
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:10:17Z"
+}

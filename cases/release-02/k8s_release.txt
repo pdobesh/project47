@@ -1,0 +1,40 @@
+# evidence profile=k8s_release host=ip-10-20-4-19.eu-north-1.compute.internal collected_at=2026-12-01T11:34:58Z (read-only)
+$ kubectl get deploy -n payments -o wide
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+ledger-service   3/3     1            3           498d   ledger       registry.example.internal/payments/ledger-service:v1.22.0
+payments-api     2/2     2            2           512d   api          registry.example.internal/payments/payments-api:v7.2.0
+$ kubectl get rs -n payments -l app=ledger-service -o wide
+NAME                        DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES
+ledger-service-8f5d2c6b97   1         1         0       40m   ledger       registry.example.internal/payments/ledger-service:v1.22.0
+ledger-service-6b4c9d7f85   3         3         3       19d   ledger       registry.example.internal/payments/ledger-service:v1.21.4
+$ flux get kustomizations -A
+NAMESPACE     NAME            REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-payments   main@sha1:2e7a9c5cb4763731d2de58be63ffc5b4e3d6ec8a   False       False   Health check failed after 5m0s: timeout waiting for: [Deployment/payments/ledger-service status: 'InProgress']
+$ git -C /srv/fleet log -n 2 --date=iso --format='%h %ad %an: %s' -- apps/payments/
+2e7a9c5 2026-12-01 10:53:58 +0000 release-bot: ledger-service: release v1.22.0
+9d4b1f0 2026-11-12 10:34:58 +0000 release-bot: ledger-service: release v1.21.4
+$ git -C /srv/fleet show --format= 2e7a9c5 -- apps/payments/
+diff --git a/apps/payments/ledger-service/configmap.yaml b/apps/payments/ledger-service/configmap.yaml
+index c2a61e4..7f0d3b8 100644
+--- a/apps/payments/ledger-service/configmap.yaml
++++ b/apps/payments/ledger-service/configmap.yaml
+@@ -4,7 +4,7 @@ metadata:
+   name: ledger-service-config
+ data:
+-  LEDGER_DB_HOST: ledger-db.payments.svc.cluster.local
++  LEDGER_DATABASE_HOST: ledger-db.payments.svc.cluster.local
+   LEDGER_DB_PORT: "5432"
+   LEDGER_BATCH_SIZE: "500"
+   LEDGER_FLUSH_INTERVAL: 2s
+diff --git a/apps/payments/ledger-service/deployment.yaml b/apps/payments/ledger-service/deployment.yaml
+index 4b81d0e..e6c2f95 100644
+--- a/apps/payments/ledger-service/deployment.yaml
++++ b/apps/payments/ledger-service/deployment.yaml
+@@ -19,7 +19,7 @@ spec:
+       containers:
+         - name: ledger
+-          image: registry.example.internal/payments/ledger-service:v1.21.4
++          image: registry.example.internal/payments/ledger-service:v1.22.0
+           envFrom:
+             - configMapRef:
+                 name: ledger-service-config

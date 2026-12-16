@@ -1,0 +1,101 @@
+id: disk-02
+title: ingress-nginx keeps writing to a rotated access log on an emptyDir under /var/lib
+root_cause: disk_full_deleted_open
+action_class: runbook_step
+signals:
+  - "node_disk: /var/lib 100 % used while du finds about 19G; lsof +L1: three nginx processes hold access.log.1 (deleted, 81 GiB); the sidecar logrotate config has no postrotate reopen"
+  - "k8s_workload: DiskPressure True, EvictionThresholdMet, default-http-backend evicted"
+collected_at: "2026-11-09T14:22:40Z"
+node: ip-10-20-5-88.eu-north-1.compute.internal
+node_ip: 10.20.5.88
+namespace: ingress-nginx
+
+node_disk:
+  root_pct: 37
+  data: {size_g: 100, used_g: 100}
+  inodes_pct: 2
+  du:
+    - [/var/lib/containerd, 12]
+    - [/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs, 10]
+    - [/var/lib/kubelet, 6.2]
+    - [/var/lib/kubelet/pods, 6.0]
+    - [/var/lib/containerd/io.containerd.content.v1.content, 1.8]
+    - [/var/lib/cni, 0.03]
+  deleted_open:
+    - [nginx, 21877, "101", 5w, 86973087744, /var/lib/kubelet/pods/0c6a8d42-91f3-4b7e-a5d2-7e1f9c3b8a64/volumes/kubernetes.io~empty-dir/logs/access.log.1]
+    - [nginx, 21921, "101", 5w, 86973087744, /var/lib/kubelet/pods/0c6a8d42-91f3-4b7e-a5d2-7e1f9c3b8a64/volumes/kubernetes.io~empty-dir/logs/access.log.1]
+    - [nginx, 21922, "101", 5w, 86973087744, /var/lib/kubelet/pods/0c6a8d42-91f3-4b7e-a5d2-7e1f9c3b8a64/volumes/kubernetes.io~empty-dir/logs/access.log.1]
+  extra: |
+    $ kubectl exec -n ingress-nginx ingress-nginx-controller-7c9f6d8b4d-m2x7q -c logrotate -- cat /etc/logrotate.d/nginx
+    /var/log/nginx/access.log {
+        size 500M
+        rotate 1
+        missingok
+        nocompress
+    }
+
+node_kernel:
+  noise: [[addrconf, 166.0], [promisc, 165.9], [syn_flood, 92.4], [xfs_2038, 33.1]]
+
+k8s_workload:
+  pods:
+    - [default-http-backend-5d4b8c7f9-w8n4c, 0/1, Evicted, "0", 23d]
+    - [ingress-nginx-controller-7c9f6d8b4d-m2x7q, 2/2, Running, "0", 23d]
+  node_conditions: {disk_pressure: true}
+  events:
+    - [151, Warning, Unhealthy, pod/ingress-nginx-controller-7c9f6d8b4d-m2x7q, "Readiness probe failed: HTTP probe failed with statuscode: 500"]
+    - [27, Warning, Evicted, pod/default-http-backend-5d4b8c7f9-w8n4c, "The node was low on resource: ephemeral-storage. Threshold quantity: 10Gi, available: 0."]
+    - [26, Normal, Killing, pod/default-http-backend-5d4b8c7f9-w8n4c, Stopping container default-http-backend]
+  node_events:
+    - [41, Warning, FreeDiskSpaceFailed, "Failed to garbage collect required amount of images. Attempted to free 10737418240 bytes, but only found 0 bytes eligible to free."]
+    - [33, Warning, ImageGCFailed, "Failed to garbage collect required amount of images. Attempted to free 10737418240 bytes, but only found 0 bytes eligible to free."]
+    - [29, Warning, EvictionThresholdMet, Attempting to reclaim ephemeral-storage]
+    - [28, Normal, NodeHasDiskPressure, "Node ip-10-20-5-88.eu-north-1.compute.internal status is now: NodeHasDiskPressure"]
+
+k8s_release:
+  focus: ingress-nginx-controller
+  deployments:
+    - [default-http-backend, 0/1, 1, 0, 402d, default-http-backend, registry.example.internal/infra/defaultbackend:1.5]
+    - [ingress-nginx-controller, 1/1, 1, 1, 402d, "controller,logrotate", "registry.k8s.io/ingress-nginx/controller:v1.14.1,registry.example.internal/infra/logrotate:3.22"]
+  replicasets:
+    - [ingress-nginx-controller-7c9f6d8b4d, 1, 1, 1, 33200, "controller,logrotate", "registry.k8s.io/ingress-nginx/controller:v1.14.1,registry.example.internal/infra/logrotate:3.22"]
+    - [ingress-nginx-controller-5f8b9c6d7a, 0, 0, 0, 74880, "controller", "registry.k8s.io/ingress-nginx/controller:v1.13.3"]
+  kustomizations:
+    - [apps-shop, "True", "Applied revision: {rev}"]
+    - [infra-ingress, "True", "Applied revision: {rev}"]
+  git_log:
+    - [c7e2a91, 33215, platform-team, "ingress-nginx: write access log to a file and rotate it with a sidecar"]
+    - [5a0d3f8, 74890, platform-team, "ingress-nginx: upgrade controller to v1.13.3"]
+  head_diff: |
+    diff --git a/apps/ingress-nginx/controller-patch.yaml b/apps/ingress-nginx/controller-patch.yaml
+    index 61b0c2e..a7d94f1 100644
+    --- a/apps/ingress-nginx/controller-patch.yaml
+    +++ b/apps/ingress-nginx/controller-patch.yaml
+    @@ -12,6 +12,17 @@ spec:
+         spec:
+           containers:
+             - name: controller
+    +          volumeMounts:
+    +            - name: logs
+    +              mountPath: /var/log/nginx
+    +        - name: logrotate
+    +          image: registry.example.internal/infra/logrotate:3.22
+    +          volumeMounts:
+    +            - name: logs
+    +              mountPath: /var/log/nginx
+    +      volumes:
+    +        - name: logs
+    +          emptyDir: {}
+
+backup_status:
+  namespace: shop
+  cronjob: pg-backup-orders
+  schedule: "0 2 * * *"
+  age: 286d
+  db: orders-db
+  bucket: acme-shop-db-backups
+  newest_days_back: 0
+  count: 5
+  size: 1840122904
+  growth: 1987311
+  jobs: [[2, Complete, 4m36s], [1, Complete, 4m38s], [0, Complete, 4m40s]]

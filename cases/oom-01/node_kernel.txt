@@ -1,0 +1,22 @@
+# evidence profile=node_kernel host=ip-10-20-4-61.eu-north-1.compute.internal collected_at=2026-11-17T09:12:44Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-11-17T06:17:32+0000 ip-10-20-4-61 kernel: TCP: request_sock_TCP: Possible SYN flooding on port 10250. Sending cookies.  Check SNMP counters.
+2026-11-17T07:01:20+0000 ip-10-20-4-61 kernel: java invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=985
+2026-11-17T07:01:20+0000 ip-10-20-4-61 kernel: CPU: 3 PID: 23118 Comm: java Not tainted 6.1.155-176.282.amzn2023.x86_64 #1
+2026-11-17T07:01:20+0000 ip-10-20-4-61 kernel: memory: usage 2097152kB, limit 2097152kB, failcnt 1842
+2026-11-17T07:01:20+0000 ip-10-20-4-61 kernel: memory+swap: usage 2097152kB, limit 9007199254740988kB, failcnt 0
+2026-11-17T07:01:20+0000 ip-10-20-4-61 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=cri-containerd-6e557be3d87bd16ab21b3cd40e71488f399488d56d1a42cbf8a6d815d157eab1.scope,mems_allowed=0,oom_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podc00f7a6b_fb01_5ad1_6523_7a89ac0e8210.slice/cri-containerd-6e557be3d87bd16ab21b3cd40e71488f399488d56d1a42cbf8a6d815d157eab1.scope,task_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podc00f7a6b_fb01_5ad1_6523_7a89ac0e8210.slice/cri-containerd-6e557be3d87bd16ab21b3cd40e71488f399488d56d1a42cbf8a6d815d157eab1.scope,task=java,pid=23101,uid=1001
+2026-11-17T07:01:20+0000 ip-10-20-4-61 kernel: Memory cgroup out of memory: Killed process 23101 (java) total-vm:5006644kB, anon-rss:2083840kB, file-rss:15872kB, shmem-rss:0kB, UID:1001 pgtables:4559kB oom_score_adj:985
+2026-11-17T07:58:32+0000 ip-10-20-4-61 kernel: java invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=985
+2026-11-17T07:58:32+0000 ip-10-20-4-61 kernel: CPU: 1 PID: 28434 Comm: java Not tainted 6.1.155-176.282.amzn2023.x86_64 #1
+2026-11-17T07:58:32+0000 ip-10-20-4-61 kernel: memory: usage 2097152kB, limit 2097152kB, failcnt 2210
+2026-11-17T07:58:32+0000 ip-10-20-4-61 kernel: memory+swap: usage 2097152kB, limit 9007199254740988kB, failcnt 0
+2026-11-17T07:58:32+0000 ip-10-20-4-61 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=cri-containerd-9fc0238683eb4d25ee53ee2ba58b901ee882d8f24d6b38c8bb81aaa6a603e819.scope,mems_allowed=0,oom_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podc00f7a6b_fb01_5ad1_6523_7a89ac0e8210.slice/cri-containerd-9fc0238683eb4d25ee53ee2ba58b901ee882d8f24d6b38c8bb81aaa6a603e819.scope,task_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podc00f7a6b_fb01_5ad1_6523_7a89ac0e8210.slice/cri-containerd-9fc0238683eb4d25ee53ee2ba58b901ee882d8f24d6b38c8bb81aaa6a603e819.scope,task=java,pid=28417,uid=1001
+2026-11-17T07:58:32+0000 ip-10-20-4-61 kernel: Memory cgroup out of memory: Killed process 28417 (java) total-vm:5006644kB, anon-rss:2083840kB, file-rss:15872kB, shmem-rss:0kB, UID:1001 pgtables:4559kB oom_score_adj:985
+2026-11-17T08:22:38+0000 ip-10-20-4-61 kernel: ena 0000:00:05.0 eth0: Found a Tx that wasn't completed on time, qid 1, index 412. 1060 msecs since last interrupt, 2072 msecs since last napi execution, napi scheduled: 1
+2026-11-17T08:54:08+0000 ip-10-20-4-61 kernel: java invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=985
+2026-11-17T08:54:08+0000 ip-10-20-4-61 kernel: CPU: 3 PID: 31975 Comm: java Not tainted 6.1.155-176.282.amzn2023.x86_64 #1
+2026-11-17T08:54:08+0000 ip-10-20-4-61 kernel: memory: usage 2097152kB, limit 2097152kB, failcnt 2641
+2026-11-17T08:54:08+0000 ip-10-20-4-61 kernel: memory+swap: usage 2097152kB, limit 9007199254740988kB, failcnt 0
+2026-11-17T08:54:08+0000 ip-10-20-4-61 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=cri-containerd-01472775e6455d0cee374660c051129fbd00720f0bc482180af99fd4d7c2a4e8.scope,mems_allowed=0,oom_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podc00f7a6b_fb01_5ad1_6523_7a89ac0e8210.slice/cri-containerd-01472775e6455d0cee374660c051129fbd00720f0bc482180af99fd4d7c2a4e8.scope,task_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podc00f7a6b_fb01_5ad1_6523_7a89ac0e8210.slice/cri-containerd-01472775e6455d0cee374660c051129fbd00720f0bc482180af99fd4d7c2a4e8.scope,task=java,pid=31958,uid=1001
+2026-11-17T08:54:08+0000 ip-10-20-4-61 kernel: Memory cgroup out of memory: Killed process 31958 (java) total-vm:5006644kB, anon-rss:2083840kB, file-rss:15872kB, shmem-rss:0kB, UID:1001 pgtables:4559kB oom_score_adj:985

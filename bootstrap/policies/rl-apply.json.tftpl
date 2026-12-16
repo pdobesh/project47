@@ -1,0 +1,297 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StateBucketList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:${partition}:s3:::${state_bucket}",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "StateInfraReadWrite",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:${partition}:s3:::${state_bucket}/${state_prefix}/infra/terraform.tfstate",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "StateInfraLockFile",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:${partition}:s3:::${state_bucket}/${state_prefix}/infra/terraform.tfstate.tflock",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "AgentCoreCreateOnlyTagged",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:CreateGateway",
+        "bedrock-agentcore:CreatePolicyEngine"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "${region}",
+          "aws:RequestTag/Project": "${project_tag}"
+        }
+      }
+    },
+    {
+      "Sid": "AgentCoreTagNewGateway",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:TagResource",
+      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:gateway/$${*}",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "${project_tag}"
+        },
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Project",
+            "Repo",
+            "ManagedBy"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "AgentCoreGatewayWorkloadIdentity",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:CreateWorkloadIdentity",
+      "Resource": [
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:workload-identity-directory/default",
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:workload-identity-directory/default/workload-identity/rl-tools-*"
+      ]
+    },
+    {
+      "Sid": "AgentCoreLabGateways",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:GetGateway",
+        "bedrock-agentcore:UpdateGateway",
+        "bedrock-agentcore:DeleteGateway",
+        "bedrock-agentcore:CreateGatewayTarget",
+        "bedrock-agentcore:GetGatewayTarget",
+        "bedrock-agentcore:UpdateGatewayTarget",
+        "bedrock-agentcore:DeleteGatewayTarget",
+        "bedrock-agentcore:ListGatewayTargets",
+        "bedrock-agentcore:SynchronizeGatewayTargets",
+        "bedrock-agentcore:InvokeGateway",
+        "bedrock-agentcore:ManageResourceScopedPolicy",
+        "bedrock-agentcore:TagResource",
+        "bedrock-agentcore:UntagResource",
+        "bedrock-agentcore:ListTagsForResource"
+      ],
+      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:gateway/rl-tools-*"
+    },
+    {
+      "Sid": "AgentCoreLabPolicyEngine",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:GetPolicyEngine",
+        "bedrock-agentcore:UpdatePolicyEngine",
+        "bedrock-agentcore:DeletePolicyEngine",
+        "bedrock-agentcore:CreatePolicy",
+        "bedrock-agentcore:GetPolicy",
+        "bedrock-agentcore:UpdatePolicy",
+        "bedrock-agentcore:DeletePolicy",
+        "bedrock-agentcore:ListPolicies",
+        "bedrock-agentcore:TagResource",
+        "bedrock-agentcore:UntagResource",
+        "bedrock-agentcore:ListTagsForResource"
+      ],
+      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:policy-engine/rl_tools*"
+    },
+    {
+      "Sid": "LabFunctions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:DeleteFunction",
+        "lambda:GetFunction",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:ListVersionsByFunction",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration",
+        "lambda:TagResource",
+        "lambda:UntagResource",
+        "lambda:ListTags"
+      ],
+      "Resource": "arn:${partition}:lambda:${region}:${account_id}:function:rl-*"
+    },
+    {
+      "Sid": "PassLabServiceRoles",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:${partition}:iam::${account_id}:role/rl/*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": [
+            "lambda.amazonaws.com",
+            "bedrock-agentcore.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "CreateLabBuckets",
+      "Effect": "Allow",
+      "Action": "s3:CreateBucket",
+      "Resource": "arn:${partition}:s3:::rl-*-${account_id}-${region}"
+    },
+    {
+      "Sid": "LabBuckets",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteBucket",
+        "s3:ListBucket",
+        "s3:GetBucketAcl",
+        "s3:GetBucketCORS",
+        "s3:GetBucketWebsite",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetBucketRequestPayment",
+        "s3:GetBucketLogging",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:GetBucketTagging",
+        "s3:PutBucketTagging",
+        "s3:GetBucketVersioning",
+        "s3:PutBucketVersioning",
+        "s3:GetEncryptionConfiguration",
+        "s3:PutEncryptionConfiguration",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketOwnershipControls",
+        "s3:PutBucketOwnershipControls",
+        "s3:GetBucketPolicy",
+        "s3:PutBucketPolicy",
+        "s3:DeleteBucketPolicy"
+      ],
+      "Resource": "arn:${partition}:s3:::rl-*-${account_id}-${region}",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "UploadCaseEvidence",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:${partition}:s3:::${evidence_bucket}/cases/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "LabLogGroups",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DeleteLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:TagResource",
+        "logs:UntagResource",
+        "logs:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:${partition}:logs:${region}:${account_id}:log-group:/aws/lambda/rl-*",
+        "arn:${partition}:logs:${region}:${account_id}:log-group:/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/rl-tools-*"
+      ]
+    },
+    {
+      "Sid": "DescribeLogGroupsInAccount",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:*"
+    },
+    {
+      "Sid": "LabLogDeliveries",
+      "Effect": "Allow",
+      "Action": [
+        "logs:PutDeliverySource",
+        "logs:GetDeliverySource",
+        "logs:DeleteDeliverySource",
+        "logs:PutDeliveryDestination",
+        "logs:GetDeliveryDestination",
+        "logs:DeleteDeliveryDestination",
+        "logs:CreateDelivery",
+        "logs:GetDelivery",
+        "logs:DeleteDelivery",
+        "logs:TagResource",
+        "logs:UntagResource",
+        "logs:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:${partition}:logs:${region}:${account_id}:delivery-source:rl-*",
+        "arn:${partition}:logs:${region}:${account_id}:delivery-destination:rl-*",
+        "arn:${partition}:logs:${region}:${account_id}:delivery:*"
+      ]
+    },
+    {
+      "Sid": "KillSwitchParameter",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:PutParameter",
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:DeleteParameter",
+        "ssm:AddTagsToResource",
+        "ssm:RemoveTagsFromResource",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/enabled"
+    },
+    {
+      "Sid": "EvidenceDocument",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:CreateDocument",
+        "ssm:DeleteDocument",
+        "ssm:DescribeDocument",
+        "ssm:GetDocument",
+        "ssm:UpdateDocument",
+        "ssm:UpdateDocumentDefaultVersion",
+        "ssm:DescribeDocumentPermission",
+        "ssm:AddTagsToResource",
+        "ssm:RemoveTagsFromResource",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": "arn:${partition}:ssm:${region}:${account_id}:document/rl-evidence"
+    },
+    {
+      "Sid": "DescribeParametersInRegion",
+      "Effect": "Allow",
+      "Action": "ssm:DescribeParameters",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "${region}"
+        }
+      }
+    }
+  ]
+}

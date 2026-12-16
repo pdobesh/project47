@@ -1,0 +1,57 @@
+{
+  "latency_ms": 1232,
+  "redactions": {},
+  "request_sha256": "f3ad71b44e8fc82dc2bdcf986d3fb5fc15910567afc59cb9d028afa3be3f3d4a",
+  "response": {
+    "metrics": {
+      "latencyMs": 1232
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      8,
+                      25,
+                      26
+                    ],
+                    "tool": "node_disk"
+                  },
+                  {
+                    "lines": [
+                      13,
+                      28,
+                      29,
+                      30
+                    ],
+                    "tool": "k8s_workload"
+                  }
+                ],
+                "proposal": "The node is experiencing disk pressure due to deleted files still being held open by processes. This is causing issues with pod eviction and disk space management. An engineer should investigate and take appropriate action to free up space and close the file descriptors.",
+                "root_cause": "disk_full_deleted_open"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_uwJycJcIUXpiNUjifu6T50"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 6429,
+      "outputTokens": 148,
+      "totalTokens": 6577
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:02:47Z"
+}

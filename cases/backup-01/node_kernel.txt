@@ -1,0 +1,5 @@
+# evidence profile=node_kernel host=ip-10-20-3-88.eu-north-1.compute.internal collected_at=2026-11-21T08:15:27Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-11-21T05:45:09+0000 ip-10-20-3-88 kernel: TCP: request_sock_TCP: Possible SYN flooding on port 10250. Sending cookies.  Check SNMP counters.
+2026-11-21T06:18:15+0000 ip-10-20-3-88 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/3dcddcf4-69b8-6f7a-c6cf-8508c2fa5ec4/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)
+2026-11-21T07:14:27+0000 ip-10-20-3-88 kernel: process '/usr/bin/aws-k8s-agent' started with executable stack

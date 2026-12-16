@@ -1,0 +1,45 @@
+{
+  "$comment": "The one tool schema (decision T3). Terraform builds the gateway targets' inline_payload from it (Phase A5), the tool functions check their input against it (gateway/functions/tool_input.py), the agent derives its Converse tool spec from it without source (A7), and the offline Cedar test reads it (Session B). Only keys of the AgentCore tool definition are used: name, description, inputSchema with type, description, properties and required. The input rules JSON cannot carry here (decision S5) are in tool_input.py.",
+  "tools": [
+    {
+      "name": "get_evidence",
+      "description": "Read one evidence profile of the node under triage. Read-only. The result is {text, evidence_id, truncated}; cite the evidence_id of every result that supports the answer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Where the evidence comes from. Set by the calling code, never by the model: case:cNNN on the cases gateway, live on the live gateway."
+          },
+          "profile": {
+            "type": "string",
+            "description": "One of: node_disk (disk usage of the node: df, inode use, du of /var/lib, and files that are deleted but still held open); node_kernel (kernel log of the node for the last three hours, including OOM killer messages); k8s_workload (pods on the node in the affected namespace, node conditions, one pod in detail, and recent events); k8s_release (deployments, ReplicaSets, Flux kustomization status, recent commits to the GitOps repository and the latest diff); backup_status (the database backup CronJob, its recent jobs, the newest backup objects and the log of the latest job)."
+          },
+          "pod": {
+            "type": "string",
+            "description": "Optional pod name: lower-case letters, digits and hyphens, 1 to 63 characters. Recorded cases have one text per profile and ignore it."
+          }
+        },
+        "required": ["source", "profile"]
+      }
+    },
+    {
+      "name": "get_runbook",
+      "description": "Look up the runbook of an alert by its exact name; there is no search. Read-only. The result is {text, evidence_id, truncated}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Where the evidence comes from. Set by the calling code, never by the model: case:cNNN on the cases gateway, live on the live gateway."
+          },
+          "alert": {
+            "type": "string",
+            "description": "The exact name of the alert that started the triage."
+          }
+        },
+        "required": ["source", "alert"]
+      }
+    }
+  ]
+}

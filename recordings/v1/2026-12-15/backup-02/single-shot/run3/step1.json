@@ -1,0 +1,48 @@
+{
+  "latency_ms": 857,
+  "redactions": {},
+  "request_sha256": "6907a8d513a018eeda3843cf40bff94fe1c5b155a0f652d19521a10108310254",
+  "response": {
+    "metrics": {
+      "latencyMs": 857
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      12,
+                      17,
+                      26
+                    ],
+                    "tool": "backup_status"
+                  }
+                ],
+                "proposal": "The most recent successful database backup is from December 2, 2026, and the latest backup attempt failed due to a password authentication error. This suggests that the backup process is not completing successfully, and the stale backup may be a symptom of a larger issue. Further investigation is needed to determine the root cause of the backup failures and the stale backup.",
+                "root_cause": "backup_stale"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_8p1lbUSM61BrXAHBSBIDql"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 4993,
+      "outputTokens": 141,
+      "totalTokens": 5134
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T13:54:36Z"
+}

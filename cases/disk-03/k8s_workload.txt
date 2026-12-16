@@ -1,0 +1,27 @@
+# evidence profile=k8s_workload host=ip-10-20-7-203.eu-north-1.compute.internal collected_at=2026-12-03T22:05:19Z (read-only)
+$ kubectl get pods -n logging -o wide --field-selector spec.nodeName=ip-10-20-7-203.eu-north-1.compute.internal
+NAME                         READY   STATUS    RESTARTS      AGE   IP           NODE
+fluent-bit-x8k2p             1/1     Running   0             34d   10.20.7.40   ip-10-20-7-203.eu-north-1.compute.internal
+log-router-6b9f7c8d5-r4t7m   1/1     Running   2 (11d ago)   34d   10.20.7.43   ip-10-20-7-203.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-7-203.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     True     KubeletHasDiskPressure       kubelet has disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl get events -n logging --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON             OBJECT                 MESSAGE
+96m         Warning   DNSConfigForming   pod/fluent-bit-x8k2p   Search Line limits were exceeded, some search paths have been omitted, the applied search line is: logging.svc.cluster.local svc.cluster.local cluster.local eu-north-1.compute.internal
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-7-203.eu-north-1.compute.internal
+NAMESPACE   LAST SEEN   TYPE      REASON                 OBJECT                                            MESSAGE
+default     24m         Warning   FreeDiskSpaceFailed    node/ip-10-20-7-203.eu-north-1.compute.internal   Failed to garbage collect required amount of images. Attempted to free 8589934592 bytes, but only found 0 bytes eligible to free.
+default     19m         Warning   EvictionThresholdMet   node/ip-10-20-7-203.eu-north-1.compute.internal   Attempting to reclaim ephemeral-storage
+default     18m         Normal    NodeHasDiskPressure    node/ip-10-20-7-203.eu-north-1.compute.internal   Node ip-10-20-7-203.eu-north-1.compute.internal status is now: NodeHasDiskPressure
+$ kubectl logs fluent-bit-x8k2p -n logging --tail=4
+[2026/12/03 22:01:07] [ info] [input:tail:tail.0] inotify_fs_add(): inode=4719233 watch_fd=212 name=/var/log/containers/log-router-6b9f7c8d5-r4t7m_logging_router-2f1c.log
+[2026/12/03 22:03:41] [ warn] [engine] failed to flush chunk '1-1764799413.123857401.flb', retry in 9 seconds: task_id=3, input=tail.0 > output=opensearch.0 (out_id=0)
+[2026/12/03 22:03:50] [ info] [engine] flush chunk '1-1764799413.123857401.flb' succeeded at retry 1: task_id=3, input=tail.0 > output=opensearch.0 (out_id=0)
+[2026/12/03 22:05:02] [error] [storage] could not write chunk 1-1764799502.448170215.flb: No space left on device

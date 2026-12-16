@@ -1,0 +1,50 @@
+{
+  "latency_ms": 1041,
+  "redactions": {},
+  "request_sha256": "c3a43a78ca2c8ec08ada0f3722754c7996277b45a7c12ca3e963f02954379703",
+  "response": {
+    "metrics": {
+      "latencyMs": 1041
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "runbook_step",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      30,
+                      32,
+                      33,
+                      39,
+                      40
+                    ],
+                    "tool": "k8s_workload"
+                  }
+                ],
+                "proposal": "The evidence shows that a pod was killed by the OOM killer due to exceeding its memory limit. The pod 'cart-api-84b7c6d9f-4hj2m' had an exit code of 143, which indicates an OOM kill. The pod had a memory limit of 768Mi and a request of 384Mi. The node has sufficient memory available, but the pod exceeded its limit. The action is to review and adjust the memory limits for the affected pods.",
+                "root_cause": "oom_kill"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_wj4s6YV9dYoSfX6h8fO26Z"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 6351,
+      "outputTokens": 191,
+      "totalTokens": 6542
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:00:34Z"
+}

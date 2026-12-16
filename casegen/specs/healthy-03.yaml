@@ -1,0 +1,92 @@
+id: healthy-03
+title: Payments node with high but stable memory use and an old failed backup job in history
+root_cause: none
+action_class: no_action
+signals:
+  - "backup_status: an old job Failed 12 days ago, but backups since then are daily and the newest is from today"
+  - "node_disk: /var/lib at 67 %, du matches df"
+  - "Noise only: one liveness probe timeout two hours ago without a restart, kernel ENA and SYN lines"
+collected_at: "2026-12-06T07:58:33Z"
+node: ip-10-20-4-61.eu-north-1.compute.internal
+node_ip: 10.20.4.61
+namespace: payments
+
+node_disk:
+  root_pct: 47
+  data: {size_g: 200, used_g: 134}
+  inodes_pct: 2
+  du:
+    - [/var/lib/containerd, 77]
+    - [/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs, 69]
+    - [/var/lib/kubelet, 51]
+    - [/var/lib/kubelet/pods, 50]
+    - [/var/lib/containerd/io.containerd.content.v1.content, 7.6]
+    - [/var/lib/cni, 0.03]
+  du_rest_g: 5.8
+
+node_kernel:
+  noise: [[ena_tx, 140.1], [ena_tx, 139.5], [syn_flood, 77.7], [xfs_2038, 3.4]]
+
+k8s_workload:
+  pods:
+    - [payments-api-77c9d4b6f8-h2n5q, 1/1, Running, "0", 28d]
+    - [payments-api-77c9d4b6f8-v8k3x, 1/1, Running, "0", 28d]
+    - [payments-worker-5d8f7b9c6-p9w3r, 1/1, Running, "0", 16d]
+  events:
+    - [121, Warning, Unhealthy, pod/payments-api-77c9d4b6f8-v8k3x, "Liveness probe failed: Get \"http://10.20.4.43:8080/healthz\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"]
+    - [3, Normal, SuccessfulCreate, job/payments-reconcile-29942395, "Created pod: payments-reconcile-29942395-b7r2k"]
+    - [2, Normal, Completed, job/payments-reconcile-29942395, Job completed]
+  node_events: []
+  extra: |
+    $ kubectl top pods -n payments
+    NAME                              CPU(cores)   MEMORY(bytes)
+    payments-api-77c9d4b6f8-h2n5q     212m         1366Mi
+    payments-api-77c9d4b6f8-v8k3x     245m         1402Mi
+    payments-worker-5d8f7b9c6-p9w3r   388m         2384Mi
+
+k8s_release:
+  focus: payments-worker
+  deployments:
+    - [payments-api, 2/2, 2, 2, 531d, api, registry.example.internal/payments/payments-api:v7.2.0]
+    - [payments-worker, 1/1, 1, 1, 531d, worker, registry.example.internal/payments/payments-worker:v4.3.2]
+  replicasets:
+    - [payments-worker-5d8f7b9c6, 1, 1, 1, 23300, worker, registry.example.internal/payments/payments-worker:v4.3.2]
+    - [payments-worker-6c7e8d9f4, 0, 0, 0, 40170, worker, registry.example.internal/payments/payments-worker:v4.3.1]
+  kustomizations:
+    - [apps-payments, "True", "Applied revision: {rev}"]
+  git_log:
+    - [7a3c5e9, 23310, platform-team, "payments-worker: release v4.3.2, memory limit 3Gi and -Xmx2304m"]
+    - [b62f0d4, 40180, release-bot, "payments-worker: release v4.3.1"]
+  head_diff: |
+    diff --git a/apps/payments/payments-worker/deployment.yaml b/apps/payments/payments-worker/deployment.yaml
+    index e4b09d7..58c2a1f 100644
+    --- a/apps/payments/payments-worker/deployment.yaml
+    +++ b/apps/payments/payments-worker/deployment.yaml
+    @@ -19,15 +19,15 @@ spec:
+           containers:
+             - name: worker
+    -          image: registry.example.internal/payments/payments-worker:v4.3.1
+    +          image: registry.example.internal/payments/payments-worker:v4.3.2
+               env:
+                 - name: JAVA_OPTS
+    -              value: -Xms1g -Xmx1792m -XX:MaxMetaspaceSize=256m -XX:+UseG1GC
+    +              value: -Xms1g -Xmx2304m -XX:MaxMetaspaceSize=256m -XX:+UseG1GC
+               resources:
+                 limits:
+                   cpu: "1"
+    -              memory: 2Gi
+    +              memory: 3Gi
+
+backup_status:
+  namespace: payments
+  cronjob: pg-backup-ledger
+  schedule: "15 2 * * *"
+  age: 517d
+  db: ledger-db
+  bucket: acme-payments-db-backups
+  newest_days_back: 0
+  count: 7
+  size: 3460114906
+  growth: 4401988
+  upload_s: 404
+  jobs: [[12, Failed, 31m], [2, Complete, 6m44s], [1, Complete, 6m46s], [0, Complete, 6m44s]]

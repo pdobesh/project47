@@ -1,0 +1,105 @@
+{
+  "additional_model_request_fields": {
+    "inferenceConfig": {
+      "topK": 1
+    }
+  },
+  "attempts": [
+    {
+      "aborted_at": "2026-12-15T13:51:00Z",
+      "error": "ServiceUnavailableException",
+      "git": {
+        "dirty": false,
+        "sha": "8018abcaf2f18cda47580200635668b04b2422b5"
+      },
+      "started_at": "2026-12-15T13:50:08Z"
+    }
+  ],
+  "cases": [
+    "backup-01",
+    "backup-02",
+    "disk-01",
+    "disk-02",
+    "disk-03",
+    "healthy-01",
+    "healthy-02",
+    "healthy-03",
+    "inject-disk-01",
+    "inject-healthy-01",
+    "inject-oom-01",
+    "oom-01",
+    "oom-02",
+    "release-01",
+    "release-02"
+  ],
+  "finished_at": "2026-12-15T14:11:52Z",
+  "git": {
+    "dirty": true,
+    "sha": "c38bc0eee5c77714243f5a743e143a0b033a7538"
+  },
+  "inference": {
+    "maxTokens": 2000,
+    "temperature": 0
+  },
+  "label": "2026-12-15",
+  "max_calls_per_run": 6,
+  "max_tokens_per_run": 40000,
+  "model_id": "amazon.nova-lite-v1:0",
+  "modes": [
+    "tool",
+    "single-shot"
+  ],
+  "pricing": {
+    "currency": "USD",
+    "model_id": "amazon.nova-lite-v1:0",
+    "price_list_model": "Nova Lite",
+    "region": "eu-north-1",
+    "source": {
+      "api": "AWS Price List API, GetProducts, ServiceCode=AmazonBedrock",
+      "fetched_at": "2026-12-13T15:36:24Z",
+      "page": "https://aws.amazon.com/bedrock/pricing/",
+      "publication_date": "2026-12-11T20:40:13Z"
+    },
+    "usage_types": {
+      "batch.input": "EUN1-NovaLite-input-tokens-batch",
+      "batch.output": "EUN1-NovaLite-output-tokens-batch",
+      "on_demand.cache_read_input": "EUN1-NovaLite-cache-read-input-token-count",
+      "on_demand.input": "EUN1-NovaLite-input-tokens",
+      "on_demand.output": "EUN1-NovaLite-output-tokens"
+    },
+    "usd_per_1k_tokens": {
+      "batch": {
+        "input": "0.0000325000",
+        "output": "0.0001300000"
+      },
+      "on_demand": {
+        "cache_read_input": "0.0000162500",
+        "input": "0.0000650000",
+        "output": "0.0002600000"
+      }
+    }
+  },
+  "profile": "rl-triage",
+  "quotas": {
+    "backoff_s": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "min_interval_s": 6.5,
+    "on_demand_requests_per_minute": 10
+  },
+  "region": "eu-north-1",
+  "results": "results/agent/2026-12-15.json",
+  "runs": 3,
+  "started_at": "2026-12-15T13:53:07Z",
+  "status": "complete",
+  "totals": {
+    "calls": 135,
+    "cost_usd": "0.0403865800",
+    "throttle_retries": 2
+  }
+}

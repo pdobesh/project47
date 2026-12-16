@@ -1,0 +1,203 @@
+{
+  "exclusive_inline": [
+    "rl-plan"
+  ],
+  "inline_policies": {
+    "rl-plan": {
+      "Statement": [
+        {
+          "Action": "s3:ListBucket",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1",
+          "Sid": "StateBucketList"
+        },
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/*/terraform.tfstate",
+          "Sid": "StateRead"
+        },
+        {
+          "Action": [
+            "iam:GetRole",
+            "iam:GetRolePolicy",
+            "iam:ListRolePolicies",
+            "iam:ListAttachedRolePolicies",
+            "iam:ListRoleTags"
+          ],
+          "Effect": "Allow",
+          "Resource": [
+            "arn:aws:iam::111122223333:role/rl-*",
+            "arn:aws:iam::111122223333:role/rl/*"
+          ],
+          "Sid": "LabRolesRead"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:ListGateways",
+            "bedrock-agentcore:ListPolicyEngines"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "eu-north-1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "AgentCoreListInRegion"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:GetGateway",
+            "bedrock-agentcore:GetGatewayTarget",
+            "bedrock-agentcore:ListGatewayTargets",
+            "bedrock-agentcore:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-*",
+          "Sid": "AgentCoreLabGatewaysRead"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:GetPolicyEngine",
+            "bedrock-agentcore:GetPolicy",
+            "bedrock-agentcore:ListPolicies",
+            "bedrock-agentcore:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:policy-engine/rl_tools*",
+          "Sid": "AgentCoreLabPolicyEngineRead"
+        },
+        {
+          "Action": [
+            "lambda:GetFunction",
+            "lambda:GetFunctionCodeSigningConfig",
+            "lambda:ListVersionsByFunction",
+            "lambda:ListTags"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:lambda:eu-north-1:111122223333:function:rl-*",
+          "Sid": "LabFunctionsRead"
+        },
+        {
+          "Action": [
+            "s3:ListBucket",
+            "s3:GetBucketAcl",
+            "s3:GetBucketCORS",
+            "s3:GetBucketWebsite",
+            "s3:GetAccelerateConfiguration",
+            "s3:GetBucketRequestPayment",
+            "s3:GetBucketLogging",
+            "s3:GetLifecycleConfiguration",
+            "s3:GetReplicationConfiguration",
+            "s3:GetBucketObjectLockConfiguration",
+            "s3:GetBucketTagging",
+            "s3:GetBucketVersioning",
+            "s3:GetEncryptionConfiguration",
+            "s3:GetBucketPublicAccessBlock",
+            "s3:GetBucketOwnershipControls",
+            "s3:GetBucketPolicy"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::rl-*-111122223333-eu-north-1",
+          "Sid": "LabBucketsRead"
+        },
+        {
+          "Action": "logs:ListTagsForResource",
+          "Effect": "Allow",
+          "Resource": [
+            "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/lambda/rl-*",
+            "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/rl-tools-*"
+          ],
+          "Sid": "LabLogGroupsRead"
+        },
+        {
+          "Action": "logs:DescribeLogGroups",
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:*",
+          "Sid": "DescribeLogGroupsInAccount"
+        },
+        {
+          "Action": [
+            "logs:GetDeliverySource",
+            "logs:GetDeliveryDestination",
+            "logs:GetDelivery",
+            "logs:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": [
+            "arn:aws:logs:eu-north-1:111122223333:delivery-source:rl-*",
+            "arn:aws:logs:eu-north-1:111122223333:delivery-destination:rl-*",
+            "arn:aws:logs:eu-north-1:111122223333:delivery:*"
+          ],
+          "Sid": "LabLogDeliveriesRead"
+        },
+        {
+          "Action": [
+            "ssm:GetParameter",
+            "ssm:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/enabled",
+          "Sid": "KillSwitchParameterRead"
+        },
+        {
+          "Action": [
+            "ssm:DescribeDocument",
+            "ssm:GetDocument",
+            "ssm:DescribeDocumentPermission",
+            "ssm:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:ssm:eu-north-1:111122223333:document/rl-evidence",
+          "Sid": "EvidenceDocumentRead"
+        },
+        {
+          "Action": "ssm:DescribeParameters",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "eu-north-1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "DescribeParametersInRegion"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "managed_policy_arns": [],
+  "max_session_duration": 3600,
+  "path": "/",
+  "trust_policy": {
+    "Statement": [
+      {
+        "Action": "sts:AssumeRole",
+        "Effect": "Allow",
+        "Principal": {
+          "AWS": [
+            "arn:aws:iam::111122223333:user/reader"
+          ]
+        },
+        "Sid": "OwnerReadOnlyIdentities"
+      }
+    ],
+    "Version": "2012-10-17"
+  }
+}

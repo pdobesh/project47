@@ -1,0 +1,54 @@
+# evidence profile=k8s_workload host=ip-10-20-4-61.eu-north-1.compute.internal collected_at=2026-11-17T09:12:44Z (read-only)
+$ kubectl get pods -n payments -o wide --field-selector spec.nodeName=ip-10-20-4-61.eu-north-1.compute.internal
+NAME                              READY   STATUS    RESTARTS      AGE   IP           NODE
+payments-api-77c9d4b6f8-h2n5q     1/1     Running   0             9d    10.20.4.40   ip-10-20-4-61.eu-north-1.compute.internal
+payments-api-77c9d4b6f8-v8k3x     1/1     Running   0             9d    10.20.4.43   ip-10-20-4-61.eu-north-1.compute.internal
+payments-worker-5d8f7b9c6-t4k8w   1/1     Running   5 (18m ago)   2d    10.20.4.46   ip-10-20-4-61.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-4-61.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl describe pod payments-worker-5d8f7b9c6-t4k8w -n payments
+Name:             payments-worker-5d8f7b9c6-t4k8w
+Namespace:        payments
+Node:             ip-10-20-4-61.eu-north-1.compute.internal/10.20.4.61
+Start Time:       Sun, 15 Nov 2026 09:07:44 +0000
+Labels:           app=payments-worker
+Status:           Running
+Controlled By:    ReplicaSet/payments-worker-5d8f7b9c6
+Containers:
+  worker:
+    Image:          registry.example.internal/payments/payments-worker:v4.3.1
+    State:          Running
+      Started:      Tue, 17 Nov 2026 08:54:26 +0000
+    Last State:     Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+      Started:      Tue, 17 Nov 2026 07:58:44 +0000
+      Finished:     Tue, 17 Nov 2026 08:54:08 +0000
+    Ready:          True
+    Restart Count:  5
+    Limits:
+      cpu:     1
+      memory:  2Gi
+    Requests:
+      cpu:     500m
+      memory:  1Gi
+    Environment:
+      JAVA_OPTS:  -Xms1g -Xmx1792m -XX:MaxMetaspaceSize=256m -XX:+UseG1GC
+      WORKER_CONCURRENCY:  16
+      SETTLEMENT_BATCH_SIZE:  5000
+$ kubectl get events -n payments --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON             OBJECT                                MESSAGE
+147m        Warning   DNSConfigForming   pod/payments-api-77c9d4b6f8-h2n5q     Search Line limits were exceeded, some search paths have been omitted, the applied search line is: payments.svc.cluster.local svc.cluster.local cluster.local eu-north-1.compute.internal
+74m         Warning   BackOff            pod/payments-worker-5d8f7b9c6-t4k8w   Back-off restarting failed container worker in pod payments-worker-5d8f7b9c6-t4k8w_payments(3b7e9f21-6c4d-4a8e-b5f2-9d1c7e3a6b40)
+18m         Normal    Pulled             pod/payments-worker-5d8f7b9c6-t4k8w   Container image "registry.example.internal/payments/payments-worker:v4.3.1" already present on machine
+18m         Normal    Started            pod/payments-worker-5d8f7b9c6-t4k8w   Started container worker
+18m         Warning   BackOff            pod/payments-worker-5d8f7b9c6-t4k8w   Back-off restarting failed container worker in pod payments-worker-5d8f7b9c6-t4k8w_payments(3b7e9f21-6c4d-4a8e-b5f2-9d1c7e3a6b40)
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-4-61.eu-north-1.compute.internal
+No resources found

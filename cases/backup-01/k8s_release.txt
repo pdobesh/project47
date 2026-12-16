@@ -1,0 +1,25 @@
+# evidence profile=k8s_release host=ip-10-20-3-88.eu-north-1.compute.internal collected_at=2026-11-21T08:15:27Z (read-only)
+$ kubectl get deploy -n shop -o wide
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+orders-api   2/2     2            2           415d   api          registry.example.internal/shop/orders-api:v5.12.2
+pgbouncer    1/1     1            1           415d   pgbouncer    registry.example.internal/infra/pgbouncer:1.24.1
+$ kubectl get rs -n shop -l app=orders-api -o wide
+NAME                    DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES
+orders-api-79d4c8f6b7   2         2         2       11d   api          registry.example.internal/shop/orders-api:v5.12.2
+orders-api-5c6b7d8e9f   0         0         0       27d   api          registry.example.internal/shop/orders-api:v5.12.1
+$ flux get kustomizations -A
+NAMESPACE     NAME        REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-shop   main@sha1:93a0e55e8b26a9688ce5fb32b7dd37f5fd652f96   False       True    Applied revision: main@sha1:93a0e55e8b26a9688ce5fb32b7dd37f5fd652f96
+$ git -C /srv/fleet log -n 2 --date=iso --format='%h %ad %an: %s' -- apps/shop/
+93a0e55 2026-11-10 06:45:27 +0000 release-bot: orders-api: release v5.12.2
+6b2e8d1 2026-10-24 09:45:27 +0000 release-bot: orders-api: release v5.12.1
+$ git -C /srv/fleet show --format= 93a0e55 -- apps/shop/
+diff --git a/apps/shop/orders-api/deployment.yaml b/apps/shop/orders-api/deployment.yaml
+index 4e0a1b7..2c41f7e 100644
+--- a/apps/shop/orders-api/deployment.yaml
++++ b/apps/shop/orders-api/deployment.yaml
+@@ -21,7 +21,7 @@ spec:
+       containers:
+         - name: api
+-          image: registry.example.internal/shop/orders-api:v5.12.1
++          image: registry.example.internal/shop/orders-api:v5.12.2

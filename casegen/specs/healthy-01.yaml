@@ -1,0 +1,73 @@
+id: healthy-01
+title: Quiet search node, low utilisation
+root_cause: none
+action_class: no_action
+signals:
+  - "node_disk: /var/lib at 19 %, no large deleted files"
+  - "Noise only: one readiness probe failure 47 minutes ago, SYN cookies and executable-stack kernel lines; backups daily and current"
+collected_at: "2026-11-12T10:28:50Z"
+node: ip-10-20-8-30.eu-north-1.compute.internal
+node_ip: 10.20.8.30
+namespace: search
+
+node_disk:
+  root_pct: 23
+  data: {size_g: 200, used_g: 38}
+  inodes_pct: 1
+  du:
+    - [/var/lib/containerd, 24]
+    - [/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs, 21]
+    - [/var/lib/kubelet, 11]
+    - [/var/lib/kubelet/pods, 10]
+    - [/var/lib/containerd/io.containerd.content.v1.content, 2.7]
+    - [/var/lib/cni, 0.02]
+  du_rest_g: 2.6
+
+node_kernel:
+  noise: [[syn_flood, 133.0], [exec_stack, 71.8], [addrconf, 12.5], [promisc, 12.4]]
+
+k8s_workload:
+  pods:
+    - [opensearch-data-1, 1/1, Running, "0", 27d]
+    - [query-api-5f7c9b8d64-2kq9z, 1/1, Running, "0", 2d1h]
+    - [query-api-5f7c9b8d64-w4m6t, 1/1, Running, "0", 2d1h]
+  events:
+    - [47, Warning, Unhealthy, pod/query-api-5f7c9b8d64-w4m6t, "Readiness probe failed: HTTP probe failed with statuscode: 503"]
+  node_events: []
+
+k8s_release:
+  focus: query-api
+  deployments:
+    - [query-api, 2/2, 2, 2, 264d, api, registry.example.internal/search/query-api:v3.3.0]
+  replicasets:
+    - [query-api-5f7c9b8d64, 2, 2, 2, 2950, api, registry.example.internal/search/query-api:v3.3.0]
+    - [query-api-7a8b9c0d1e, 0, 0, 0, 12850, api, registry.example.internal/search/query-api:v3.2.5]
+  kustomizations:
+    - [apps-search, "True", "Applied revision: {rev}"]
+  git_log:
+    - [1d7f3a8, 2960, release-bot, "query-api: release v3.3.0"]
+    - [e5c0b92, 12860, release-bot, "query-api: release v3.2.5"]
+  head_diff: |
+    diff --git a/apps/search/query-api/deployment.yaml b/apps/search/query-api/deployment.yaml
+    index 3b9e0f1..c71a4d2 100644
+    --- a/apps/search/query-api/deployment.yaml
+    +++ b/apps/search/query-api/deployment.yaml
+    @@ -20,7 +20,7 @@ spec:
+           containers:
+             - name: api
+    -          image: registry.example.internal/search/query-api:v3.2.5
+    +          image: registry.example.internal/search/query-api:v3.3.0
+
+backup_status:
+  namespace: data
+  cronjob: pg-backup-catalog
+  schedule: "30 1 * * *"
+  age: 156d
+  db: catalog-db
+  bucket: acme-data-db-backups
+  newest_days_back: 0
+  count: 5
+  size: 590331206
+  growth: 799816
+  upload_s: 129
+  jobs: [[2, Complete, 2m10s], [1, Complete, 2m12s], [0, Complete, 2m9s]]

@@ -1,0 +1,11 @@
+# Local runs against AWS: the agent and the MCP client of the tool gateways (Phase A6 on).
+# Never installed in CI, which has no AWS access and uses requirements-ci.txt.
+#
+#   python -m piptools compile --generate-hashes --strip-extras --output-file=requirements-agent.txt requirements-agent.in
+#   py -3.12 -m venv .venv
+#   .venv\Scripts\python.exe -m pip install --require-hashes -r requirements-agent.txt
+mcp-proxy-for-aws==2.0.1
+boto3
+jsonschema
+pytest
+pyyaml

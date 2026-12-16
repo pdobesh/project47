@@ -1,0 +1,6 @@
+# evidence profile=node_kernel host=ip-10-20-4-61.eu-north-1.compute.internal collected_at=2026-12-06T07:58:33Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-12-06T05:38:27+0000 ip-10-20-4-61 kernel: ena 0000:00:05.0 eth0: Found a Tx that wasn't completed on time, qid 1, index 412. 1060 msecs since last interrupt, 2072 msecs since last napi execution, napi scheduled: 1
+2026-12-06T05:39:03+0000 ip-10-20-4-61 kernel: ena 0000:00:05.0 eth0: Found a Tx that wasn't completed on time, qid 1, index 412. 1060 msecs since last interrupt, 2072 msecs since last napi execution, napi scheduled: 1
+2026-12-06T06:40:51+0000 ip-10-20-4-61 kernel: TCP: request_sock_TCP: Possible SYN flooding on port 10250. Sending cookies.  Check SNMP counters.
+2026-12-06T07:55:09+0000 ip-10-20-4-61 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/d14cce08-9434-c125-d4f3-a2299a67a7ac/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)

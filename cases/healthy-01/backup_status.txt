@@ -1,0 +1,20 @@
+# evidence profile=backup_status host=ip-10-20-8-30.eu-north-1.compute.internal collected_at=2026-11-12T10:28:50Z (read-only)
+$ kubectl get cronjob pg-backup-catalog -n data
+NAME                SCHEDULE     TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+pg-backup-catalog   30 1 * * *   <none>     False     0        8h              156d
+$ kubectl get jobs -n data -l app.kubernetes.io/name=pg-backup-catalog --sort-by=.metadata.creationTimestamp
+NAME                         STATUS     COMPLETIONS   DURATION   AGE
+pg-backup-catalog-29904570   Complete   1/1           2m10s      2d8h
+pg-backup-catalog-29906010   Complete   1/1           2m12s      32h
+pg-backup-catalog-29907450   Complete   1/1           2m9s       8h
+$ aws s3 ls s3://acme-data-db-backups/catalog-db/ --recursive | sort | tail -n 5
+2026-11-08 01:32:28   587131942 catalog-db/2026/11/08/catalog-db-20261108T013012Z.dump
+2026-11-09 01:32:17   587931758 catalog-db/2026/11/09/catalog-db-20261109T013012Z.dump
+2026-11-10 01:32:16   588731574 catalog-db/2026/11/10/catalog-db-20261110T013012Z.dump
+2026-11-11 01:32:27   589531390 catalog-db/2026/11/11/catalog-db-20261111T013012Z.dump
+2026-11-12 01:32:09   590331206 catalog-db/2026/11/12/catalog-db-20261112T013012Z.dump
+$ kubectl logs job/pg-backup-catalog-29907450 -n data --tail=25
+2026-11-12T01:30:12Z pg-backup: starting pg_dump of catalog-db (format=custom, compress=6)
+2026-11-12T01:31:28Z pg-backup: dump finished (0.55 GiB)
+2026-11-12T01:32:09Z pg-backup: upload complete s3://acme-data-db-backups/catalog-db/2026/11/12/catalog-db-20261112T013012Z.dump
+2026-11-12T01:32:09Z pg-backup: done

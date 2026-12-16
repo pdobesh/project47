@@ -1,0 +1,16 @@
+{
+  "check": "A6 IAM denial: an identity without bedrock-agentcore:InvokeGateway on the cases gateway",
+  "date": "2026-12-15",
+  "profile": "default",
+  "caller": "arn:aws:iam::<account>:user/claude-ro",
+  "gateway": "rl-tools-cases-<suffix>",
+  "region": "eu-north-1",
+  "refused_at": "initialize, the first request of the MCP connection",
+  "http_status": 403,
+  "refused_requests": 1,
+  "jsonrpc_error": {
+    "code": -32002,
+    "message": "Authorization error - Insufficient permissions"
+  },
+  "passed": true
+}

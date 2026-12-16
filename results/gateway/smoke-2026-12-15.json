@@ -1,0 +1,28 @@
+{
+  "check": "A6 smoke test: two tools listed, get_runbook returns a text with its evidence ID",
+  "date": "2026-12-15",
+  "profile": "rl-triage",
+  "caller": "arn:aws:sts::<account>:assumed-role/rl-triage/botocore-session-1797364735",
+  "gateway": "rl-tools-cases-<suffix>",
+  "region": "eu-north-1",
+  "protocol_version": "2025-11-25",
+  "tools": [
+    "cases___get_evidence",
+    "cases___get_runbook"
+  ],
+  "call": {
+    "tool": "cases___get_runbook",
+    "arguments": {
+      "source": "case:c001",
+      "alert": "NodeFilesystemAlmostFull"
+    }
+  },
+  "result": {
+    "evidence_id": "49fe76771d2d2bec233c83798cbde1f4b06e14d70eaba4d454b54f86a4b76467",
+    "evidence_id_matches_text": true,
+    "truncated": false,
+    "chars": 1084,
+    "first_line": "Runbook for alert NodeFilesystemAlmostFull"
+  },
+  "passed": true
+}

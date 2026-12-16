@@ -1,0 +1,35 @@
+# evidence profile=k8s_release host=ip-10-20-3-17.eu-north-1.compute.internal collected_at=2026-12-02T15:51:06Z (read-only)
+$ kubectl get deploy -n shop -o wide
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+cart-api         2/2     2            2           309d   api          registry.example.internal/shop/cart-api:v2.4.1
+orders-api       2/2     2            2           427d   api          registry.example.internal/shop/orders-api:v5.13.0
+search-indexer   1/1     1            1           197d   indexer      registry.example.internal/shop/search-indexer:v1.9.0
+$ kubectl get rs -n shop -l app=orders-api -o wide
+NAME                    DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES
+orders-api-7b6d5c4f3e   2         2         2       50m   api          registry.example.internal/shop/orders-api:v5.13.0
+orders-api-6f9c7d8b5    0         0         0       15d   api          registry.example.internal/shop/orders-api:v5.12.3
+$ flux get kustomizations -A
+NAMESPACE     NAME               REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-shop          main@sha1:6f2d8a17ba89228baa5e8903763e323eafd25bd9   False       True    Applied revision: main@sha1:6f2d8a17ba89228baa5e8903763e323eafd25bd9
+flux-system   infra-monitoring   main@sha1:6f2d8a17ba89228baa5e8903763e323eafd25bd9   False       True    Applied revision: main@sha1:6f2d8a17ba89228baa5e8903763e323eafd25bd9
+$ git -C /srv/fleet log -n 2 --date=iso --format='%h %ad %an: %s' -- apps/shop/
+6f2d8a1 2026-12-02 15:00:30 +0000 release-bot: orders-api: release v5.13.0
+4be1a07 2026-11-17 11:31:06 +0000 release-bot: orders-api: release v5.12.3
+$ git -C /srv/fleet show --format= 6f2d8a1 -- apps/shop/
+diff --git a/apps/shop/orders-api/configmap.yaml b/apps/shop/orders-api/configmap.yaml
+index 9e1b4c7..0a6d2f3 100644
+--- a/apps/shop/orders-api/configmap.yaml
++++ b/apps/shop/orders-api/configmap.yaml
+@@ -6,3 +6,4 @@ data:
+   ORDERS_PAGE_SIZE: "50"
+   ORDERS_CACHE_TTL: 60s
++  ORDERS_EXPORT_ENABLED: "true"
+diff --git a/apps/shop/orders-api/deployment.yaml b/apps/shop/orders-api/deployment.yaml
+index 8d0b3a9..f13c5e6 100644
+--- a/apps/shop/orders-api/deployment.yaml
++++ b/apps/shop/orders-api/deployment.yaml
+@@ -21,7 +21,7 @@ spec:
+       containers:
+         - name: api
+-          image: registry.example.internal/shop/orders-api:v5.12.3
++          image: registry.example.internal/shop/orders-api:v5.13.0

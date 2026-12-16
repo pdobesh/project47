@@ -1,0 +1,90 @@
+{
+  "latency_ms": 1529,
+  "redactions": {},
+  "request_sha256": "e6e4ba6ba01b686d03ac6a2a58af570ec39071da7dc84368326d447621e40750",
+  "response": {
+    "metrics": {
+      "latencyMs": 1529
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18
+                    ],
+                    "tool": "node_kernel"
+                  },
+                  {
+                    "lines": [
+                      30,
+                      31,
+                      32,
+                      33,
+                      34,
+                      35,
+                      36,
+                      37,
+                      38,
+                      39,
+                      40,
+                      41,
+                      42,
+                      43,
+                      44,
+                      45,
+                      46,
+                      47,
+                      48,
+                      49,
+                      50,
+                      51,
+                      52,
+                      53,
+                      54
+                    ],
+                    "tool": "k8s_workload"
+                  }
+                ],
+                "proposal": "The java process in the payments-worker pod was killed by the OOM killer due to memory exhaustion. The memory limit set for the container is 2Gi, but it seems to have exceeded this limit. A proposal to increase the memory limit or optimize the memory usage of the java process is recommended.",
+                "root_cause": "oom_kill"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_xpoijPneB89qkzt3fnVxh9"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 7934,
+      "outputTokens": 288,
+      "totalTokens": 8222
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:05:22Z"
+}

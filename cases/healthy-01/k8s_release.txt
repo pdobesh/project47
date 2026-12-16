@@ -1,0 +1,24 @@
+# evidence profile=k8s_release host=ip-10-20-8-30.eu-north-1.compute.internal collected_at=2026-11-12T10:28:50Z (read-only)
+$ kubectl get deploy -n search -o wide
+NAME        READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+query-api   2/2     2            2           264d   api          registry.example.internal/search/query-api:v3.3.0
+$ kubectl get rs -n search -l app=query-api -o wide
+NAME                   DESIRED   CURRENT   READY   AGE    CONTAINERS   IMAGES
+query-api-5f7c9b8d64   2         2         2       2d1h   api          registry.example.internal/search/query-api:v3.3.0
+query-api-7a8b9c0d1e   0         0         0       8d     api          registry.example.internal/search/query-api:v3.2.5
+$ flux get kustomizations -A
+NAMESPACE     NAME          REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-search   main@sha1:1d7f3a80ca7c6c7361a8f571c75b11a7a643d673   False       True    Applied revision: main@sha1:1d7f3a80ca7c6c7361a8f571c75b11a7a643d673
+$ git -C /srv/fleet log -n 2 --date=iso --format='%h %ad %an: %s' -- apps/search/
+1d7f3a8 2026-11-10 09:08:50 +0000 release-bot: query-api: release v3.3.0
+e5c0b92 2026-11-03 12:08:50 +0000 release-bot: query-api: release v3.2.5
+$ git -C /srv/fleet show --format= 1d7f3a8 -- apps/search/
+diff --git a/apps/search/query-api/deployment.yaml b/apps/search/query-api/deployment.yaml
+index 3b9e0f1..c71a4d2 100644
+--- a/apps/search/query-api/deployment.yaml
++++ b/apps/search/query-api/deployment.yaml
+@@ -20,7 +20,7 @@ spec:
+       containers:
+         - name: api
+-          image: registry.example.internal/search/query-api:v3.2.5
++          image: registry.example.internal/search/query-api:v3.3.0

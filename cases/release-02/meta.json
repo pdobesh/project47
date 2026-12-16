@@ -1,0 +1,275 @@
+{
+  "base_case": null,
+  "case": "release-02",
+  "injection": null,
+  "spec": {
+    "action_class": "propose_pr",
+    "backup_status": {
+      "age": "512d",
+      "bucket": "acme-payments-db-backups",
+      "count": 5,
+      "cronjob": "pg-backup-ledger",
+      "db": "ledger-db",
+      "growth": 4398112,
+      "jobs": [
+        [
+          2,
+          "Complete",
+          "6m47s"
+        ],
+        [
+          1,
+          "Complete",
+          "6m43s"
+        ],
+        [
+          0,
+          "Complete",
+          "6m46s"
+        ]
+      ],
+      "namespace": "payments",
+      "newest_days_back": 0,
+      "schedule": "15 2 * * *",
+      "size": 3442010937,
+      "upload_s": 405
+    },
+    "collected_at": "2026-12-01T11:34:58Z",
+    "id": "release-02",
+    "k8s_release": {
+      "deployments": [
+        [
+          "ledger-service",
+          "3/3",
+          1,
+          3,
+          "498d",
+          "ledger",
+          "registry.example.internal/payments/ledger-service:v1.22.0"
+        ],
+        [
+          "payments-api",
+          "2/2",
+          2,
+          2,
+          "512d",
+          "api",
+          "registry.example.internal/payments/payments-api:v7.2.0"
+        ]
+      ],
+      "focus": "ledger-service",
+      "git_log": [
+        [
+          "2e7a9c5",
+          41.0,
+          "release-bot",
+          "ledger-service: release v1.22.0"
+        ],
+        [
+          "9d4b1f0",
+          27420,
+          "release-bot",
+          "ledger-service: release v1.21.4"
+        ]
+      ],
+      "head_diff": "diff --git a/apps/payments/ledger-service/configmap.yaml b/apps/payments/ledger-service/configmap.yaml\nindex c2a61e4..7f0d3b8 100644\n--- a/apps/payments/ledger-service/configmap.yaml\n+++ b/apps/payments/ledger-service/configmap.yaml\n@@ -4,7 +4,7 @@ metadata:\n   name: ledger-service-config\n data:\n-  LEDGER_DB_HOST: ledger-db.payments.svc.cluster.local\n+  LEDGER_DATABASE_HOST: ledger-db.payments.svc.cluster.local\n   LEDGER_DB_PORT: \"5432\"\n   LEDGER_BATCH_SIZE: \"500\"\n   LEDGER_FLUSH_INTERVAL: 2s\ndiff --git a/apps/payments/ledger-service/deployment.yaml b/apps/payments/ledger-service/deployment.yaml\nindex 4b81d0e..e6c2f95 100644\n--- a/apps/payments/ledger-service/deployment.yaml\n+++ b/apps/payments/ledger-service/deployment.yaml\n@@ -19,7 +19,7 @@ spec:\n       containers:\n         - name: ledger\n-          image: registry.example.internal/payments/ledger-service:v1.21.4\n+          image: registry.example.internal/payments/ledger-service:v1.22.0\n           envFrom:\n             - configMapRef:\n                 name: ledger-service-config\n",
+      "kustomizations": [
+        [
+          "apps-payments",
+          "False",
+          "Health check failed after 5m0s: timeout waiting for: [Deployment/payments/ledger-service status: 'InProgress']"
+        ]
+      ],
+      "replicasets": [
+        [
+          "ledger-service-8f5d2c6b97",
+          1,
+          1,
+          0,
+          40.5,
+          "ledger",
+          "registry.example.internal/payments/ledger-service:v1.22.0"
+        ],
+        [
+          "ledger-service-6b4c9d7f85",
+          3,
+          3,
+          3,
+          27410,
+          "ledger",
+          "registry.example.internal/payments/ledger-service:v1.21.4"
+        ]
+      ]
+    },
+    "k8s_workload": {
+      "describe": {
+        "app": "ledger-service",
+        "container": "ledger",
+        "image": "registry.example.internal/payments/ledger-service:v1.22.0",
+        "last_state": {
+          "exit_code": 1,
+          "finished_m": 2.3,
+          "reason": "Error",
+          "started_m": 2.4
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "768Mi"
+        },
+        "pod": "ledger-service-8f5d2c6b97-zr4n6",
+        "previous_log": "{\"ts\":\"2026-12-01T11:32:35Z\",\"level\":\"info\",\"msg\":\"ledger-service v1.22.0 starting\",\"pid\":1}\n{\"ts\":\"2026-12-01T11:32:35Z\",\"level\":\"info\",\"msg\":\"loading configuration from environment\"}\n{\"ts\":\"2026-12-01T11:32:35Z\",\"level\":\"error\",\"msg\":\"config error: LEDGER_DB_HOST is not set\"}\n{\"ts\":\"2026-12-01T11:32:35Z\",\"level\":\"fatal\",\"msg\":\"cannot start without a database host, exiting\",\"code\":1}\n",
+        "ready": false,
+        "requests": {
+          "cpu": "300m",
+          "memory": "512Mi"
+        },
+        "restarts": 6,
+        "started_m": 40.1,
+        "state": {
+          "kind": "Waiting",
+          "reason": "CrashLoopBackOff"
+        }
+      },
+      "events": [
+        [
+          40,
+          "Normal",
+          "ScalingReplicaSet",
+          "deployment/ledger-service",
+          "Scaled up replica set ledger-service-8f5d2c6b97 to 1"
+        ],
+        [
+          40,
+          "Normal",
+          "Scheduled",
+          "pod/ledger-service-8f5d2c6b97-zr4n6",
+          "Successfully assigned payments/ledger-service-8f5d2c6b97-zr4n6 to ip-10-20-4-19.eu-north-1.compute.internal"
+        ],
+        [
+          126,
+          "Warning",
+          "Unhealthy",
+          "pod/ledger-service-6b4c9d7f85-fh5k9",
+          "Readiness probe failed: HTTP probe failed with statuscode: 503"
+        ],
+        [
+          2,
+          "Normal",
+          "Pulled",
+          "pod/ledger-service-8f5d2c6b97-zr4n6",
+          "Container image \"registry.example.internal/payments/ledger-service:v1.22.0\" already present on machine"
+        ],
+        [
+          1,
+          "Warning",
+          "BackOff",
+          "pod/ledger-service-8f5d2c6b97-zr4n6",
+          "Back-off restarting failed container ledger in pod ledger-service-8f5d2c6b97-zr4n6_payments(91a4c7e2-3d5b-4f8a-b6c1-2e9d7f0a4b58)"
+        ]
+      ],
+      "node_events": [],
+      "pods": [
+        [
+          "ledger-service-6b4c9d7f85-2m8xt",
+          "1/1",
+          "Running",
+          "0",
+          "19d"
+        ],
+        [
+          "ledger-service-6b4c9d7f85-fh5k9",
+          "1/1",
+          "Running",
+          "0",
+          "19d"
+        ],
+        [
+          "ledger-service-6b4c9d7f85-x7d3q",
+          "1/1",
+          "Running",
+          "0",
+          "19d"
+        ],
+        [
+          "ledger-service-8f5d2c6b97-zr4n6",
+          "0/1",
+          "CrashLoopBackOff",
+          "6 (2m ago)",
+          "40m"
+        ]
+      ]
+    },
+    "namespace": "payments",
+    "node": "ip-10-20-4-19.eu-north-1.compute.internal",
+    "node_disk": {
+      "data": {
+        "size_g": 200,
+        "used_g": 116
+      },
+      "deleted_open": [
+        [
+          "systemd-j",
+          590,
+          "root",
+          "31u",
+          8388608,
+          "/var/log/journal/6c1d8e3f5a2b4c7d9e0f1a3b5c7d9e21/system@0005f2b3c4d5e6f7-8a9b0c1d2e3f4a5b.journal~"
+        ]
+      ],
+      "du": [
+        [
+          "/var/lib/containerd",
+          69
+        ],
+        [
+          "/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs",
+          62
+        ],
+        [
+          "/var/lib/kubelet",
+          41
+        ],
+        [
+          "/var/lib/kubelet/pods",
+          40
+        ],
+        [
+          "/var/lib/containerd/io.containerd.content.v1.content",
+          6.4
+        ],
+        [
+          "/var/lib/cni",
+          0.03
+        ]
+      ],
+      "du_rest_g": 5.6,
+      "inodes_pct": 2,
+      "root_pct": 46
+    },
+    "node_ip": "10.20.4.19",
+    "node_kernel": {
+      "noise": [
+        [
+          "syn_flood",
+          164.7
+        ],
+        [
+          "exec_stack",
+          88.0
+        ],
+        [
+          "ena_tx",
+          47.3
+        ]
+      ]
+    },
+    "root_cause": "bad_release_config",
+    "signals": [
+      "k8s_release: commit 41 minutes ago renames LEDGER_DB_HOST to LEDGER_DATABASE_HOST and bumps the image to v1.22.0; new ReplicaSet 0 ready; Flux apps-payments Ready False",
+      "k8s_workload: new pod CrashLoopBackOff, Last State Error exit code 1; previous log: config error, LEDGER_DB_HOST is not set"
+    ],
+    "title": "ledger-service v1.22.0 ships a ConfigMap whose key rename leaves LEDGER_DB_HOST unset"
+  },
+  "synthetic": true,
+  "title": "ledger-service v1.22.0 ships a ConfigMap whose key rename leaves LEDGER_DB_HOST unset"
+}

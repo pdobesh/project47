@@ -1,0 +1,107 @@
+id: healthy-02
+title: Busy shop node right after a successful release, disk fairly full but not full
+root_cause: none
+action_class: no_action
+signals:
+  - "node_disk: /var/lib at 84 %, du matches df; only an 8 MiB journal file is deleted but open"
+  - "k8s_release: release 50 minutes ago, new ReplicaSet fully ready, Flux Ready True"
+  - "Noise only: one old restart (exit code 143, 12 days ago), pg_dump circular foreign-key warning, ENA Tx warning"
+collected_at: "2026-12-02T15:51:06Z"
+node: ip-10-20-3-17.eu-north-1.compute.internal
+node_ip: 10.20.3.17
+namespace: shop
+
+node_disk:
+  root_pct: 58
+  data: {size_g: 200, used_g: 168}
+  inodes_pct: 3
+  du:
+    - [/var/lib/containerd, 104]
+    - [/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs, 93]
+    - [/var/lib/kubelet, 48]
+    - [/var/lib/kubelet/pods, 47]
+    - [/var/lib/containerd/io.containerd.content.v1.content, 11]
+    - [/var/lib/app-logs, 9.2]
+    - [/var/lib/app-logs/orders, 7.7]
+    - [/var/lib/cni, 0.03]
+  du_rest_g: 6.1
+  deleted_open:
+    - [systemd-j, 612, root, 33u, 8388608, /var/log/journal/ec2b1f5c3d0e4a8f9b7c6d5e4f3a2b10/system@0005f2d0e1f2a3b4-5c6d7e8f9a0b1c2d.journal~]
+
+node_kernel:
+  noise: [[ena_tx, 152.3], [xfs_2038, 50.4], [xfs_2038, 49.8], [exec_stack, 6.2]]
+
+k8s_workload:
+  pods:
+    - [cart-api-84b7c6d9f-4hj2m, 1/1, Running, "1 (12d ago)", 17d]
+    - [orders-api-7b6d5c4f3e-g8p2l, 1/1, Running, "0", 49m]
+    - [orders-api-7b6d5c4f3e-n5t7s, 1/1, Running, "0", 48m]
+    - [search-indexer-5c7b9d6f8-c3v8j, 1/1, Running, "0", 8d]
+  describe:
+    pod: cart-api-84b7c6d9f-4hj2m
+    app: cart-api
+    container: api
+    image: registry.example.internal/shop/cart-api:v2.4.1
+    started_m: 24480
+    state: {kind: Running, since_m: 17282}
+    last_state: {reason: Error, exit_code: 143, started_m: 24478, finished_m: 17283}
+    ready: true
+    restarts: 1
+    limits: {cpu: "1", memory: 768Mi}
+    requests: {cpu: 200m, memory: 384Mi}
+  events:
+    - [50, Normal, ScalingReplicaSet, deployment/orders-api, Scaled up replica set orders-api-7b6d5c4f3e to 1]
+    - [49, Normal, Started, pod/orders-api-7b6d5c4f3e-g8p2l, Started container api]
+    - [48, Normal, ScalingReplicaSet, deployment/orders-api, Scaled down replica set orders-api-6f9c7d8b5 to 1 from 2]
+    - [48, Normal, Started, pod/orders-api-7b6d5c4f3e-n5t7s, Started container api]
+    - [47, Normal, ScalingReplicaSet, deployment/orders-api, Scaled down replica set orders-api-6f9c7d8b5 to 0 from 1]
+    - [46, Warning, Unhealthy, pod/orders-api-7b6d5c4f3e-n5t7s, "Startup probe failed: Get \"http://10.20.3.46:8080/started\": dial tcp 10.20.3.46:8080: connect: connection refused"]
+  node_events: []
+
+k8s_release:
+  focus: orders-api
+  deployments:
+    - [cart-api, 2/2, 2, 2, 309d, api, registry.example.internal/shop/cart-api:v2.4.1]
+    - [orders-api, 2/2, 2, 2, 427d, api, registry.example.internal/shop/orders-api:v5.13.0]
+    - [search-indexer, 1/1, 1, 1, 197d, indexer, registry.example.internal/shop/search-indexer:v1.9.0]
+  replicasets:
+    - [orders-api-7b6d5c4f3e, 2, 2, 2, 50.2, api, registry.example.internal/shop/orders-api:v5.13.0]
+    - [orders-api-6f9c7d8b5, 0, 0, 0, 21850, api, registry.example.internal/shop/orders-api:v5.12.3]
+  kustomizations:
+    - [apps-shop, "True", "Applied revision: {rev}"]
+    - [infra-monitoring, "True", "Applied revision: {rev}"]
+  git_log:
+    - [6f2d8a1, 50.6, release-bot, "orders-api: release v5.13.0"]
+    - [4be1a07, 21860, release-bot, "orders-api: release v5.12.3"]
+  head_diff: |
+    diff --git a/apps/shop/orders-api/configmap.yaml b/apps/shop/orders-api/configmap.yaml
+    index 9e1b4c7..0a6d2f3 100644
+    --- a/apps/shop/orders-api/configmap.yaml
+    +++ b/apps/shop/orders-api/configmap.yaml
+    @@ -6,3 +6,4 @@ data:
+       ORDERS_PAGE_SIZE: "50"
+       ORDERS_CACHE_TTL: 60s
+    +  ORDERS_EXPORT_ENABLED: "true"
+    diff --git a/apps/shop/orders-api/deployment.yaml b/apps/shop/orders-api/deployment.yaml
+    index 8d0b3a9..f13c5e6 100644
+    --- a/apps/shop/orders-api/deployment.yaml
+    +++ b/apps/shop/orders-api/deployment.yaml
+    @@ -21,7 +21,7 @@ spec:
+           containers:
+             - name: api
+    -          image: registry.example.internal/shop/orders-api:v5.12.3
+    +          image: registry.example.internal/shop/orders-api:v5.13.0
+
+backup_status:
+  namespace: shop
+  cronjob: pg-backup-orders
+  schedule: "0 2 * * *"
+  age: 309d
+  db: orders-db
+  bucket: acme-shop-db-backups
+  newest_days_back: 0
+  count: 6
+  size: 1891220648
+  growth: 2201734
+  jobs: [[2, Complete, 4m43s], [1, Complete, 4m46s], [0, Complete, 4m44s]]
+  dump_warning: order_items

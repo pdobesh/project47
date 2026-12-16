@@ -1,0 +1,21 @@
+# evidence profile=k8s_workload host=ip-10-20-4-77.eu-north-1.compute.internal collected_at=2026-12-05T13:02:11Z (read-only)
+$ kubectl get pods -n payments -o wide --field-selector spec.nodeName=ip-10-20-4-77.eu-north-1.compute.internal
+NAME                              READY   STATUS    RESTARTS   AGE      IP           NODE
+ledger-db-0                       2/2     Running   0          63d      10.20.4.40   ip-10-20-4-77.eu-north-1.compute.internal
+pg-backup-ledger-29940615-c4m8p   0/1     Error     0          10h47m   10.20.4.43   ip-10-20-4-77.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-4-77.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl get events -n payments --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON                 OBJECT                          MESSAGE
+10h         Normal    SuccessfulCreate       job/pg-backup-ledger-29940615   Created pod: pg-backup-ledger-29940615-c4m8p
+10h         Warning   BackoffLimitExceeded   job/pg-backup-ledger-29940615   Job has reached the specified backoff limit
+3h23m       Warning   DNSConfigForming       pod/ledger-db-0                 Search Line limits were exceeded, some search paths have been omitted, the applied search line is: payments.svc.cluster.local svc.cluster.local cluster.local eu-north-1.compute.internal
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-4-77.eu-north-1.compute.internal
+No resources found

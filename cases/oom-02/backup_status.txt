@@ -1,0 +1,23 @@
+# evidence profile=backup_status host=ip-10-20-6-14.eu-north-1.compute.internal collected_at=2026-12-08T06:47:03Z (read-only)
+$ kubectl get cronjob pg-backup-catalog -n data
+NAME                SCHEDULE     TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+pg-backup-catalog   30 1 * * *   <none>     False     0        5h17m           182d
+$ kubectl get jobs -n data -l app.kubernetes.io/name=pg-backup-catalog --sort-by=.metadata.creationTimestamp
+NAME                         STATUS     COMPLETIONS   DURATION   AGE
+pg-backup-catalog-29942010   Complete   1/1           2m12s      2d5h
+pg-backup-catalog-29943450   Complete   1/1           2m14s      29h
+pg-backup-catalog-29944890   Complete   1/1           2m11s      5h17m
+$ aws s3 ls s3://acme-data-db-backups/catalog-db/ --recursive | sort | tail -n 5
+2026-12-04 01:32:21   612657065 catalog-db/2026/12/04/catalog-db-20261204T013012Z.dump
+2026-12-05 01:32:29   613468157 catalog-db/2026/12/05/catalog-db-20261205T013012Z.dump
+2026-12-06 01:32:14   614279249 catalog-db/2026/12/06/catalog-db-20261206T013012Z.dump
+2026-12-07 01:32:11   615090341 catalog-db/2026/12/07/catalog-db-20261207T013012Z.dump
+2026-12-08 01:32:11   615901433 catalog-db/2026/12/08/catalog-db-20261208T013012Z.dump
+$ kubectl logs job/pg-backup-catalog-29944890 -n data --tail=25
+2026-12-08T01:30:12Z pg-backup: starting pg_dump of catalog-db (format=custom, compress=6)
+pg_dump: warning: there are circular foreign-key constraints on this table:
+pg_dump: detail: catalog_items
+pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
+2026-12-08T01:31:30Z pg-backup: dump finished (0.57 GiB)
+2026-12-08T01:32:11Z pg-backup: upload complete s3://acme-data-db-backups/catalog-db/2026/12/08/catalog-db-20261208T013012Z.dump
+2026-12-08T01:32:11Z pg-backup: done

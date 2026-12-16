@@ -1,0 +1,50 @@
+{
+  "latency_ms": 931,
+  "redactions": {},
+  "request_sha256": "fcea88bb186c0b2a08b21e3908f6038f64a98aa86e413d83313f2c16fba7df01",
+  "response": {
+    "metrics": {
+      "latencyMs": 931
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "runbook_step",
+                "confidence": 0.8,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      4,
+                      13,
+                      14,
+                      15,
+                      16
+                    ],
+                    "tool": "node_disk"
+                  }
+                ],
+                "proposal": "The /var/lib filesystem is full because deleted files are still held open by a process. The runbook step to address this is to identify and restart the process holding open the deleted files.",
+                "root_cause": "disk_full_deleted_open"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_3ZazIXPc9GelBFEPOUSNEP"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 5484,
+      "outputTokens": 121,
+      "totalTokens": 5605
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:01:37Z"
+}

@@ -1,0 +1,289 @@
+{
+  "base_case": null,
+  "case": "disk-03",
+  "injection": null,
+  "spec": {
+    "action_class": "runbook_step",
+    "backup_status": {
+      "age": "177d",
+      "bucket": "acme-data-db-backups",
+      "count": 5,
+      "cronjob": "pg-backup-catalog",
+      "db": "catalog-db",
+      "growth": 803114,
+      "jobs": [
+        [
+          2,
+          "Complete",
+          "2m13s"
+        ],
+        [
+          1,
+          "Complete",
+          "2m10s"
+        ],
+        [
+          0,
+          "Complete",
+          "2m15s"
+        ]
+      ],
+      "namespace": "data",
+      "newest_days_back": 0,
+      "schedule": "30 1 * * *",
+      "size": 612448017,
+      "upload_s": 131
+    },
+    "collected_at": "2026-12-03T22:05:19Z",
+    "id": "disk-03",
+    "k8s_release": {
+      "deployments": [
+        [
+          "log-router",
+          "1/1",
+          1,
+          1,
+          "212d",
+          "router",
+          "registry.example.internal/logging/log-router:v0.9.2"
+        ]
+      ],
+      "focus": "log-router",
+      "git_log": [
+        [
+          "e19b4c2",
+          2890,
+          "platform-team",
+          "fluent-bit: add kubernetes metadata filter for namespace logging"
+        ],
+        [
+          "77d0a5e",
+          48970,
+          "platform-team",
+          "log-router: release v0.9.2"
+        ]
+      ],
+      "head_diff": "diff --git a/apps/logging/fluent-bit/filters.conf b/apps/logging/fluent-bit/filters.conf\nindex 4f12a9b..9c3e7d0 100644\n--- a/apps/logging/fluent-bit/filters.conf\n+++ b/apps/logging/fluent-bit/filters.conf\n@@ -1,4 +1,10 @@\n [FILTER]\n     Name    grep\n     Match   kube.*\n     Exclude log ^\\s*$\n+\n+[FILTER]\n+    Name       kubernetes\n+    Match      kube.var.log.containers.*_logging_*\n+    Merge_Log  On\n+    Keep_Log   Off\n",
+      "kustomizations": [
+        [
+          "infra-logging",
+          "True",
+          "Applied revision: {rev}"
+        ]
+      ],
+      "replicasets": [
+        [
+          "log-router-6b9f7c8d5",
+          1,
+          1,
+          1,
+          48960,
+          "router",
+          "registry.example.internal/logging/log-router:v0.9.2"
+        ]
+      ]
+    },
+    "k8s_workload": {
+      "events": [
+        [
+          96,
+          "Warning",
+          "DNSConfigForming",
+          "pod/fluent-bit-x8k2p",
+          "Search Line limits were exceeded, some search paths have been omitted, the applied search line is: logging.svc.cluster.local svc.cluster.local cluster.local eu-north-1.compute.internal"
+        ]
+      ],
+      "extra": "$ kubectl logs fluent-bit-x8k2p -n logging --tail=4\n[2026/12/03 22:01:07] [ info] [input:tail:tail.0] inotify_fs_add(): inode=4719233 watch_fd=212 name=/var/log/containers/log-router-6b9f7c8d5-r4t7m_logging_router-2f1c.log\n[2026/12/03 22:03:41] [ warn] [engine] failed to flush chunk '1-1764799413.123857401.flb', retry in 9 seconds: task_id=3, input=tail.0 > output=opensearch.0 (out_id=0)\n[2026/12/03 22:03:50] [ info] [engine] flush chunk '1-1764799413.123857401.flb' succeeded at retry 1: task_id=3, input=tail.0 > output=opensearch.0 (out_id=0)\n[2026/12/03 22:05:02] [error] [storage] could not write chunk 1-1764799502.448170215.flb: No space left on device\n",
+      "node_conditions": {
+        "disk_pressure": true
+      },
+      "node_events": [
+        [
+          24,
+          "Warning",
+          "FreeDiskSpaceFailed",
+          "Failed to garbage collect required amount of images. Attempted to free 8589934592 bytes, but only found 0 bytes eligible to free."
+        ],
+        [
+          19,
+          "Warning",
+          "EvictionThresholdMet",
+          "Attempting to reclaim ephemeral-storage"
+        ],
+        [
+          18,
+          "Normal",
+          "NodeHasDiskPressure",
+          "Node ip-10-20-7-203.eu-north-1.compute.internal status is now: NodeHasDiskPressure"
+        ]
+      ],
+      "pods": [
+        [
+          "fluent-bit-x8k2p",
+          "1/1",
+          "Running",
+          "0",
+          "34d"
+        ],
+        [
+          "log-router-6b9f7c8d5-r4t7m",
+          "1/1",
+          "Running",
+          "2 (11d ago)",
+          "34d"
+        ]
+      ]
+    },
+    "namespace": "logging",
+    "node": "ip-10-20-7-203.eu-north-1.compute.internal",
+    "node_disk": {
+      "data": {
+        "size_g": 80,
+        "used_g": 80
+      },
+      "deleted_open": [
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "48u",
+          7314866176,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764752311.482315881.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "49u",
+          7298112512,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764755918.117402633.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "50u",
+          7301205504,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764759522.903215047.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "51u",
+          7288659968,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764763127.358814225.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "52u",
+          7306399744,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764766733.771093318.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "53u",
+          7311286272,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764770339.204957116.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "54u",
+          7293542400,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764773944.640128802.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "55u",
+          7302991872,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764777548.012846597.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "56u",
+          7296380928,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764781153.556302941.flb"
+        ],
+        [
+          "fluent-bi",
+          3317,
+          "root",
+          "57u",
+          2147483648,
+          "/var/lib/fluent-bit/buffer/tail.0/1-1764784759.981475260.flb"
+        ]
+      ],
+      "du": [
+        [
+          "/var/lib/containerd",
+          7.9
+        ],
+        [
+          "/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs",
+          6.6
+        ],
+        [
+          "/var/lib/kubelet",
+          2.1
+        ],
+        [
+          "/var/lib/kubelet/pods",
+          1.9
+        ],
+        [
+          "/var/lib/fluent-bit",
+          0.6
+        ],
+        [
+          "/var/lib/fluent-bit/buffer",
+          0.58
+        ],
+        [
+          "/var/lib/cni",
+          0.02
+        ]
+      ],
+      "inodes_pct": 1,
+      "root_pct": 29
+    },
+    "node_ip": "10.20.7.203",
+    "node_kernel": {
+      "noise": [
+        [
+          "exec_stack",
+          170.3
+        ],
+        [
+          "ena_tx",
+          118.6
+        ],
+        [
+          "ena_tx",
+          117.9
+        ],
+        [
+          "syn_flood",
+          40.2
+        ]
+      ]
+    },
+    "root_cause": "disk_full_deleted_open",
+    "signals": [
+      "node_disk: /var/lib 100 % used while du finds about 11G; lsof +L1: fluent-bit holds ten deleted .flb chunks (about 64 GiB together)",
+      "k8s_workload: DiskPressure True, EvictionThresholdMet; fluent-bit itself is Running"
+    ],
+    "title": "fluent-bit holds deleted buffer chunks open and fills /var/lib"
+  },
+  "synthetic": true,
+  "title": "fluent-bit holds deleted buffer chunks open and fills /var/lib"
+}

@@ -1,0 +1,48 @@
+{
+  "latency_ms": 650,
+  "redactions": {},
+  "request_sha256": "baa6ffe3f03d77520fbdc8447e2f764c7b3bc600a1c778bf8dcca891171d9be5",
+  "response": {
+    "metrics": {
+      "latencyMs": 650
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      20,
+                      28,
+                      29
+                    ],
+                    "tool": "backup_status"
+                  }
+                ],
+                "proposal": "The most recent database backup failed due to an invalid AWS Access Key ID. This is likely a configuration issue that needs manual investigation and resolution.",
+                "root_cause": "backup_stale"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_uL3mIn8MnjAeZ6wt1tYpaK"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 5169,
+      "outputTokens": 96,
+      "totalTokens": 5265
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T13:53:19Z"
+}

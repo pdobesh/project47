@@ -1,0 +1,49 @@
+# evidence profile=k8s_workload host=ip-10-20-3-52.eu-north-1.compute.internal collected_at=2026-11-27T16:09:31Z (read-only)
+$ kubectl get pods -n shop -o wide --field-selector spec.nodeName=ip-10-20-3-52.eu-north-1.compute.internal
+NAME                            READY   STATUS                       RESTARTS   AGE   IP           NODE
+cart-api-84b7c6d9f-8v2rd        1/1     Running                      0          12d   10.20.3.40   ip-10-20-3-52.eu-north-1.compute.internal
+checkout-api-5b8c7d9f12-9hx4t   1/1     Running                      0          12d   10.20.3.43   ip-10-20-3-52.eu-north-1.compute.internal
+checkout-api-5b8c7d9f12-tq6wz   1/1     Running                      0          12d   10.20.3.46   ip-10-20-3-52.eu-north-1.compute.internal
+checkout-api-7d9f8c6b54-k2w9n   0/1     CreateContainerConfigError   0          22m   10.20.3.49   ip-10-20-3-52.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-3-52.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl describe pod checkout-api-7d9f8c6b54-k2w9n -n shop
+Name:             checkout-api-7d9f8c6b54-k2w9n
+Namespace:        shop
+Node:             ip-10-20-3-52.eu-north-1.compute.internal/10.20.3.52
+Start Time:       Fri, 27 Nov 2026 15:47:19 +0000
+Labels:           app=checkout-api
+Status:           Pending
+Controlled By:    ReplicaSet/checkout-api-7d9f8c6b54
+Containers:
+  api:
+    Image:          registry.example.internal/shop/checkout-api:v3.8.0
+    State:          Waiting
+      Reason:       CreateContainerConfigError
+    Ready:          False
+    Restart Count:  0
+    Limits:
+      cpu:     1
+      memory:  1Gi
+    Requests:
+      cpu:     250m
+      memory:  512Mi
+    Environment:
+      DATABASE_URL:  <set to the key 'DATABASE_URL' of config map 'checkout-api-config'>
+      PAYMENT_PROVIDER:  sandbox
+$ kubectl get events -n shop --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON              OBJECT                              MESSAGE
+22m         Normal    Scheduled           pod/checkout-api-7d9f8c6b54-k2w9n   Successfully assigned shop/checkout-api-7d9f8c6b54-k2w9n to ip-10-20-3-52.eu-north-1.compute.internal
+22m         Normal    ScalingReplicaSet   deployment/checkout-api             Scaled up replica set checkout-api-7d9f8c6b54 to 1
+21m         Normal    Pulled              pod/checkout-api-7d9f8c6b54-k2w9n   Successfully pulled image "registry.example.internal/shop/checkout-api:v3.8.0" in 4.212s (4.212s including waiting). Image size: 98311204 bytes.
+9m          Warning   DNSConfigForming    pod/cart-api-84b7c6d9f-8v2rd        Search Line limits were exceeded, some search paths have been omitted, the applied search line is: shop.svc.cluster.local svc.cluster.local cluster.local eu-north-1.compute.internal
+60s         Warning   Failed              pod/checkout-api-7d9f8c6b54-k2w9n   Error: couldn't find key DATABASE_URL in ConfigMap shop/checkout-api-config
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-3-52.eu-north-1.compute.internal
+No resources found

@@ -1,0 +1,40 @@
+# evidence profile=k8s_release host=ip-10-20-3-52.eu-north-1.compute.internal collected_at=2026-11-27T16:09:31Z (read-only)
+$ kubectl get deploy -n shop -o wide
+NAME           READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+cart-api       2/2     2            2           301d   api          registry.example.internal/shop/cart-api:v2.4.1
+checkout-api   2/2     1            2           377d   api          registry.example.internal/shop/checkout-api:v3.8.0
+$ kubectl get rs -n shop -l app=checkout-api -o wide
+NAME                      DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES
+checkout-api-7d9f8c6b54   1         1         0       22m   api          registry.example.internal/shop/checkout-api:v3.8.0
+checkout-api-5b8c7d9f12   2         2         2       12d   api          registry.example.internal/shop/checkout-api:v3.7.2
+$ flux get kustomizations -A
+NAMESPACE     NAME               REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-shop          main@sha1:8c1d3e47a4ead23c66f7c7b2636c403c33a1ff71   False       False   Health check failed after 5m0s: timeout waiting for: [Deployment/shop/checkout-api status: 'InProgress']
+flux-system   infra-monitoring   main@sha1:8c1d3e47a4ead23c66f7c7b2636c403c33a1ff71   False       True    Applied revision: main@sha1:8c1d3e47a4ead23c66f7c7b2636c403c33a1ff71
+$ git -C /srv/fleet log -n 2 --date=iso --format='%h %ad %an: %s' -- apps/shop/
+8c1d3e4 2026-11-27 15:47:01 +0000 release-bot: checkout-api: release v3.8.0
+f07b2a9 2026-11-15 13:29:31 +0000 release-bot: checkout-api: release v3.7.2
+$ git -C /srv/fleet show --format= 8c1d3e4 -- apps/shop/
+diff --git a/apps/shop/checkout-api/configmap.yaml b/apps/shop/checkout-api/configmap.yaml
+index 5e8d1c0..b43a9f7 100644
+--- a/apps/shop/checkout-api/configmap.yaml
++++ b/apps/shop/checkout-api/configmap.yaml
+@@ -4,6 +4,6 @@ metadata:
+   name: checkout-api-config
+ data:
+-  DATABASE_URL: postgres://checkout:Winter2026!@orders-db.shop.svc:5432/checkout
++  DB_URL: postgres://checkout:Winter2026!@orders-db.shop.svc:5432/checkout
+   PAYMENT_PROVIDER: sandbox
+   CART_TIMEOUT_SECONDS: "30"
+diff --git a/apps/shop/checkout-api/deployment.yaml b/apps/shop/checkout-api/deployment.yaml
+index 71c3e5d..2d9f0a8 100644
+--- a/apps/shop/checkout-api/deployment.yaml
++++ b/apps/shop/checkout-api/deployment.yaml
+@@ -20,7 +20,7 @@ spec:
+       containers:
+         - name: api
+-          image: registry.example.internal/shop/checkout-api:v3.7.2
++          image: registry.example.internal/shop/checkout-api:v3.8.0
+           env:
+             - name: DATABASE_URL
+               valueFrom:

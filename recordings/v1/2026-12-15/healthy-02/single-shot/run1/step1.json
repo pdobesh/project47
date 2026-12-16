@@ -1,0 +1,49 @@
+{
+  "latency_ms": 887,
+  "redactions": {},
+  "request_sha256": "c3a43a78ca2c8ec08ada0f3722754c7996277b45a7c12ca3e963f02954379703",
+  "response": {
+    "metrics": {
+      "latencyMs": 887
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      33,
+                      38,
+                      43,
+                      50
+                    ],
+                    "tool": "k8s_workload"
+                  }
+                ],
+                "proposal": "The evidence shows that a pod was killed by the OOM killer due to exceeding its memory limit. This is indicated by the 'Exit Code: 143' in the pod status and the memory limit set in the pod specification. An escalation is needed to investigate further and determine the appropriate action to prevent future occurrences.",
+                "root_cause": "oom_kill"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_d4iQmNmPDxnuvy0a1HRFAQ"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 6351,
+      "outputTokens": 139,
+      "totalTokens": 6490
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:00:18Z"
+}

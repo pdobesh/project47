@@ -1,0 +1,6 @@
+# evidence profile=node_kernel host=ip-10-20-3-52.eu-north-1.compute.internal collected_at=2026-11-27T16:09:31Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-11-27T13:12:31+0000 ip-10-20-3-52 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/8769bd85-0c0e-083f-164f-58600b090968/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)
+2026-11-27T13:56:55+0000 ip-10-20-3-52 kernel: ena 0000:00:05.0 eth0: Found a Tx that wasn't completed on time, qid 1, index 412. 1060 msecs since last interrupt, 2072 msecs since last napi execution, napi scheduled: 1
+2026-11-27T15:47:13+0000 ip-10-20-3-52 kernel: IPv6: ADDRCONF(NETDEV_CHANGE): eni7332a224c50: link becomes ready
+2026-11-27T15:47:19+0000 ip-10-20-3-52 kernel: device eni2ff0572babe entered promiscuous mode

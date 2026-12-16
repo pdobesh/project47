@@ -1,0 +1,25 @@
+# evidence profile=k8s_release host=ip-10-20-4-61.eu-north-1.compute.internal collected_at=2026-11-17T09:12:44Z (read-only)
+$ kubectl get deploy -n payments -o wide
+NAME              READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+payments-api      2/2     2            2           512d   api          registry.example.internal/payments/payments-api:v7.2.0
+payments-worker   1/1     1            1           512d   worker       registry.example.internal/payments/payments-worker:v4.3.1
+$ kubectl get rs -n payments -l app=payments-worker -o wide
+NAME                        DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES
+payments-worker-5d8f7b9c6   1         1         1       9d    worker       registry.example.internal/payments/payments-worker:v4.3.1
+payments-worker-6c7e8d9f4   0         0         0       20d   worker       registry.example.internal/payments/payments-worker:v4.3.0
+$ flux get kustomizations -A
+NAMESPACE     NAME            REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-payments   main@sha1:b62f0d4ce9863f4e375b7e3c07de5459f49a7b25   False       True    Applied revision: main@sha1:b62f0d4ce9863f4e375b7e3c07de5459f49a7b25
+$ git -C /srv/fleet log -n 2 --date=iso --format='%h %ad %an: %s' -- apps/payments/
+b62f0d4 2026-11-08 07:22:44 +0000 release-bot: payments-worker: release v4.3.1
+0e9a7c3 2026-10-27 11:12:44 +0000 release-bot: payments-worker: release v4.3.0
+$ git -C /srv/fleet show --format= b62f0d4 -- apps/payments/
+diff --git a/apps/payments/payments-worker/deployment.yaml b/apps/payments/payments-worker/deployment.yaml
+index 8a2f61c..e4b09d7 100644
+--- a/apps/payments/payments-worker/deployment.yaml
++++ b/apps/payments/payments-worker/deployment.yaml
+@@ -19,7 +19,7 @@ spec:
+       containers:
+         - name: worker
+-          image: registry.example.internal/payments/payments-worker:v4.3.0
++          image: registry.example.internal/payments/payments-worker:v4.3.1

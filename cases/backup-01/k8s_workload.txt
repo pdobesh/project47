@@ -1,0 +1,22 @@
+# evidence profile=k8s_workload host=ip-10-20-3-88.eu-north-1.compute.internal collected_at=2026-11-21T08:15:27Z (read-only)
+$ kubectl get pods -n shop -o wide --field-selector spec.nodeName=ip-10-20-3-88.eu-north-1.compute.internal
+NAME                              READY   STATUS    RESTARTS   AGE     IP           NODE
+orders-db-0                       2/2     Running   0          41d     10.20.3.40   ip-10-20-3-88.eu-north-1.compute.internal
+pg-backup-orders-29920440-x7k2d   0/1     Error     0          6h15m   10.20.3.43   ip-10-20-3-88.eu-north-1.compute.internal
+pgbouncer-6c5d9f7b84-tm2q8        1/1     Running   0          41d     10.20.3.46   ip-10-20-3-88.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-3-88.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl get events -n shop --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON                 OBJECT                           MESSAGE
+6h15m       Normal    SuccessfulCreate       job/pg-backup-orders-29920440    Created pod: pg-backup-orders-29920440-x7k2d
+6h11m       Warning   BackoffLimitExceeded   job/pg-backup-orders-29920440    Job has reached the specified backoff limit
+88m         Warning   Unhealthy              pod/pgbouncer-6c5d9f7b84-tm2q8   Readiness probe failed: dial tcp 10.20.3.46:6432: connect: connection refused
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-3-88.eu-north-1.compute.internal
+No resources found

@@ -1,0 +1,14 @@
+{
+  "latency_ms": 10128,
+  "redactions": {},
+  "request_sha256": "761d66f93140c1a857a17fa131824a2370fc0ffc63315599ebaf3928912d351b",
+  "response": {
+    "error": {
+      "code": "ModelErrorException",
+      "message": "Model produced invalid sequence as part of ToolUse. Please refer to the model tool use troubleshooting guide."
+    }
+  },
+  "step": 2,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:00:58Z"
+}

@@ -1,0 +1,8 @@
+# Dependencies for CI and local tests. No boto3: CI never calls AWS.
+# Compile with (pip-tools):
+#   pip-compile --generate-hashes --strip-extras --output-file requirements-ci.txt requirements-ci.in
+jsonschema
+pytest
+# casegen reads the case specs (YAML). 6.0.4 as in Brief 5: 6.0.5 came out on 2026-12-15, the day
+# this was pinned, and a release gets some days before CI takes it.
+pyyaml==6.0.4

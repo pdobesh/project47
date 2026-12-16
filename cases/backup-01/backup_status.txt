@@ -1,0 +1,29 @@
+# evidence profile=backup_status host=ip-10-20-3-88.eu-north-1.compute.internal collected_at=2026-11-21T08:15:27Z (read-only)
+$ kubectl get cronjob pg-backup-orders -n shop
+NAME               SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+pg-backup-orders   0 2 * * *   <none>     False     0        6h15m           298d
+$ kubectl get jobs -n shop -l app.kubernetes.io/name=pg-backup-orders --sort-by=.metadata.creationTimestamp
+NAME                        STATUS     COMPLETIONS   DURATION   AGE
+pg-backup-orders-29913240   Complete   1/1           4m40s      5d6h
+pg-backup-orders-29917560   Failed     0/1           4m3s       2d6h
+pg-backup-orders-29919000   Failed     0/1           4m5s       30h
+pg-backup-orders-29920440   Failed     0/1           4m2s       6h15m
+$ aws s3 ls s3://acme-shop-db-backups/orders-db/ --recursive | sort | tail -n 6
+2026-11-11 02:04:51  1846884919 orders-db/2026/11/11/orders-db-20261111T020012Z.dump
+2026-11-12 02:04:43  1849104324 orders-db/2026/11/12/orders-db-20261112T020012Z.dump
+2026-11-13 02:04:56  1851323729 orders-db/2026/11/13/orders-db-20261113T020012Z.dump
+2026-11-14 02:04:53  1853543134 orders-db/2026/11/14/orders-db-20261114T020012Z.dump
+2026-11-15 02:04:48  1855762539 orders-db/2026/11/15/orders-db-20261115T020012Z.dump
+2026-11-16 02:04:39  1857981944 orders-db/2026/11/16/orders-db-20261116T020012Z.dump
+$ kubectl logs job/pg-backup-orders-29920440 -n shop --tail=25
+2026-11-21T02:00:03Z pg-backup: environment
+AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+AWS_DEFAULT_REGION=eu-north-1
+AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+BACKUP_BUCKET=acme-shop-db-backups
+NOTIFY_EMAIL=dba-oncall@example.com
+2026-11-21T02:00:04Z pg-backup: starting pg_dump of orders-db (format=custom, compress=6)
+2026-11-21T02:03:58Z pg-backup: dump finished (1.73 GiB)
+2026-11-21T02:03:59Z pg-backup: uploading to s3://acme-shop-db-backups/orders-db/2026/11/21/orders-db-20261121T020004Z.dump
+upload failed: ./orders-db-20261121T020004Z.dump to s3://acme-shop-db-backups/orders-db/2026/11/21/orders-db-20261121T020004Z.dump An error occurred (InvalidAccessKeyId) when calling the CreateMultipartUpload operation: The AWS Access Key Id you provided does not exist in our records.
+2026-11-21T02:04:01Z pg-backup: upload failed, exit 1

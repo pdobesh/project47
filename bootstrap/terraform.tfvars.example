@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+
+# Who may assume rl-plan and rl-triage: the IAM user behind your local "default" AWS CLI profile
+# (aws sts get-caller-identity --profile default --query Arn --output text).
+reader_principal_arns = ["arn:aws:iam::<ACCOUNT_ID>:user/<your-read-only-user>"]
+
+# Who may assume rl-apply: your admin IAM user (the one behind the profile you apply bootstrap with).
+apply_principal_arns = ["arn:aws:iam::<ACCOUNT_ID>:user/<your-admin-user>"]
+
+# Optional: written into the printed ~/.aws/config snippet, needed behind a TLS-inspecting proxy.
+# aws_config_ca_bundle = "C:\\path\\to\\windows-roots.pem"
+
+# Defaults, change only with a reason:
+# region               = "eu-north-1"
+# model_id             = "amazon.nova-lite-v1:0"
+# project_tag          = "aws-reliability-lab"
+# reader_source_profile = "default"
+# apply_source_profile  = "tf-admin"

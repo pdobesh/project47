@@ -1,0 +1,6 @@
+# evidence profile=node_kernel host=ip-10-20-3-17.eu-north-1.compute.internal collected_at=2026-12-02T15:51:06Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-12-02T13:18:48+0000 ip-10-20-3-17 kernel: ena 0000:00:05.0 eth0: Found a Tx that wasn't completed on time, qid 1, index 412. 1060 msecs since last interrupt, 2072 msecs since last napi execution, napi scheduled: 1
+2026-12-02T15:00:42+0000 ip-10-20-3-17 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/2222598b-5048-2752-e1ec-ff01cc65e448/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)
+2026-12-02T15:01:18+0000 ip-10-20-3-17 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/fedb7567-4380-9770-cf1a-62520cff8a91/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)
+2026-12-02T15:44:54+0000 ip-10-20-3-17 kernel: process '/usr/bin/aws-k8s-agent' started with executable stack

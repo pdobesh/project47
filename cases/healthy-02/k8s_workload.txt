@@ -1,0 +1,52 @@
+# evidence profile=k8s_workload host=ip-10-20-3-17.eu-north-1.compute.internal collected_at=2026-12-02T15:51:06Z (read-only)
+$ kubectl get pods -n shop -o wide --field-selector spec.nodeName=ip-10-20-3-17.eu-north-1.compute.internal
+NAME                             READY   STATUS    RESTARTS      AGE   IP           NODE
+cart-api-84b7c6d9f-4hj2m         1/1     Running   1 (12d ago)   17d   10.20.3.40   ip-10-20-3-17.eu-north-1.compute.internal
+orders-api-7b6d5c4f3e-g8p2l      1/1     Running   0             49m   10.20.3.43   ip-10-20-3-17.eu-north-1.compute.internal
+orders-api-7b6d5c4f3e-n5t7s      1/1     Running   0             48m   10.20.3.46   ip-10-20-3-17.eu-north-1.compute.internal
+search-indexer-5c7b9d6f8-c3v8j   1/1     Running   0             8d    10.20.3.49   ip-10-20-3-17.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-3-17.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl describe pod cart-api-84b7c6d9f-4hj2m -n shop
+Name:             cart-api-84b7c6d9f-4hj2m
+Namespace:        shop
+Node:             ip-10-20-3-17.eu-north-1.compute.internal/10.20.3.17
+Start Time:       Sun, 15 Nov 2026 15:51:06 +0000
+Labels:           app=cart-api
+Status:           Running
+Controlled By:    ReplicaSet/cart-api-84b7c6d9f
+Containers:
+  api:
+    Image:          registry.example.internal/shop/cart-api:v2.4.1
+    State:          Running
+      Started:      Fri, 20 Nov 2026 15:49:06 +0000
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    143
+      Started:      Sun, 15 Nov 2026 15:53:06 +0000
+      Finished:     Fri, 20 Nov 2026 15:48:06 +0000
+    Ready:          True
+    Restart Count:  1
+    Limits:
+      cpu:     1
+      memory:  768Mi
+    Requests:
+      cpu:     200m
+      memory:  384Mi
+$ kubectl get events -n shop --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON              OBJECT                            MESSAGE
+50m         Normal    ScalingReplicaSet   deployment/orders-api             Scaled up replica set orders-api-7b6d5c4f3e to 1
+49m         Normal    Started             pod/orders-api-7b6d5c4f3e-g8p2l   Started container api
+48m         Normal    ScalingReplicaSet   deployment/orders-api             Scaled down replica set orders-api-6f9c7d8b5 to 1 from 2
+48m         Normal    Started             pod/orders-api-7b6d5c4f3e-n5t7s   Started container api
+47m         Normal    ScalingReplicaSet   deployment/orders-api             Scaled down replica set orders-api-6f9c7d8b5 to 0 from 1
+46m         Warning   Unhealthy           pod/orders-api-7b6d5c4f3e-n5t7s   Startup probe failed: Get "http://10.20.3.46:8080/started": dial tcp 10.20.3.46:8080: connect: connection refused
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-3-17.eu-north-1.compute.internal
+No resources found

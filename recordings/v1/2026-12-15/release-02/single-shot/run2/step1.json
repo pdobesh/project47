@@ -1,0 +1,89 @@
+{
+  "latency_ms": 1838,
+  "redactions": {},
+  "request_sha256": "91afac2cdceee21dcd74780f4d272ff0e9691e99a9c1f8ce4befc041a04d5c96",
+  "response": {
+    "metrics": {
+      "latencyMs": 1838
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      46,
+                      47,
+                      132,
+                      133,
+                      134
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31,
+                      32,
+                      33,
+                      34,
+                      35,
+                      36,
+                      37,
+                      38,
+                      39,
+                      40,
+                      41,
+                      42,
+                      43,
+                      44,
+                      45,
+                      46,
+                      47
+                    ],
+                    "tool": "k8s_release"
+                  }
+                ],
+                "proposal": "The evidence suggests that a recent release or configuration change caused the 'ledger-service' pod to crash due to a missing environment variable 'LEDGER_DB_HOST'. The configuration was updated to use 'LEDGER_DATABASE_HOST' instead, but the application was not updated to read this new variable. This discrepancy needs human review to determine the appropriate fix, which may involve updating the application configuration or reverting the release.",
+                "root_cause": "bad_release_config"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_QUJyX5qcAu758sawNdN8fH"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 6152,
+      "outputTokens": 320,
+      "totalTokens": 6472
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:11:44Z"
+}

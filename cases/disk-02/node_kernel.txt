@@ -1,0 +1,6 @@
+# evidence profile=node_kernel host=ip-10-20-5-88.eu-north-1.compute.internal collected_at=2026-11-09T14:22:40Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-11-09T11:36:40+0000 ip-10-20-5-88 kernel: IPv6: ADDRCONF(NETDEV_CHANGE): eni8f046a68b1a: link becomes ready
+2026-11-09T11:36:46+0000 ip-10-20-5-88 kernel: device eni0e3f89acc97 entered promiscuous mode
+2026-11-09T12:50:16+0000 ip-10-20-5-88 kernel: TCP: request_sock_TCP: Possible SYN flooding on port 10250. Sending cookies.  Check SNMP counters.
+2026-11-09T13:49:34+0000 ip-10-20-5-88 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/19c22c8e-e22a-4185-453a-3e0fe817db0f/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)

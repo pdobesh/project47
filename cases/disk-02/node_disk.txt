@@ -1,0 +1,31 @@
+# evidence profile=node_disk host=ip-10-20-5-88.eu-north-1.compute.internal collected_at=2026-11-09T14:22:40Z (read-only)
+$ df -hT -x overlay -x squashfs
+Filesystem       Type       Size   Used   Avail   Use%   Mounted on
+/dev/nvme0n1p1   xfs        50G    18G    32G     37%    /
+devtmpfs         devtmpfs   4.0M   0      4.0M    0%     /dev
+tmpfs            tmpfs      3.9G   0      3.9G    0%     /dev/shm
+tmpfs            tmpfs      1.6G   1.1M   1.6G    1%     /run
+/dev/nvme1n1     xfs        100G   100G   0       100%   /var/lib
+$ df -i /var/lib
+Filesystem     Inodes     IUsed     IFree      IUse%   Mounted on
+/dev/nvme1n1   52428800   1048576   51380224   2%      /var/lib
+$ du -xh --max-depth=2 /var/lib 2>/dev/null | sort -rh | head -n 10
+19G	/var/lib
+12G	/var/lib/containerd
+10G	/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs
+6.2G	/var/lib/kubelet
+6.0G	/var/lib/kubelet/pods
+1.8G	/var/lib/containerd/io.containerd.content.v1.content
+31M	/var/lib/cni
+$ lsof -nP +L1 2>/dev/null
+COMMAND  PID    USER  FD  TYPE  DEVICE  SIZE/OFF     NLINK  NODE     NAME
+nginx    21877  101   5w  REG   259,3   86973087744  0      3057289  /var/lib/kubelet/pods/0c6a8d42-91f3-4b7e-a5d2-7e1f9c3b8a64/volumes/kubernetes.io~empty-dir/logs/access.log.1 (deleted)
+nginx    21921  101   5w  REG   259,3   86973087744  0      462772   /var/lib/kubelet/pods/0c6a8d42-91f3-4b7e-a5d2-7e1f9c3b8a64/volumes/kubernetes.io~empty-dir/logs/access.log.1 (deleted)
+nginx    21922  101   5w  REG   259,3   86973087744  0      841325   /var/lib/kubelet/pods/0c6a8d42-91f3-4b7e-a5d2-7e1f9c3b8a64/volumes/kubernetes.io~empty-dir/logs/access.log.1 (deleted)
+$ kubectl exec -n ingress-nginx ingress-nginx-controller-7c9f6d8b4d-m2x7q -c logrotate -- cat /etc/logrotate.d/nginx
+/var/log/nginx/access.log {
+    size 500M
+    rotate 1
+    missingok
+    nocompress
+}

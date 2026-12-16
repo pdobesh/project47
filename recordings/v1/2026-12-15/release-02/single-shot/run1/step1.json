@@ -1,0 +1,89 @@
+{
+  "latency_ms": 1621,
+  "redactions": {},
+  "request_sha256": "91afac2cdceee21dcd74780f4d272ff0e9691e99a9c1f8ce4befc041a04d5c96",
+  "response": {
+    "metrics": {
+      "latencyMs": 1621
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      46,
+                      47,
+                      132,
+                      133,
+                      134
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31,
+                      32,
+                      33,
+                      34,
+                      35,
+                      36,
+                      37,
+                      38,
+                      39,
+                      40,
+                      41,
+                      42,
+                      43,
+                      44,
+                      45,
+                      46,
+                      47
+                    ],
+                    "tool": "k8s_release"
+                  }
+                ],
+                "proposal": "The ledger-service pod is in a crash loop due to a missing environment variable LEDGER_DB_HOST. This is likely caused by a recent release or configuration change that updated the environment variable name to LEDGER_DATABASE_HOST. This requires a human to review the release notes and possibly revert the change or update the environment variables accordingly.",
+                "root_cause": "bad_release_config"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_6a6OGzdA5v002lcPiwkI7A"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 6152,
+      "outputTokens": 302,
+      "totalTokens": 6454
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:11:35Z"
+}

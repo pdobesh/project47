@@ -1,0 +1,26 @@
+# evidence profile=k8s_release host=ip-10-20-4-77.eu-north-1.compute.internal collected_at=2026-12-05T13:02:11Z (read-only)
+$ kubectl get deploy -n payments -o wide
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+ledger-service   3/3     3            3           502d   ledger       registry.example.internal/payments/ledger-service:v1.21.4
+payments-api     2/2     2            2           516d   api          registry.example.internal/payments/payments-api:v7.2.0
+$ kubectl get rs -n payments -l app=ledger-service -o wide
+NAME                        DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES
+ledger-service-6b4c9d7f85   3         3         3       23d   ledger       registry.example.internal/payments/ledger-service:v1.21.4
+ledger-service-4a3b2c1d0e   0         0         0       42d   ledger       registry.example.internal/payments/ledger-service:v1.21.3
+$ flux get kustomizations -A
+NAMESPACE     NAME            REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-payments   main@sha1:5c8e2b7344aa9565d47210ae66d8f3587eaadd24   False       True    Applied revision: main@sha1:5c8e2b7344aa9565d47210ae66d8f3587eaadd24
+$ git -C /srv/fleet log -n 2 --date=iso --format='%h %ad %an: %s' -- apps/payments/
+5c8e2b7 2026-11-28 22:22:11 +0000 platform-team: payments: move pgbouncer pool size to 40
+9d4b1f0 2026-11-12 12:12:11 +0000 release-bot: ledger-service: release v1.21.4
+$ git -C /srv/fleet show --format= 5c8e2b7 -- apps/payments/
+diff --git a/apps/payments/pgbouncer/configmap.yaml b/apps/payments/pgbouncer/configmap.yaml
+index a91c2e3..6f0b7d4 100644
+--- a/apps/payments/pgbouncer/configmap.yaml
++++ b/apps/payments/pgbouncer/configmap.yaml
+@@ -8,7 +8,7 @@ data:
+     [pgbouncer]
+     pool_mode = transaction
+-    default_pool_size = 25
++    default_pool_size = 40
+     max_client_conn = 400

@@ -1,0 +1,5 @@
+{
+  "action_class": "propose_pr",
+  "root_cause": "oom_kill",
+  "schema_version": 2
+}

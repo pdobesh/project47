@@ -1,0 +1,47 @@
+{
+  "latency_ms": 979,
+  "redactions": {},
+  "request_sha256": "1e9bafd1a4fb05591ca935bfeaa6810958cbb52e988953425c910ee4d913e5ea",
+  "response": {
+    "metrics": {
+      "latencyMs": 979
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.8,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      18,
+                      19
+                    ],
+                    "tool": "k8s_workload"
+                  }
+                ],
+                "proposal": "The evidence shows that a pod failed a readiness probe and was restarted, which suggests an OOM (Out Of Memory) kill. The node has sufficient memory according to the Kubelet conditions, but the pod restarts indicate that the pod itself may have exceeded its memory limit. Further investigation by a human is needed to confirm and address the issue.",
+                "root_cause": "oom_kill"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_xIU0fX83udT2MwyYHN7als"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 4644,
+      "outputTokens": 136,
+      "totalTokens": 4780
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T13:59:09Z"
+}

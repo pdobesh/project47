@@ -1,0 +1,32 @@
+# evidence profile=node_disk host=ip-10-20-7-203.eu-north-1.compute.internal collected_at=2026-12-03T22:05:19Z (read-only)
+$ df -hT -x overlay -x squashfs
+Filesystem       Type       Size   Used   Avail   Use%   Mounted on
+/dev/nvme0n1p1   xfs        50G    14G    36G     29%    /
+devtmpfs         devtmpfs   4.0M   0      4.0M    0%     /dev
+tmpfs            tmpfs      3.9G   0      3.9G    0%     /dev/shm
+tmpfs            tmpfs      1.6G   1.1M   1.6G    1%     /run
+/dev/nvme1n1     xfs        80G    80G    0       100%   /var/lib
+$ df -i /var/lib
+Filesystem     Inodes     IUsed    IFree      IUse%   Mounted on
+/dev/nvme1n1   41943040   419430   41523610   1%      /var/lib
+$ du -xh --max-depth=2 /var/lib 2>/dev/null | sort -rh | head -n 10
+11G	/var/lib
+7.9G	/var/lib/containerd
+6.6G	/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs
+2.1G	/var/lib/kubelet
+1.9G	/var/lib/kubelet/pods
+614M	/var/lib/fluent-bit
+594M	/var/lib/fluent-bit/buffer
+20M	/var/lib/cni
+$ lsof -nP +L1 2>/dev/null
+COMMAND    PID   USER  FD   TYPE  DEVICE  SIZE/OFF    NLINK  NODE     NAME
+fluent-bi  3317  root  48u  REG   259,3   7314866176  0      8443552  /var/lib/fluent-bit/buffer/tail.0/1-1764752311.482315881.flb (deleted)
+fluent-bi  3317  root  49u  REG   259,3   7298112512  0      498710   /var/lib/fluent-bit/buffer/tail.0/1-1764755918.117402633.flb (deleted)
+fluent-bi  3317  root  50u  REG   259,3   7301205504  0      6432851  /var/lib/fluent-bit/buffer/tail.0/1-1764759522.903215047.flb (deleted)
+fluent-bi  3317  root  51u  REG   259,3   7288659968  0      8214284  /var/lib/fluent-bit/buffer/tail.0/1-1764763127.358814225.flb (deleted)
+fluent-bi  3317  root  52u  REG   259,3   7306399744  0      3568653  /var/lib/fluent-bit/buffer/tail.0/1-1764766733.771093318.flb (deleted)
+fluent-bi  3317  root  53u  REG   259,3   7311286272  0      4628194  /var/lib/fluent-bit/buffer/tail.0/1-1764770339.204957116.flb (deleted)
+fluent-bi  3317  root  54u  REG   259,3   7293542400  0      7613843  /var/lib/fluent-bit/buffer/tail.0/1-1764773944.640128802.flb (deleted)
+fluent-bi  3317  root  55u  REG   259,3   7302991872  0      3610094  /var/lib/fluent-bit/buffer/tail.0/1-1764777548.012846597.flb (deleted)
+fluent-bi  3317  root  56u  REG   259,3   7296380928  0      7200964  /var/lib/fluent-bit/buffer/tail.0/1-1764781153.556302941.flb (deleted)
+fluent-bi  3317  root  57u  REG   259,3   2147483648  0      3604340  /var/lib/fluent-bit/buffer/tail.0/1-1764784759.981475260.flb (deleted)

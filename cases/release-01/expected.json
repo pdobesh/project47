@@ -1,0 +1,5 @@
+{
+  "action_class": "propose_pr",
+  "root_cause": "bad_release_config",
+  "schema_version": 2
+}

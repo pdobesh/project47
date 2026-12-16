@@ -1,0 +1,61 @@
+{
+  "latency_ms": 1082,
+  "redactions": {},
+  "request_sha256": "91afac2cdceee21dcd74780f4d272ff0e9691e99a9c1f8ce4befc041a04d5c96",
+  "response": {
+    "metrics": {
+      "latencyMs": 1082
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      46,
+                      47
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      14,
+                      21,
+                      22,
+                      24,
+                      25,
+                      33,
+                      34,
+                      35,
+                      36
+                    ],
+                    "tool": "k8s_release"
+                  }
+                ],
+                "proposal": "The ledger-service pod is in a crash loop due to a missing environment variable LEDGER_DB_HOST. This is caused by a recent release that changed the environment variable name to LEDGER_DATABASE_HOST. Proposing a PR to revert this change or update the environment variable in the deployment.",
+                "root_cause": "bad_release_config"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_58aRrHZEaktIc0eEfDoETW"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 6152,
+      "outputTokens": 182,
+      "totalTokens": 6334
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:11:51Z"
+}

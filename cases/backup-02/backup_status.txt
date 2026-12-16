@@ -1,0 +1,26 @@
+# evidence profile=backup_status host=ip-10-20-4-77.eu-north-1.compute.internal collected_at=2026-12-05T13:02:11Z (read-only)
+$ kubectl get cronjob pg-backup-ledger -n payments
+NAME               SCHEDULE     TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+pg-backup-ledger   15 2 * * *   <none>     False     0        10h             516d
+$ kubectl get jobs -n payments -l app.kubernetes.io/name=pg-backup-ledger --sort-by=.metadata.creationTimestamp
+NAME                        STATUS     COMPLETIONS   DURATION   AGE
+pg-backup-ledger-29936295   Complete   1/1           6m45s      3d10h
+pg-backup-ledger-29937735   Failed     0/1           9s         2d10h
+pg-backup-ledger-29939175   Failed     0/1           8s         34h
+pg-backup-ledger-29940615   Failed     0/1           9s         10h
+$ aws s3 ls s3://acme-payments-db-backups/ledger-db/ --recursive | sort | tail -n 6
+2026-11-27 02:21:59  3379165549 ledger-db/2026/11/27/ledger-db-20261127T021512Z.dump
+2026-11-28 02:21:43  3383567880 ledger-db/2026/11/28/ledger-db-20261128T021512Z.dump
+2026-11-29 02:21:45  3387970211 ledger-db/2026/11/29/ledger-db-20261129T021512Z.dump
+2026-11-30 02:21:52  3392372542 ledger-db/2026/11/30/ledger-db-20261130T021512Z.dump
+2026-12-01 02:21:59  3396774873 ledger-db/2026/12/01/ledger-db-20261201T021512Z.dump
+2026-12-02 02:21:43  3401177204 ledger-db/2026/12/02/ledger-db-20261202T021512Z.dump
+$ kubectl logs job/pg-backup-ledger-29940615 -n payments --tail=25
+2026-12-05T02:15:02Z pg-backup: starting pg_dump of ledger-db (format=custom, compress=6)
+pg_dump: error: connection to server at "ledger-db.payments.svc.cluster.local" (10.100.4.12), port 5432 failed: FATAL:  password authentication failed for user "backup"
+2026-12-05T02:15:03Z pg-backup: pg_dump exited with status 1
+2026-12-05T02:15:03Z pg-backup: posting status to https://status.example.internal/api/v1/checks/ledger-db-backup
+> POST /api/v1/checks/ledger-db-backup HTTP/1.1
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiYWNrdXAtam9iIn0.Zm9vYmFyYmF6cXV4
+< HTTP/1.1 202 Accepted
+2026-12-05T02:15:04Z pg-backup: failed

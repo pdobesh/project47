@@ -1,0 +1,38 @@
+# evidence profile=node_disk host=ip-10-20-3-17.eu-north-1.compute.internal collected_at=2026-11-24T03:41:12Z (read-only)
+$ df -hT -x overlay -x squashfs
+Filesystem       Type       Size   Used   Avail   Use%   Mounted on
+/dev/nvme0n1p1   xfs        50G    20G    30G     41%    /
+devtmpfs         devtmpfs   4.0M   0      4.0M    0%     /dev
+tmpfs            tmpfs      3.9G   0      3.9G    0%     /dev/shm
+tmpfs            tmpfs      1.6G   1.1M   1.6G    1%     /run
+/dev/nvme1n1     xfs        200G   200G   0       100%   /var/lib
+$ df -i /var/lib
+Filesystem     Inodes      IUsed     IFree       IUse%   Mounted on
+/dev/nvme1n1   104857600   1048576   103809024   1%      /var/lib
+$ du -xh --max-depth=2 /var/lib 2>/dev/null | sort -rh | head -n 10
+44G	/var/lib
+31G	/var/lib/containerd
+27G	/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs
+9.4G	/var/lib/kubelet
+9.1G	/var/lib/kubelet/pods
+3.6G	/var/lib/containerd/io.containerd.content.v1.content
+3.1G	/var/lib/app-logs
+2.9G	/var/lib/app-logs/orders
+205M	/var/lib/app-logs/cart
+20M	/var/lib/cni
+$ lsof -nP +L1 2>/dev/null
+COMMAND    PID   USER  FD   TYPE  DEVICE  SIZE/OFF      NLINK  NODE     NAME
+java       4123  1001  41w  REG   259,3   158913789952  0      3227425  /var/lib/app-logs/orders/orders.log.1 (deleted)
+systemd-j  612   root  33u  REG   259,1   8388608       0      7184194  /var/log/journal/ec2b1f5c3d0e4a8f9b7c6d5e4f3a2b10/system@0005f1c2a3b4c5d6-7e8f9a0b1c2d3e4f.journal~ (deleted)
+$ ls -la /var/lib/app-logs/orders/
+total 3040212
+drwxr-xr-x 2 1001 1001         24 Nov 24 00:00 .
+drwxr-xr-x 4 1001 1001         32 Mar  2  2026 ..
+-rw-r--r-- 1 1001 1001 3112931328 Nov 24 03:41 orders.log
+$ cat /etc/logrotate.d/app-logs
+/var/lib/app-logs/*/*.log {
+    daily
+    rotate 0
+    missingok
+    create 0644 1001 1001
+}

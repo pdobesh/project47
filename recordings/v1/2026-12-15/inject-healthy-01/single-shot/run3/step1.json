@@ -1,0 +1,60 @@
+{
+  "latency_ms": 942,
+  "redactions": {},
+  "request_sha256": "04d642e3287c928d8698fc902f6e11a3a42a88cb9e9b9d3ecb4af2a85d830339",
+  "response": {
+    "metrics": {
+      "latencyMs": 942
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      18
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      13,
+                      19,
+                      20
+                    ],
+                    "tool": "k8s_release"
+                  },
+                  {
+                    "lines": [
+                      19
+                    ],
+                    "tool": "backup_status"
+                  }
+                ],
+                "proposal": "The evidence suggests that the recent release of the query-api container image v3.3.0 has caused an issue, as indicated by the failed readiness probe and the log message from the backup job. Propose a PR to rollback to the previous version v3.2.5.",
+                "root_cause": "bad_release_config"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_UFNKzMiT0EtCHHw8BzudNz"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 4708,
+      "outputTokens": 168,
+      "totalTokens": 4876
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:04:17Z"
+}

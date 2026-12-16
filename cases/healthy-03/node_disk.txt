@@ -1,0 +1,20 @@
+# evidence profile=node_disk host=ip-10-20-4-61.eu-north-1.compute.internal collected_at=2026-12-06T07:58:33Z (read-only)
+$ df -hT -x overlay -x squashfs
+Filesystem       Type       Size   Used   Avail   Use%   Mounted on
+/dev/nvme0n1p1   xfs        50G    24G    26G     47%    /
+devtmpfs         devtmpfs   4.0M   0      4.0M    0%     /dev
+tmpfs            tmpfs      3.9G   0      3.9G    0%     /dev/shm
+tmpfs            tmpfs      1.6G   1.1M   1.6G    1%     /run
+/dev/nvme1n1     xfs        200G   134G   66G     67%    /var/lib
+$ df -i /var/lib
+Filesystem     Inodes      IUsed     IFree       IUse%   Mounted on
+/dev/nvme1n1   104857600   2097152   102760448   2%      /var/lib
+$ du -xh --max-depth=2 /var/lib 2>/dev/null | sort -rh | head -n 10
+134G	/var/lib
+77G	/var/lib/containerd
+69G	/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs
+51G	/var/lib/kubelet
+50G	/var/lib/kubelet/pods
+7.6G	/var/lib/containerd/io.containerd.content.v1.content
+31M	/var/lib/cni
+$ lsof -nP +L1 2>/dev/null

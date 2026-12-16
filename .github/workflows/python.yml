@@ -1,0 +1,84 @@
+name: python
+
+# Unit tests of the Python code, the corpus check, the replay of the committed recordings and the
+# migration check, on each pull request that touches them. It holds the Brief 5 workflow (triage.yml)
+# since Phase A2. No AWS access of any kind (docs/adr/0001-no-aws-access-from-ci.md): no OIDC, no
+# secrets, and boto3 is not installed. The test folders are listed once, in pytest.ini; since Phase A4
+# they include the tool functions on the recorded evidence. Session B adds the golden Cedar renders and
+# the offline decision matrix.
+
+on:
+  pull_request:
+    paths:
+      - "tools/**"
+      - "rl_common/**"
+      - "gateway/**"
+      - "agent/**"
+      - "evals/**"
+      - "casegen/**"
+      - "cases/**"
+      - "recordings/**"
+      - "results/**"
+      - "pytest.ini"
+      - "requirements-ci.txt"
+      - ".python-version"
+      - ".github/workflows/python.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/**"
+      - "rl_common/**"
+      - "gateway/**"
+      - "agent/**"
+      - "evals/**"
+      - "casegen/**"
+      - "cases/**"
+      - "recordings/**"
+      - "results/**"
+      - "pytest.ini"
+      - "requirements-ci.txt"
+      - ".python-version"
+      - ".github/workflows/python.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-${{ github.ref }}
+  # A newer push replaces a pull request run; a run on main always finishes, so a failure there stays visible.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: no AWS credentials in this job
+        run: |
+          if env | grep -q '^AWS_'; then echo "AWS_* variables are set; CI must not reach AWS"; exit 1; fi
+
+      - name: install (pinned, hashed, no boto3)
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-ci.txt
+          if python -c "import boto3" 2>/dev/null; then echo "::error::boto3 is installed; CI must not be able to call AWS"; exit 1; fi
+
+      - name: corpus matches its specs
+        run: python -m casegen.build --check
+
+      - name: pytest
+        run: python -m pytest -p no:cacheprovider
+
+      - name: replay the latest recordings and gate the results
+        run: python -m evals.ci
+
+      - name: nothing left to migrate to proposal schema 2
+        run: python tools/migrate_v2.py --check

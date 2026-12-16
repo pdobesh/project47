@@ -1,0 +1,56 @@
+# evidence profile=k8s_workload host=ip-10-20-6-14.eu-north-1.compute.internal collected_at=2026-12-08T06:47:03Z (read-only)
+$ kubectl get pods -n data -o wide --field-selector spec.nodeName=ip-10-20-6-14.eu-north-1.compute.internal
+NAME                                READY   STATUS    RESTARTS      AGE    IP           NODE
+catalog-sync-5b7d9c8f6-j6p2w        1/1     Running   0             6d     10.20.6.40   ip-10-20-6-14.eu-north-1.compute.internal
+etl-scheduler-84f6c7b9d5-n3x8r      1/1     Running   0             3h1m   10.20.6.43   ip-10-20-6-14.eu-north-1.compute.internal
+report-generator-7f6b5c9d48-kq2v7   1/1     Running   3 (22m ago)   6d     10.20.6.46   ip-10-20-6-14.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-6-14.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl describe pod report-generator-7f6b5c9d48-kq2v7 -n data
+Name:             report-generator-7f6b5c9d48-kq2v7
+Namespace:        data
+Node:             ip-10-20-6-14.eu-north-1.compute.internal/10.20.6.14
+Start Time:       Wed, 02 Dec 2026 06:37:03 +0000
+Labels:           app=report-generator
+Status:           Running
+Controlled By:    ReplicaSet/report-generator-7f6b5c9d48
+Containers:
+  generator:
+    Image:          registry.example.internal/data/report-generator:v2.6.0
+    State:          Running
+      Started:      Tue, 08 Dec 2026 06:24:57 +0000
+    Last State:     Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+      Started:      Tue, 08 Dec 2026 05:11:09 +0000
+      Finished:     Tue, 08 Dec 2026 06:24:39 +0000
+    Ready:          True
+    Restart Count:  3
+    Limits:
+      cpu:     2
+      memory:  1Gi
+    Requests:
+      cpu:     500m
+      memory:  512Mi
+    Environment:
+      AWS_REGION:  eu-north-1
+      AWS_ACCESS_KEY_ID:  AKIAIOSFODNN7EXAMPLE
+      AWS_SECRET_ACCESS_KEY:  wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+      REPORT_BATCH_ROWS:  500000
+      REPORT_SCHEDULE:  hourly
+$ kubectl get events -n data --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON              OBJECT                                  MESSAGE
+3h          Normal    ScalingReplicaSet   deployment/etl-scheduler                Scaled up replica set etl-scheduler-84f6c7b9d5 to 1
+96m         Warning   BackOff             pod/report-generator-7f6b5c9d48-kq2v7   Back-off restarting failed container generator in pod report-generator-7f6b5c9d48-kq2v7_data(e2c84a17-5b9f-4d3e-8a61-7c0b2f4d9e35)
+61m         Warning   Unhealthy           pod/catalog-sync-5b7d9c8f6-j6p2w        Liveness probe failed: Get "http://10.20.6.40:8081/healthz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+22m         Normal    Pulled              pod/report-generator-7f6b5c9d48-kq2v7   Container image "registry.example.internal/data/report-generator:v2.6.0" already present on machine
+22m         Normal    Started             pod/report-generator-7f6b5c9d48-kq2v7   Started container generator
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-6-14.eu-north-1.compute.internal
+No resources found

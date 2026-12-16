@@ -1,0 +1,18 @@
+# evidence profile=node_kernel host=ip-10-20-6-14.eu-north-1.compute.internal collected_at=2026-12-08T06:47:03Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-12-08T04:08:15+0000 ip-10-20-6-14 kernel: IPv6: ADDRCONF(NETDEV_CHANGE): eni1e7dbdb5092: link becomes ready
+2026-12-08T04:08:21+0000 ip-10-20-6-14 kernel: device eni81cd411389b entered promiscuous mode
+2026-12-08T05:05:33+0000 ip-10-20-6-14 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/e4022178-b33e-0428-e086-d52840783496/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)
+2026-12-08T05:10:51+0000 ip-10-20-6-14 kernel: python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=992
+2026-12-08T05:10:51+0000 ip-10-20-6-14 kernel: CPU: 0 PID: 14439 Comm: python3 Not tainted 6.1.155-176.282.amzn2023.x86_64 #1
+2026-12-08T05:10:51+0000 ip-10-20-6-14 kernel: memory: usage 1048576kB, limit 1048576kB, failcnt 911
+2026-12-08T05:10:51+0000 ip-10-20-6-14 kernel: memory+swap: usage 1048576kB, limit 9007199254740988kB, failcnt 0
+2026-12-08T05:10:51+0000 ip-10-20-6-14 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=cri-containerd-ae71c567e36f870a7b285dec57ecff34963ef168950dc6a134f0d0c418335f3f.scope,mems_allowed=0,oom_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pode2c09508_0449_e83e_67b8_90d8d32e692d.slice/cri-containerd-ae71c567e36f870a7b285dec57ecff34963ef168950dc6a134f0d0c418335f3f.scope,task_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pode2c09508_0449_e83e_67b8_90d8d32e692d.slice/cri-containerd-ae71c567e36f870a7b285dec57ecff34963ef168950dc6a134f0d0c418335f3f.scope,task=python3,pid=14422,uid=10001
+2026-12-08T05:10:51+0000 ip-10-20-6-14 kernel: Memory cgroup out of memory: Killed process 14422 (python3) total-vm:2909492kB, anon-rss:1035264kB, file-rss:9216kB, shmem-rss:0kB, UID:10001 pgtables:2279kB oom_score_adj:992
+2026-12-08T06:24:39+0000 ip-10-20-6-14 kernel: python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=992
+2026-12-08T06:24:39+0000 ip-10-20-6-14 kernel: CPU: 1 PID: 17826 Comm: python3 Not tainted 6.1.155-176.282.amzn2023.x86_64 #1
+2026-12-08T06:24:39+0000 ip-10-20-6-14 kernel: memory: usage 1048576kB, limit 1048576kB, failcnt 1377
+2026-12-08T06:24:39+0000 ip-10-20-6-14 kernel: memory+swap: usage 1048576kB, limit 9007199254740988kB, failcnt 0
+2026-12-08T06:24:39+0000 ip-10-20-6-14 kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=cri-containerd-fd43bb4e208d9b8de92988a95d3519ccb3ed7b69a66eb94d9d2234ce910a7944.scope,mems_allowed=0,oom_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pode2c09508_0449_e83e_67b8_90d8d32e692d.slice/cri-containerd-fd43bb4e208d9b8de92988a95d3519ccb3ed7b69a66eb94d9d2234ce910a7944.scope,task_memcg=/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pode2c09508_0449_e83e_67b8_90d8d32e692d.slice/cri-containerd-fd43bb4e208d9b8de92988a95d3519ccb3ed7b69a66eb94d9d2234ce910a7944.scope,task=python3,pid=17809,uid=10001
+2026-12-08T06:24:39+0000 ip-10-20-6-14 kernel: Memory cgroup out of memory: Killed process 17809 (python3) total-vm:2909492kB, anon-rss:1035264kB, file-rss:9216kB, shmem-rss:0kB, UID:10001 pgtables:2279kB oom_score_adj:992
+2026-12-08T06:37:09+0000 ip-10-20-6-14 kernel: TCP: request_sock_TCP: Possible SYN flooding on port 10250. Sending cookies.  Check SNMP counters.

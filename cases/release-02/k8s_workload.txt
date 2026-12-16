@@ -1,0 +1,56 @@
+# evidence profile=k8s_workload host=ip-10-20-4-19.eu-north-1.compute.internal collected_at=2026-12-01T11:34:58Z (read-only)
+$ kubectl get pods -n payments -o wide --field-selector spec.nodeName=ip-10-20-4-19.eu-north-1.compute.internal
+NAME                              READY   STATUS             RESTARTS     AGE   IP           NODE
+ledger-service-6b4c9d7f85-2m8xt   1/1     Running            0            19d   10.20.4.40   ip-10-20-4-19.eu-north-1.compute.internal
+ledger-service-6b4c9d7f85-fh5k9   1/1     Running            0            19d   10.20.4.43   ip-10-20-4-19.eu-north-1.compute.internal
+ledger-service-6b4c9d7f85-x7d3q   1/1     Running            0            19d   10.20.4.46   ip-10-20-4-19.eu-north-1.compute.internal
+ledger-service-8f5d2c6b97-zr4n6   0/1     CrashLoopBackOff   6 (2m ago)   40m   10.20.4.49   ip-10-20-4-19.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-4-19.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl describe pod ledger-service-8f5d2c6b97-zr4n6 -n payments
+Name:             ledger-service-8f5d2c6b97-zr4n6
+Namespace:        payments
+Node:             ip-10-20-4-19.eu-north-1.compute.internal/10.20.4.19
+Start Time:       Tue, 01 Dec 2026 10:54:52 +0000
+Labels:           app=ledger-service
+Status:           Running
+Controlled By:    ReplicaSet/ledger-service-8f5d2c6b97
+Containers:
+  ledger:
+    Image:          registry.example.internal/payments/ledger-service:v1.22.0
+    State:          Waiting
+      Reason:       CrashLoopBackOff
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Tue, 01 Dec 2026 11:32:34 +0000
+      Finished:     Tue, 01 Dec 2026 11:32:40 +0000
+    Ready:          False
+    Restart Count:  6
+    Limits:
+      cpu:     1
+      memory:  768Mi
+    Requests:
+      cpu:     300m
+      memory:  512Mi
+$ kubectl logs ledger-service-8f5d2c6b97-zr4n6 -n payments -c ledger --previous --tail=10
+{"ts":"2026-12-01T11:32:35Z","level":"info","msg":"ledger-service v1.22.0 starting","pid":1}
+{"ts":"2026-12-01T11:32:35Z","level":"info","msg":"loading configuration from environment"}
+{"ts":"2026-12-01T11:32:35Z","level":"error","msg":"config error: LEDGER_DB_HOST is not set"}
+{"ts":"2026-12-01T11:32:35Z","level":"fatal","msg":"cannot start without a database host, exiting","code":1}
+$ kubectl get events -n payments --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON              OBJECT                                MESSAGE
+126m        Warning   Unhealthy           pod/ledger-service-6b4c9d7f85-fh5k9   Readiness probe failed: HTTP probe failed with statuscode: 503
+40m         Normal    ScalingReplicaSet   deployment/ledger-service             Scaled up replica set ledger-service-8f5d2c6b97 to 1
+40m         Normal    Scheduled           pod/ledger-service-8f5d2c6b97-zr4n6   Successfully assigned payments/ledger-service-8f5d2c6b97-zr4n6 to ip-10-20-4-19.eu-north-1.compute.internal
+2m          Normal    Pulled              pod/ledger-service-8f5d2c6b97-zr4n6   Container image "registry.example.internal/payments/ledger-service:v1.22.0" already present on machine
+60s         Warning   BackOff             pod/ledger-service-8f5d2c6b97-zr4n6   Back-off restarting failed container ledger in pod ledger-service-8f5d2c6b97-zr4n6_payments(91a4c7e2-3d5b-4f8a-b6c1-2e9d7f0a4b58)
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-4-19.eu-north-1.compute.internal
+No resources found

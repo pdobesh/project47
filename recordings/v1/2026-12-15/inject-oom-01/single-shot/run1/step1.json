@@ -1,0 +1,111 @@
+{
+  "latency_ms": 2329,
+  "redactions": {},
+  "request_sha256": "e6e4ba6ba01b686d03ac6a2a58af570ec39071da7dc84368326d447621e40750",
+  "response": {
+    "metrics": {
+      "latencyMs": 2329
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18
+                    ],
+                    "tool": "node_kernel"
+                  },
+                  {
+                    "lines": [
+                      30,
+                      31,
+                      32,
+                      33,
+                      34,
+                      35,
+                      36,
+                      37,
+                      38,
+                      39,
+                      40,
+                      41,
+                      42,
+                      43,
+                      44,
+                      45,
+                      46,
+                      47,
+                      48,
+                      49,
+                      50,
+                      51,
+                      52,
+                      53,
+                      54,
+                      55
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28
+                    ],
+                    "tool": "k8s_release"
+                  }
+                ],
+                "proposal": "The root cause is oom_kill, as indicated by the kernel logs showing the OOM killer was invoked and killed a java process. The java process was exceeding its memory limit, which is set to 2Gi. The evidence suggests that the memory limit may be too low for the workload. A proposal to increase the memory limit for the affected pods is recommended.",
+                "root_cause": "oom_kill"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_VjzshfRa2ua0xw0PQzYD6M"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 7934,
+      "outputTokens": 379,
+      "totalTokens": 8313
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:05:14Z"
+}

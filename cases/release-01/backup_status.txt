@@ -1,0 +1,20 @@
+# evidence profile=backup_status host=ip-10-20-3-52.eu-north-1.compute.internal collected_at=2026-11-27T16:09:31Z (read-only)
+$ kubectl get cronjob pg-backup-orders -n shop
+NAME               SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+pg-backup-orders   0 2 * * *   <none>     False     0        14h             304d
+$ kubectl get jobs -n shop -l app.kubernetes.io/name=pg-backup-orders --sort-by=.metadata.creationTimestamp
+NAME                        STATUS     COMPLETIONS   DURATION   AGE
+pg-backup-orders-29926200   Complete   1/1           4m42s      2d14h
+pg-backup-orders-29927640   Complete   1/1           4m45s      38h
+pg-backup-orders-29929080   Complete   1/1           4m41s      14h
+$ aws s3 ls s3://acme-shop-db-backups/orders-db/ --recursive | sort | tail -n 5
+2026-11-23 02:04:58  1871264431 orders-db/2026/11/23/orders-db-20261123T020012Z.dump
+2026-11-24 02:04:39  1873469301 orders-db/2026/11/24/orders-db-20261124T020012Z.dump
+2026-11-25 02:04:56  1875674171 orders-db/2026/11/25/orders-db-20261125T020012Z.dump
+2026-11-26 02:04:52  1877879041 orders-db/2026/11/26/orders-db-20261126T020012Z.dump
+2026-11-27 02:04:39  1880083911 orders-db/2026/11/27/orders-db-20261127T020012Z.dump
+$ kubectl logs job/pg-backup-orders-29929080 -n shop --tail=25
+2026-11-27T02:00:12Z pg-backup: starting pg_dump of orders-db (format=custom, compress=6)
+2026-11-27T02:03:58Z pg-backup: dump finished (1.75 GiB)
+2026-11-27T02:04:39Z pg-backup: upload complete s3://acme-shop-db-backups/orders-db/2026/11/27/orders-db-20261127T020012Z.dump
+2026-11-27T02:04:39Z pg-backup: done

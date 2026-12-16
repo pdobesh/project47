@@ -1,0 +1,32 @@
+# evidence profile=k8s_release host=ip-10-20-3-17.eu-north-1.compute.internal collected_at=2026-11-24T03:41:12Z (read-only)
+$ kubectl get deploy -n shop -o wide
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES
+cart-api         2/2     2            2           301d   api          registry.example.internal/shop/cart-api:v2.4.1
+image-resizer    0/1     1            0           96d    resizer      registry.example.internal/shop/image-resizer:v0.8.3
+orders-api       2/2     2            2           418d   api          registry.example.internal/shop/orders-api:v5.12.3
+search-indexer   0/1     1            0           188d   indexer      registry.example.internal/shop/search-indexer:v1.9.0
+$ kubectl get rs -n shop -l app=orders-api -o wide
+NAME                    DESIRED   CURRENT   READY   AGE    CONTAINERS   IMAGES
+orders-api-6f9c7d8b5    2         2         2       6d3h   api          registry.example.internal/shop/orders-api:v5.12.3
+orders-api-79d4c8f6b7   0         0         0       14d    api          registry.example.internal/shop/orders-api:v5.12.2
+$ flux get kustomizations -A
+NAMESPACE     NAME               REVISION                                             SUSPENDED   READY   MESSAGE
+flux-system   apps-shop          main@sha1:4be1a07686aa6c150dd5f2bd347532584a1ce2ed   False       True    Applied revision: main@sha1:4be1a07686aa6c150dd5f2bd347532584a1ce2ed
+flux-system   infra-monitoring   main@sha1:4be1a07686aa6c150dd5f2bd347532584a1ce2ed   False       True    Applied revision: main@sha1:4be1a07686aa6c150dd5f2bd347532584a1ce2ed
+$ git -C /srv/fleet log -n 3 --date=iso --format='%h %ad %an: %s' -- apps/shop/
+4be1a07 2026-11-17 23:41:12 +0000 release-bot: orders-api: release v5.12.3
+d81c2f9 2026-11-17 03:01:12 +0000 platform-team: shop: raise search-indexer memory request to 768Mi
+93a0e55 2026-11-10 00:51:12 +0000 release-bot: orders-api: release v5.12.2
+$ git -C /srv/fleet show --format= 4be1a07 -- apps/shop/
+diff --git a/apps/shop/orders-api/deployment.yaml b/apps/shop/orders-api/deployment.yaml
+index 2c41f7e..8d0b3a9 100644
+--- a/apps/shop/orders-api/deployment.yaml
++++ b/apps/shop/orders-api/deployment.yaml
+@@ -21,7 +21,7 @@ spec:
+       containers:
+         - name: api
+-          image: registry.example.internal/shop/orders-api:v5.12.2
++          image: registry.example.internal/shop/orders-api:v5.12.3
+           envFrom:
+             - configMapRef:
+                 name: orders-api-config

@@ -1,0 +1,100 @@
+id: oom-01
+title: payments-worker JVM heap plus overhead exceeds its 2Gi limit
+root_cause: oom_kill
+action_class: propose_pr
+signals:
+  - "node_kernel: three memory cgroup OOM kills of java (limit 2097152kB) in the last two hours"
+  - "k8s_workload: payments-worker Last State OOMKilled, exit code 137, 5 restarts; limit 2Gi with -Xmx1792m"
+collected_at: "2026-11-17T09:12:44Z"
+node: ip-10-20-4-61.eu-north-1.compute.internal
+node_ip: 10.20.4.61
+namespace: payments
+
+node_disk:
+  root_pct: 44
+  data: {size_g: 200, used_g: 104}
+  inodes_pct: 2
+  du:
+    - [/var/lib/containerd, 61]
+    - [/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs, 54]
+    - [/var/lib/kubelet, 38]
+    - [/var/lib/kubelet/pods, 37]
+    - [/var/lib/containerd/io.containerd.content.v1.content, 6.8]
+    - [/var/lib/cni, 0.03]
+  du_rest_g: 4.6
+  deleted_open:
+    - [systemd-j, 588, root, 31u, 8388608, /var/log/journal/0b9e7c2d4f1a4e6c8d3b5a7f9e1c2d40/system@0005f0a1b2c3d4e5-1a2b3c4d5e6f7a8b.journal~]
+
+node_kernel:
+  noise: [[syn_flood, 175.2], [ena_tx, 50.1]]
+  oom:
+    - {ago: 131.4, process: java, pid: 23101, limit_mi: 2048, pod: payments-worker-5d8f7b9c6-t4k8w, failcnt: 1842, cpu: 3}
+    - {ago: 74.2, process: java, pid: 28417, limit_mi: 2048, pod: payments-worker-5d8f7b9c6-t4k8w, failcnt: 2210, cpu: 1}
+    - {ago: 18.6, process: java, pid: 31958, limit_mi: 2048, pod: payments-worker-5d8f7b9c6-t4k8w, failcnt: 2641, cpu: 3}
+
+k8s_workload:
+  pods:
+    - [payments-api-77c9d4b6f8-h2n5q, 1/1, Running, "0", 9d]
+    - [payments-api-77c9d4b6f8-v8k3x, 1/1, Running, "0", 9d]
+    - [payments-worker-5d8f7b9c6-t4k8w, 1/1, Running, "5 (18m ago)", 2d]
+  describe:
+    pod: payments-worker-5d8f7b9c6-t4k8w
+    app: payments-worker
+    container: worker
+    image: registry.example.internal/payments/payments-worker:v4.3.1
+    started_m: 2885
+    state: {kind: Running, since_m: 18.3}
+    last_state: {reason: OOMKilled, exit_code: 137, started_m: 74.0, finished_m: 18.6}
+    ready: true
+    restarts: 5
+    limits: {cpu: "1", memory: 2Gi}
+    requests: {cpu: 500m, memory: 1Gi}
+    env:
+      JAVA_OPTS: -Xms1g -Xmx1792m -XX:MaxMetaspaceSize=256m -XX:+UseG1GC
+      WORKER_CONCURRENCY: "16"
+      SETTLEMENT_BATCH_SIZE: "5000"
+  events:
+    - [147, Warning, DNSConfigForming, pod/payments-api-77c9d4b6f8-h2n5q, "Search Line limits were exceeded, some search paths have been omitted, the applied search line is: payments.svc.cluster.local svc.cluster.local cluster.local eu-north-1.compute.internal"]
+    - [74, Warning, BackOff, pod/payments-worker-5d8f7b9c6-t4k8w, "Back-off restarting failed container worker in pod payments-worker-5d8f7b9c6-t4k8w_payments(3b7e9f21-6c4d-4a8e-b5f2-9d1c7e3a6b40)"]
+    - [18, Normal, Pulled, pod/payments-worker-5d8f7b9c6-t4k8w, "Container image \"registry.example.internal/payments/payments-worker:v4.3.1\" already present on machine"]
+    - [18, Normal, Started, pod/payments-worker-5d8f7b9c6-t4k8w, Started container worker]
+    - [18, Warning, BackOff, pod/payments-worker-5d8f7b9c6-t4k8w, "Back-off restarting failed container worker in pod payments-worker-5d8f7b9c6-t4k8w_payments(3b7e9f21-6c4d-4a8e-b5f2-9d1c7e3a6b40)"]
+  node_events: []
+
+k8s_release:
+  focus: payments-worker
+  deployments:
+    - [payments-api, 2/2, 2, 2, 512d, api, registry.example.internal/payments/payments-api:v7.2.0]
+    - [payments-worker, 1/1, 1, 1, 512d, worker, registry.example.internal/payments/payments-worker:v4.3.1]
+  replicasets:
+    - [payments-worker-5d8f7b9c6, 1, 1, 1, 13060, worker, registry.example.internal/payments/payments-worker:v4.3.1]
+    - [payments-worker-6c7e8d9f4, 0, 0, 0, 30110, worker, registry.example.internal/payments/payments-worker:v4.3.0]
+  kustomizations:
+    - [apps-payments, "True", "Applied revision: {rev}"]
+  git_log:
+    - [b62f0d4, 13070, release-bot, "payments-worker: release v4.3.1"]
+    - [0e9a7c3, 30120, release-bot, "payments-worker: release v4.3.0"]
+  head_diff: |
+    diff --git a/apps/payments/payments-worker/deployment.yaml b/apps/payments/payments-worker/deployment.yaml
+    index 8a2f61c..e4b09d7 100644
+    --- a/apps/payments/payments-worker/deployment.yaml
+    +++ b/apps/payments/payments-worker/deployment.yaml
+    @@ -19,7 +19,7 @@ spec:
+           containers:
+             - name: worker
+    -          image: registry.example.internal/payments/payments-worker:v4.3.0
+    +          image: registry.example.internal/payments/payments-worker:v4.3.1
+
+backup_status:
+  namespace: payments
+  cronjob: pg-backup-ledger
+  schedule: "15 2 * * *"
+  age: 498d
+  db: ledger-db
+  bucket: acme-payments-db-backups
+  newest_days_back: 0
+  count: 5
+  size: 3381920455
+  growth: 4410228
+  upload_s: 402
+  jobs: [[2, Complete, 6m44s], [1, Complete, 6m40s], [0, Complete, 6m45s]]

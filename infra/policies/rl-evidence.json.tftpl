@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyInsecureTransport",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:${partition}:s3:::${bucket}",
+        "arn:${partition}:s3:::${bucket}/*"
+      ],
+      "Condition": {
+        "Bool": {
+          "aws:SecureTransport": "false"
+        }
+      }
+    },
+    {
+      "Sid": "DenyWritesOutsideTheEvidenceKeys",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:PutObject",
+      "NotResource": [
+        "arn:${partition}:s3:::${bucket}/cases/c???/*.txt",
+        "arn:${partition}:s3:::${bucket}/live/*.txt"
+      ]
+    }
+  ]
+}

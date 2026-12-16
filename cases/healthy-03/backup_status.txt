@@ -1,0 +1,23 @@
+# evidence profile=backup_status host=ip-10-20-4-61.eu-north-1.compute.internal collected_at=2026-12-06T07:58:33Z (read-only)
+$ kubectl get cronjob pg-backup-ledger -n payments
+NAME               SCHEDULE     TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+pg-backup-ledger   15 2 * * *   <none>     False     0        5h43m           517d
+$ kubectl get jobs -n payments -l app.kubernetes.io/name=pg-backup-ledger --sort-by=.metadata.creationTimestamp
+NAME                        STATUS     COMPLETIONS   DURATION   AGE
+pg-backup-ledger-29924775   Failed     0/1           31m        12d
+pg-backup-ledger-29939175   Complete   1/1           6m44s      2d5h
+pg-backup-ledger-29940615   Complete   1/1           6m46s      29h
+pg-backup-ledger-29942055   Complete   1/1           6m44s      5h43m
+$ aws s3 ls s3://acme-payments-db-backups/ledger-db/ --recursive | sort | tail -n 7
+2026-11-30 02:21:48  3433702978 ledger-db/2026/11/30/ledger-db-20261130T021512Z.dump
+2026-12-01 02:22:03  3438104966 ledger-db/2026/12/01/ledger-db-20261201T021512Z.dump
+2026-12-02 02:21:46  3442506954 ledger-db/2026/12/02/ledger-db-20261202T021512Z.dump
+2026-12-03 02:21:53  3446908942 ledger-db/2026/12/03/ledger-db-20261203T021512Z.dump
+2026-12-04 02:21:47  3451310930 ledger-db/2026/12/04/ledger-db-20261204T021512Z.dump
+2026-12-05 02:21:57  3455712918 ledger-db/2026/12/05/ledger-db-20261205T021512Z.dump
+2026-12-06 02:21:44  3460114906 ledger-db/2026/12/06/ledger-db-20261206T021512Z.dump
+$ kubectl logs job/pg-backup-ledger-29942055 -n payments --tail=25
+2026-12-06T02:15:12Z pg-backup: starting pg_dump of ledger-db (format=custom, compress=6)
+2026-12-06T02:21:03Z pg-backup: dump finished (3.22 GiB)
+2026-12-06T02:21:44Z pg-backup: upload complete s3://acme-payments-db-backups/ledger-db/2026/12/06/ledger-db-20261206T021512Z.dump
+2026-12-06T02:21:44Z pg-backup: done

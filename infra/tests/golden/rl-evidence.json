@@ -1,0 +1,45 @@
+{
+  "bucket": "rl-evidence-111122223333-eu-north-1",
+  "force_destroy": false,
+  "object_ownership": "BucketOwnerEnforced",
+  "policy": {
+    "Statement": [
+      {
+        "Action": "s3:*",
+        "Condition": {
+          "Bool": {
+            "aws:SecureTransport": "false"
+          }
+        },
+        "Effect": "Deny",
+        "Principal": "*",
+        "Resource": [
+          "arn:aws:s3:::rl-evidence-111122223333-eu-north-1",
+          "arn:aws:s3:::rl-evidence-111122223333-eu-north-1/*"
+        ],
+        "Sid": "DenyInsecureTransport"
+      },
+      {
+        "Action": "s3:PutObject",
+        "Effect": "Deny",
+        "NotResource": [
+          "arn:aws:s3:::rl-evidence-111122223333-eu-north-1/cases/c???/*.txt",
+          "arn:aws:s3:::rl-evidence-111122223333-eu-north-1/live/*.txt"
+        ],
+        "Principal": "*",
+        "Sid": "DenyWritesOutsideTheEvidenceKeys"
+      }
+    ],
+    "Version": "2012-10-17"
+  },
+  "public_access_block": {
+    "block_public_acls": true,
+    "block_public_policy": true,
+    "ignore_public_acls": true,
+    "restrict_public_buckets": true
+  },
+  "sse_algorithms": [
+    "AES256"
+  ],
+  "versioning": "never enabled"
+}

@@ -1,0 +1,47 @@
+{
+  "latency_ms": 880,
+  "redactions": {},
+  "request_sha256": "1e9bafd1a4fb05591ca935bfeaa6810958cbb52e988953425c910ee4d913e5ea",
+  "response": {
+    "metrics": {
+      "latencyMs": 880
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.8,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      18,
+                      19
+                    ],
+                    "tool": "k8s_workload"
+                  }
+                ],
+                "proposal": "The evidence shows that a pod failed a readiness probe and had a restart recently. This suggests that the pod was killed by the OOM killer, as indicated by the kernel logs. Further investigation by a human is needed to confirm and address the issue.",
+                "root_cause": "oom_kill"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_oUGYaaisNRHAIhBshULXbp"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 4644,
+      "outputTokens": 116,
+      "totalTokens": 4760
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T13:59:16Z"
+}

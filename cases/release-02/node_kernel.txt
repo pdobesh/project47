@@ -1,0 +1,5 @@
+# evidence profile=node_kernel host=ip-10-20-4-19.eu-north-1.compute.internal collected_at=2026-12-01T11:34:58Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-12-01T08:50:16+0000 ip-10-20-4-19 kernel: TCP: request_sock_TCP: Possible SYN flooding on port 10250. Sending cookies.  Check SNMP counters.
+2026-12-01T10:06:58+0000 ip-10-20-4-19 kernel: process '/usr/bin/aws-k8s-agent' started with executable stack
+2026-12-01T10:47:40+0000 ip-10-20-4-19 kernel: ena 0000:00:05.0 eth0: Found a Tx that wasn't completed on time, qid 1, index 412. 1060 msecs since last interrupt, 2072 msecs since last napi execution, napi scheduled: 1

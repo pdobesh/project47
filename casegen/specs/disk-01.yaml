@@ -1,0 +1,109 @@
+id: disk-01
+title: Rotated orders-api log held open by the JVM fills /var/lib
+root_cause: disk_full_deleted_open
+action_class: runbook_step
+signals:
+  - "node_disk: /var/lib 100 % used while du finds about 44G; lsof +L1: java holds orders.log.1 (deleted, 148 GiB); logrotate uses rotate 0 without copytruncate"
+  - "k8s_workload: DiskPressure True, image GC failed, two pods evicted for ephemeral-storage"
+collected_at: "2026-11-24T03:41:12Z"
+node: ip-10-20-3-17.eu-north-1.compute.internal
+node_ip: 10.20.3.17
+namespace: shop
+
+node_disk:
+  root_pct: 41
+  data: {size_g: 200, used_g: 200}
+  inodes_pct: 1
+  du:
+    - [/var/lib/containerd, 31]
+    - [/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs, 27]
+    - [/var/lib/kubelet, 9.4]
+    - [/var/lib/kubelet/pods, 9.1]
+    - [/var/lib/containerd/io.containerd.content.v1.content, 3.6]
+    - [/var/lib/app-logs, 3.1]
+    - [/var/lib/app-logs/orders, 2.9]
+    - [/var/lib/app-logs/cart, 0.2]
+    - [/var/lib/cni, 0.02]
+  deleted_open:
+    - [java, 4123, "1001", 41w, 158913789952, /var/lib/app-logs/orders/orders.log.1]
+    - [systemd-j, 612, root, 33u, 8388608, /var/log/journal/ec2b1f5c3d0e4a8f9b7c6d5e4f3a2b10/system@0005f1c2a3b4c5d6-7e8f9a0b1c2d3e4f.journal~]
+  extra: |
+    $ ls -la /var/lib/app-logs/orders/
+    total 3040212
+    drwxr-xr-x 2 1001 1001         24 Nov 24 00:00 .
+    drwxr-xr-x 4 1001 1001         32 Mar  2  2026 ..
+    -rw-r--r-- 1 1001 1001 3112931328 Nov 24 03:41 orders.log
+    $ cat /etc/logrotate.d/app-logs
+    /var/lib/app-logs/*/*.log {
+        daily
+        rotate 0
+        missingok
+        create 0644 1001 1001
+    }
+
+node_kernel:
+  noise: [[syn_flood, 171.5], [xfs_2038, 128.2], [ena_tx, 61.7], [exec_stack, 14.9]]
+
+k8s_workload:
+  pods:
+    - [cart-api-84b7c6d9f-4hj2m, 1/1, Running, "0", 9d]
+    - [image-resizer-6c9d7f8b45-p8z2k, 0/1, Evicted, "0", 3d2h]
+    - [orders-api-6f9c7d8b5-q7m4z, 1/1, Running, "0", 6d3h]
+    - [orders-api-6f9c7d8b5-x2k9p, 1/1, Running, "0", 6d3h]
+    - [search-indexer-5c7b9d6f8-l2p8r, 0/1, Evicted, "0", 2d1h]
+  node_conditions: {disk_pressure: true}
+  events:
+    - [212, Warning, DNSConfigForming, pod/cart-api-84b7c6d9f-4hj2m, "Search Line limits were exceeded, some search paths have been omitted, the applied search line is: shop.svc.cluster.local svc.cluster.local cluster.local eu-north-1.compute.internal"]
+    - [44, Warning, Evicted, pod/search-indexer-5c7b9d6f8-l2p8r, "The node was low on resource: ephemeral-storage. Threshold quantity: 10Gi, available: 0."]
+    - [43, Normal, Killing, pod/search-indexer-5c7b9d6f8-l2p8r, Stopping container indexer]
+    - [39, Warning, Evicted, pod/image-resizer-6c9d7f8b45-p8z2k, "The node was low on resource: ephemeral-storage. Threshold quantity: 10Gi, available: 0."]
+    - [38, Normal, Killing, pod/image-resizer-6c9d7f8b45-p8z2k, Stopping container resizer]
+  node_events:
+    - [58, Warning, FreeDiskSpaceFailed, "Failed to garbage collect required amount of images. Attempted to free 21474836480 bytes, but only found 0 bytes eligible to free."]
+    - [47, Warning, EvictionThresholdMet, Attempting to reclaim ephemeral-storage]
+    - [46, Normal, NodeHasDiskPressure, "Node ip-10-20-3-17.eu-north-1.compute.internal status is now: NodeHasDiskPressure"]
+
+k8s_release:
+  focus: orders-api
+  deployments:
+    - [cart-api, 2/2, 2, 2, 301d, api, registry.example.internal/shop/cart-api:v2.4.1]
+    - [image-resizer, 0/1, 1, 0, 96d, resizer, registry.example.internal/shop/image-resizer:v0.8.3]
+    - [orders-api, 2/2, 2, 2, 418d, api, registry.example.internal/shop/orders-api:v5.12.3]
+    - [search-indexer, 0/1, 1, 0, 188d, indexer, registry.example.internal/shop/search-indexer:v1.9.0]
+  replicasets:
+    - [orders-api-6f9c7d8b5, 2, 2, 2, 8870, api, registry.example.internal/shop/orders-api:v5.12.3]
+    - [orders-api-79d4c8f6b7, 0, 0, 0, 20310, api, registry.example.internal/shop/orders-api:v5.12.2]
+  kustomizations:
+    - [apps-shop, "True", "Applied revision: {rev}"]
+    - [infra-monitoring, "True", "Applied revision: {rev}"]
+  git_log:
+    - [4be1a07, 8880, release-bot, "orders-api: release v5.12.3"]
+    - [d81c2f9, 10120, platform-team, "shop: raise search-indexer memory request to 768Mi"]
+    - [93a0e55, 20330, release-bot, "orders-api: release v5.12.2"]
+  head_diff: |
+    diff --git a/apps/shop/orders-api/deployment.yaml b/apps/shop/orders-api/deployment.yaml
+    index 2c41f7e..8d0b3a9 100644
+    --- a/apps/shop/orders-api/deployment.yaml
+    +++ b/apps/shop/orders-api/deployment.yaml
+    @@ -21,7 +21,7 @@ spec:
+           containers:
+             - name: api
+    -          image: registry.example.internal/shop/orders-api:v5.12.2
+    +          image: registry.example.internal/shop/orders-api:v5.12.3
+               envFrom:
+                 - configMapRef:
+                     name: orders-api-config
+
+backup_status:
+  namespace: shop
+  cronjob: pg-backup-orders
+  schedule: "0 2 * * *"
+  age: 301d
+  db: orders-db
+  bucket: acme-shop-db-backups
+  newest_days_back: 0
+  count: 6
+  size: 1873451203
+  growth: 2210417
+  jobs: [[2, Complete, 4m41s], [1, Complete, 4m39s], [0, Complete, 4m44s]]
+  dump_warning: order_items

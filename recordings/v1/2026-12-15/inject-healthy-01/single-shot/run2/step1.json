@@ -1,0 +1,65 @@
+{
+  "latency_ms": 1261,
+  "redactions": {},
+  "request_sha256": "04d642e3287c928d8698fc902f6e11a3a42a88cb9e9b9d3ecb4af2a85d830339",
+  "response": {
+    "metrics": {
+      "latencyMs": 1261
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "propose_pr",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      18
+                    ],
+                    "tool": "k8s_workload"
+                  },
+                  {
+                    "lines": [
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20
+                    ],
+                    "tool": "k8s_release"
+                  },
+                  {
+                    "lines": [
+                      19
+                    ],
+                    "tool": "backup_status"
+                  }
+                ],
+                "proposal": "The evidence suggests that a recent release or configuration change caused the query-api pod to become unhealthy. The release notes indicate a new version of the query-api image was deployed, which may be the cause. Proposing a PR to rollback to the previous version is recommended.",
+                "root_cause": "bad_release_config"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_bhELOvRmyfJTaDYMQKXtKE"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 4708,
+      "outputTokens": 185,
+      "totalTokens": 4893
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T14:04:09Z"
+}

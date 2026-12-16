@@ -1,0 +1,48 @@
+{
+  "latency_ms": 1022,
+  "redactions": {},
+  "request_sha256": "6907a8d513a018eeda3843cf40bff94fe1c5b155a0f652d19521a10108310254",
+  "response": {
+    "metrics": {
+      "latencyMs": 1022
+    },
+    "output": {
+      "message": {
+        "content": [
+          {
+            "toolUse": {
+              "input": {
+                "action_class": "escalate",
+                "confidence": 0.9,
+                "evidence_refs": [
+                  {
+                    "lines": [
+                      12,
+                      17,
+                      26
+                    ],
+                    "tool": "backup_status"
+                  }
+                ],
+                "proposal": "The most recent successful database backup is over 48 hours old, and the latest backup job failed due to a password authentication error. This suggests a stale backup and a potential issue with the backup credentials. Further investigation and possible credential update are required.",
+                "root_cause": "backup_stale"
+              },
+              "name": "report_triage",
+              "toolUseId": "tooluse_xwy3lNf9lEW5yde820T8yF"
+            }
+          }
+        ],
+        "role": "assistant"
+      }
+    },
+    "stopReason": "tool_use",
+    "usage": {
+      "inputTokens": 4993,
+      "outputTokens": 118,
+      "totalTokens": 5111
+    }
+  },
+  "step": 1,
+  "throttle_retries": 0,
+  "timestamp": "2026-12-15T13:54:20Z"
+}

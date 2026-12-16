@@ -1,0 +1,6 @@
+# evidence profile=node_kernel host=ip-10-20-3-17.eu-north-1.compute.internal collected_at=2026-11-24T03:41:12Z (read-only)
+$ journalctl -k --since -3h --no-pager -o short-iso
+2026-11-24T00:49:42+0000 ip-10-20-3-17 kernel: TCP: request_sock_TCP: Possible SYN flooding on port 10250. Sending cookies.  Check SNMP counters.
+2026-11-24T01:33:00+0000 ip-10-20-3-17 kernel: xfs filesystem being remounted at /var/lib/kubelet/pods/5aacdbbc-3ecc-bb31-ad32-a88e10059f2b/volume-subpaths/config/app/0 supports timestamps until 2038 (0x7fffffff)
+2026-11-24T02:39:30+0000 ip-10-20-3-17 kernel: ena 0000:00:05.0 eth0: Found a Tx that wasn't completed on time, qid 1, index 412. 1060 msecs since last interrupt, 2072 msecs since last napi execution, napi scheduled: 1
+2026-11-24T03:26:18+0000 ip-10-20-3-17 kernel: process '/usr/bin/aws-k8s-agent' started with executable stack

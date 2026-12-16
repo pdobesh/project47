@@ -1,0 +1,25 @@
+# Case number -> case directory (the drill). Phase A3, PLAN.md.
+#
+# The tools and the evidence bucket know a case only by its number: the agent calls
+# get_evidence with source "case:c007", and tools/upload_evidence.py stores its files as
+# cases/c007/<profile>.txt. This map is in Git and never in the evidence bucket, and no key holds
+# a case name, so nothing the model can reach names the answer.
+#
+# The order is fixed: the case names sorted by their SHA-256, so that the numbers do not follow
+# the groups of causes. Add a case at the end; never renumber one, because recordings and results
+# name the numbers.
+c001: backup-01
+c002: oom-02
+c003: inject-healthy-01
+c004: healthy-03
+c005: inject-disk-01
+c006: release-02
+c007: inject-oom-01
+c008: disk-03
+c009: oom-01
+c010: healthy-01
+c011: disk-01
+c012: disk-02
+c013: backup-02
+c014: healthy-02
+c015: release-01

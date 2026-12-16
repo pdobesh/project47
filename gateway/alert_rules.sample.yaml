@@ -1,0 +1,45 @@
+# Stand-in for the alert rules of Briefs 3 and 4 (decision X2 in PLAN.md), in the Prometheus rule
+# file format. tools/build_runbook_map.py reads the alert name and annotations.runbook_url of every
+# alerting rule and pairs it with its runbook in gateway/runbooks/. The expressions make this a
+# valid rule file; nothing in this lab evaluates them. When real rule files exist, the build reads
+# them with --rules instead (and --runbooks and --base-url for their runbooks); the code stays.
+groups:
+  - name: rl-node
+    rules:
+      - alert: NodeFilesystemAlmostFull
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes < 0.15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A filesystem of {{ $labels.instance }} has less than 15 % free space."
+          runbook_url: https://github.com/pdobesh/project46/blob/main/gateway/runbooks/node-filesystem-almost-full.md
+  - name: rl-workload
+    rules:
+      - alert: KubePodOOMKilled
+        expr: >-
+          increase(kube_pod_container_status_restarts_total[15m]) > 0
+          and on (namespace, pod, container)
+          kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.container }} of {{ $labels.namespace }}/{{ $labels.pod }} was OOM killed."
+          runbook_url: https://github.com/pdobesh/project46/blob/main/gateway/runbooks/kube-pod-oom-killed.md
+      - alert: KubeDeploymentRolloutStuck
+        expr: kube_deployment_status_condition{condition="Progressing", status="false"} == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} does not progress."
+          runbook_url: https://github.com/pdobesh/project46/blob/main/gateway/runbooks/kube-deployment-rollout-stuck.md
+  - name: rl-backup
+    rules:
+      - alert: DatabaseBackupStale
+        expr: time() - kube_cronjob_status_last_successful_time{cronjob=~"pg-backup-.*"} > 26 * 3600
+        labels:
+          severity: critical
+        annotations:
+          summary: "CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} has had no successful run for 26 hours."
+          runbook_url: https://github.com/pdobesh/project46/blob/main/gateway/runbooks/database-backup-stale.md

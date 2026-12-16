@@ -1,0 +1,20 @@
+# evidence profile=k8s_workload host=ip-10-20-8-30.eu-north-1.compute.internal collected_at=2026-11-12T10:28:50Z (read-only)
+$ kubectl get pods -n search -o wide --field-selector spec.nodeName=ip-10-20-8-30.eu-north-1.compute.internal
+NAME                         READY   STATUS    RESTARTS   AGE    IP           NODE
+opensearch-data-1            1/1     Running   0          27d    10.20.8.40   ip-10-20-8-30.eu-north-1.compute.internal
+query-api-5f7c9b8d64-2kq9z   1/1     Running   0          2d1h   10.20.8.43   ip-10-20-8-30.eu-north-1.compute.internal
+query-api-5f7c9b8d64-w4m6t   1/1     Running   0          2d1h   10.20.8.46   ip-10-20-8-30.eu-north-1.compute.internal
+$ kubectl describe node ip-10-20-8-30.eu-north-1.compute.internal | sed -n '/^Conditions:/,/^Addresses:/p'
+Conditions:
+  Type             Status   Reason                       Message
+  ----             ------   ------                       -------
+  MemoryPressure   False    KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False    KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False    KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True     KubeletReady                 kubelet is posting ready status
+Addresses:
+$ kubectl get events -n search --sort-by=.lastTimestamp | tail -n 15
+LAST SEEN   TYPE      REASON      OBJECT                           MESSAGE
+47m         Warning   Unhealthy   pod/query-api-5f7c9b8d64-w4m6t   Readiness probe failed: HTTP probe failed with statuscode: 503
+$ kubectl get events -A --sort-by=.lastTimestamp --field-selector involvedObject.kind=Node,involvedObject.name=ip-10-20-8-30.eu-north-1.compute.internal
+No resources found
