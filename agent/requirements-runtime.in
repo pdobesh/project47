@@ -1,0 +1,16 @@
+# What the agent zip needs on AgentCore Runtime (PYTHON_3_13 on arm64, PLAN.md P1 and P2): the
+# packages of requirements-agent.in without the test tools. Compiled with uv for the target:
+#
+#   uv pip compile agent/requirements-runtime.in --python-version 3.13 \
+#       --python-platform aarch64-manylinux2014 --only-binary :all: --generate-hashes \
+#       --exclude-newer <same date as requirements-agent.txt> --output-file agent/requirements-runtime.lock
+#
+# boto3 comes in through strands-agents and bedrock-agentcore; the Runtime has its own copy too,
+# but the zip pins the one the tests ran with.
+mcp-proxy-for-aws==2.0.1
+mcp==2.3.0
+strands-agents==1.69.0
+bedrock-agentcore==1.30.0
+aws-opentelemetry-distro==0.24.0
+boto3
+jsonschema
