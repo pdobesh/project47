@@ -37,3 +37,20 @@ output "role_documents" {
     }
   }
 }
+
+# The account-wide observability settings of observability.tf, in one value.
+# tests/observability.tftest.hcl compares each policy with tests/golden/resource-policies/<name>.json.
+output "observability_documents" {
+  description = "Resource policies (by name, with the service that stores them) and the Transaction Search settings."
+  value = {
+    resource_policies = merge(
+      { for name, p in aws_cloudwatch_log_resource_policy.this : name => { service = "logs", policy = jsondecode(p.policy_document) } },
+      { for name, p in aws_xray_resource_policy.this : name => { service = "xray", policy = jsondecode(p.policy_document) } },
+    )
+    trace_segment_destination = aws_xray_trace_segment_destination.this.destination
+    indexing_rule = {
+      name                        = aws_xray_indexing_rule.default.name
+      desired_sampling_percentage = aws_xray_indexing_rule.default.rule[0].probabilistic[0].desired_sampling_percentage
+    }
+  }
+}

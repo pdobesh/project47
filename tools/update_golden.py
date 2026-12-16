@@ -3,7 +3,8 @@
 Runs `terraform test -json` in bootstrap/ with the mocked provider (no AWS access). When a role differs
 from its golden file, the test's error message carries the rendered roles as JSON after "Rendered: ".
 This script takes them from there and writes one pretty-printed file per role, keys sorted, so that
-`git diff` shows the full policy change for review.
+`git diff` shows the full policy change for review. Resource policies (bootstrap/observability.tf)
+come after "Rendered resource policies: " and go to tests/golden/resource-policies/<name>.json.
 
 Usage (from the repository root):
     python tools/update_golden.py            # write the files that differ
@@ -25,6 +26,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MARKER = "Rendered: "
+# Marker -> the subdirectory of tests/golden/ its documents go to.
+MARKERS = {MARKER: "", "Rendered resource policies: ": "resource-policies"}
 # The rendered JSON comes from test output, which a pull request controls: a role name is used as a
 # file name only if it looks like one of ours.
 ROLE_NAME = re.compile(r"rl-[a-z0-9-]{1,60}")
@@ -52,8 +55,8 @@ def golden_path(golden_dir: Path, name: str) -> Path:
     return path
 
 
-def rendered_roles(test_output_lines: list[str]) -> dict[str, dict]:
-    """Collect the rendered role documents from `terraform test -json` output lines."""
+def rendered_roles(test_output_lines: list[str], marker: str = MARKER) -> dict[str, dict]:
+    """Collect the rendered documents after `marker` from `terraform test -json` output lines."""
     roles: dict[str, dict] = {}
     decoder = json.JSONDecoder()
     for line in test_output_lines:
@@ -64,10 +67,10 @@ def rendered_roles(test_output_lines: list[str]) -> dict[str, dict]:
         if event.get("type") != "diagnostic":
             continue
         detail = (event.get("diagnostic") or {}).get("detail") or ""
-        start = detail.find(MARKER)
+        start = detail.find(marker)
         if start < 0:
             continue
-        value, _ = decoder.raw_decode(detail[start + len(MARKER):])
+        value, _ = decoder.raw_decode(detail[start + len(marker):])
         roles.update(value)
     return roles
 
@@ -94,8 +97,9 @@ def main() -> int:
         [terraform, "test", "-json", "-no-color"],
         cwd=module, capture_output=True, text=True, encoding="utf-8", check=False,
     )
-    roles = rendered_roles(result.stdout.splitlines())
-    if not roles:
+    lines = result.stdout.splitlines()
+    rendered = {sub: rendered_roles(lines, marker) for marker, sub in MARKERS.items()}
+    if not any(rendered.values()):
         if result.returncode == 0:
             print("All golden files match.")
             return 0
@@ -106,17 +110,19 @@ def main() -> int:
                 print("  " + json.loads(line)["@message"], file=sys.stderr)
         return 1
 
-    golden_dir.mkdir(parents=True, exist_ok=True)
     try:
-        paths = {name: golden_path(golden_dir, name) for name in roles}
+        paths = {
+            (sub, name): golden_path(golden_dir / sub if sub else golden_dir, name)
+            for sub, documents in rendered.items() for name in documents
+        }
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1
-    for name, document in sorted(roles.items()):
-        path = paths[name]
+    for (sub, name), path in sorted(paths.items()):
         print(f"{'differs' if args.check else 'writing'}: {path.relative_to(ROOT.resolve()).as_posix()}")
         if not args.check:
-            path.write_text(golden_text(document), encoding="utf-8", newline="\n")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(golden_text(rendered[sub][name]), encoding="utf-8", newline="\n")
 
     return 1 if args.check else 0
 

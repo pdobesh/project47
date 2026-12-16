@@ -57,6 +57,18 @@ variable "model_id" {
   }
 }
 
+variable "agent_runtime_name" {
+  description = "Name of the Brief 7 agent runtime. rl-agent trusts AgentCore Runtime only for runtime/<name>-*, and writes logs only under its log groups."
+  type        = string
+  default     = "rl_agent"
+
+  validation {
+    # AgentCore runtime names: a letter, then letters, digits and underscores (no hyphen), at most 48.
+    condition     = can(regex("^[a-zA-Z][a-zA-Z0-9_]{0,47}$", var.agent_runtime_name))
+    error_message = "A runtime name is a letter followed by up to 47 letters, digits or underscores."
+  }
+}
+
 variable "state_bucket" {
   description = "Shared Terraform state bucket. Empty means the account's convention tfstate-<account>-<region>."
   type        = string

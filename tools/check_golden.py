@@ -2,8 +2,9 @@
 
 Two read-only calls on the files in bootstrap/tests/golden/ (rendered for account 111122223333, so no
 real resource is involved):
-  1. IAM Access Analyzer ValidatePolicy on every trust and inline policy: grammar, unknown actions,
-     redundant statements. Policy validation is part of the Free plan.
+  1. IAM Access Analyzer ValidatePolicy on every trust and inline policy, and on the resource
+     policies in golden/resource-policies/ (Phase B1): grammar, unknown actions, redundant
+     statements. Policy validation is part of the Free plan.
   2. iam:SimulateCustomPolicy on the allow/deny pairs in CASES below: what each role must and must not
      be able to do.
 
@@ -36,6 +37,10 @@ def ctx(**kv: str) -> list[dict]:
 TAGGED = ctx(**{"aws:RequestTag/Project": "aws-reliability-lab", "aws:RequestedRegion": R})
 OWN = ctx(**{"s3:ResourceAccount": A})  # the bucket belongs to this account
 FOREIGN = ctx(**{"s3:ResourceAccount": "444455556666"})  # a bucket of the same name in another account
+IN_REGION = ctx(**{"aws:RequestedRegion": R})
+LAB_INSTANCE = ctx(**{"ssm:resourceTag/Project": "aws-reliability-lab"})
+OTHER_INSTANCE = ctx(**{"ssm:resourceTag/Project": "something-else"})
+INSTANCE = f"arn:aws:ec2:{R}:{A}:instance/i-0123456789abcdef0"
 
 # (role, action, resource, context, expected decision)
 CASES = [
@@ -77,6 +82,32 @@ CASES = [
     ("rl-gateway-cases", "lambda:InvokeFunction", f"arn:aws:lambda:{R}:{A}:function:rl-tool-cases", [], "allowed"),
     ("rl-gateway-cases", "lambda:InvokeFunction", f"arn:aws:lambda:{R}:{A}:function:rl-tool-live", [], "implicitDeny"),
     ("rl-gateway-cases", "bedrock-agentcore:AuthorizeAction", f"{GW}/rl-tools-live-a1b2c3", [], "implicitDeny"),
+    # Session B (B1)
+    ("rl-tool-live", "ssm:GetParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "allowed"),
+    ("rl-tool-live", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "implicitDeny"),
+    ("rl-tool-live", "ssm:SendCommand", f"arn:aws:ssm:{R}:{A}:document/rl-evidence", [], "allowed"),
+    ("rl-tool-live", "ssm:SendCommand", f"arn:aws:ssm:{R}::document/AWS-RunShellScript", [], "implicitDeny"),
+    ("rl-tool-live", "ssm:SendCommand", INSTANCE, LAB_INSTANCE, "allowed"),
+    ("rl-tool-live", "ssm:SendCommand", INSTANCE, OTHER_INSTANCE, "implicitDeny"),
+    ("rl-tool-live", "ssm:SendCommand", INSTANCE, [], "implicitDeny"),
+    ("rl-tool-live", "ssm:GetCommandInvocation", "*", IN_REGION, "allowed"),
+    ("rl-tool-live", "ssm:GetCommandInvocation", "*", ctx(**{"aws:RequestedRegion": "us-east-1"}), "implicitDeny"),
+    ("rl-tool-live", "s3:PutObject", f"{EVIDENCE}/live/0123abcd.txt", OWN, "allowed"),
+    ("rl-tool-live", "s3:PutObject", f"{EVIDENCE}/live/0123abcd.txt", FOREIGN, "implicitDeny"),
+    ("rl-tool-live", "s3:PutObject", f"{EVIDENCE}/cases/c001/node_disk.txt", OWN, "implicitDeny"),
+    ("rl-tool-live", "s3:GetObject", f"{EVIDENCE}/cases/c001/node_disk.txt", OWN, "implicitDeny"),
+    ("rl-gateway-live", "lambda:InvokeFunction", f"arn:aws:lambda:{R}:{A}:function:rl-tool-live", [], "allowed"),
+    ("rl-gateway-live", "lambda:InvokeFunction", f"arn:aws:lambda:{R}:{A}:function:rl-tool-cases", [], "implicitDeny"),
+    ("rl-gateway-live", "bedrock-agentcore:AuthorizeAction", f"{GW}/rl-tools-live-a1b2c3", [], "allowed"),
+    ("rl-gateway-live", "bedrock-agentcore:AuthorizeAction", f"{GW}/rl-tools-cases-a1b2c3", [], "implicitDeny"),
+    ("rl-agent", "bedrock-agentcore:InvokeGateway", f"{GW}/rl-tools-cases-a1b2c3d4e5", [], "allowed"),
+    ("rl-agent", "bedrock-agentcore:InvokeGateway", f"{GW}/rl-tools-live-a1b2c3d4e5", [], "allowed"),
+    ("rl-agent", "bedrock-agentcore:InvokeGateway", f"{GW}/someone-elses-gw-a1b2c3", [], "implicitDeny"),
+    ("rl-agent", "bedrock:InvokeModel", f"arn:aws:bedrock:{R}::foundation-model/amazon.nova-pro-v1:0", [], "implicitDeny"),
+    ("rl-agent", "cloudwatch:PutMetricData", "*", ctx(**{"aws:RequestedRegion": R, "cloudwatch:namespace": "bedrock-agentcore"}), "allowed"),
+    ("rl-agent", "cloudwatch:PutMetricData", "*", ctx(**{"aws:RequestedRegion": R, "cloudwatch:namespace": "AWS/Lambda"}), "implicitDeny"),
+    ("rl-agent", "ssm:SendCommand", f"arn:aws:ssm:{R}:{A}:document/rl-evidence", [], "implicitDeny"),
+    ("rl-agent", "lambda:InvokeFunction", f"arn:aws:lambda:{R}:{A}:function:rl-tool-live", [], "implicitDeny"),
 ]
 
 
@@ -99,6 +130,18 @@ def validate(analyzer, documents: dict[str, dict]) -> int:
             for finding in findings:
                 print(f"          {finding['findingType']} {finding['issueCode']}: {finding['findingDetails'][:200]}")
                 problems += finding["findingType"] in ("ERROR", "SECURITY_WARNING", "WARNING")
+    return problems
+
+
+def validate_resource_policies(analyzer, policies: dict[str, dict]) -> int:
+    problems = 0
+    for name, document in sorted(policies.items()):
+        kwargs = {"policyDocument": json.dumps(document["policy"]), "policyType": "RESOURCE_POLICY"}
+        findings = [f for page in analyzer.get_paginator("validate_policy").paginate(**kwargs) for f in page["findings"]]
+        print(f"validate  {name:26} {document['service']:5} findings={len(findings)}")
+        for finding in findings:
+            print(f"          {finding['findingType']} {finding['issueCode']}: {finding['findingDetails'][:200]}")
+            problems += finding["findingType"] in ("ERROR", "SECURITY_WARNING", "WARNING")
     return problems
 
 
@@ -125,7 +168,9 @@ def main() -> int:
 
     session = boto3.Session(profile_name=args.profile, region_name=R)
     documents = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(GOLDEN.glob("*.json"))}
-    problems = validate(session.client("accessanalyzer"), documents)
+    policies = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((GOLDEN / "resource-policies").glob("*.json"))}
+    analyzer = session.client("accessanalyzer")
+    problems = validate(analyzer, documents) + validate_resource_policies(analyzer, policies)
     failures = simulate(session.client("iam"), documents)
     return 1 if problems or failures else 0
 
