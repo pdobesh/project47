@@ -1,0 +1,73 @@
+name: agent
+
+# The agent on the Runtime's Python (PLAN.md, decision A1): its tests on Python 3.13 with
+# requirements-agent.txt, and the zip from package.yml, on each pull request that touches them and on
+# main. python.yml keeps Python 3.12 without the agent packages, so the tests that need Strands skip
+# there and run here, where no test may skip.
+#
+# No AWS access (docs/adr/0001-no-aws-access-from-ci.md): no OIDC, no secrets, no AWS_* variables.
+# boto3 is installed, because the agent's tests build a Bedrock client object; no test calls AWS, and
+# without credentials no call could succeed.
+
+on:
+  pull_request:
+    paths:
+      - "agent/**"
+      - "rl_common/**"
+      - "tools/package_agent.py"
+      - "tools/tests/test_package_agent.py"
+      - "requirements-agent.txt"
+      - "requirements-uv.txt"
+      - "pytest.ini"
+      - ".github/workflows/agent.yml"
+      - ".github/workflows/package.yml"
+  push:
+    branches: [main]
+    paths:
+      - "agent/**"
+      - "rl_common/**"
+      - "tools/package_agent.py"
+      - "tools/tests/test_package_agent.py"
+      - "requirements-agent.txt"
+      - "requirements-uv.txt"
+      - "pytest.ini"
+      - ".github/workflows/agent.yml"
+      - ".github/workflows/package.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-${{ github.ref }}
+  # A newer push replaces a pull request run; a run on main always finishes, so a failure there stays visible.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (Python 3.13)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: no AWS credentials in this job
+        run: |
+          if env | grep -q '^AWS_'; then echo "AWS_* variables are set; CI must not reach AWS"; exit 1; fi
+
+      - name: install (pinned, hashed)
+        run: python -m pip install --require-hashes -r requirements-agent.txt
+
+      - name: pytest, no skips
+        run: |
+          python -m pytest agent/tests rl_common/tests tools/tests/test_package_agent.py -p no:cacheprovider -rs | tee pytest.log
+          if grep -q '^SKIPPED' pytest.log; then echo "::error::a test skipped; every agent test must run on 3.13"; exit 1; fi
+
+  package:
+    name: package
+    uses: ./.github/workflows/package.yml
