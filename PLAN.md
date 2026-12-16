@@ -412,6 +412,24 @@ Differences from the decisions above:
   packages skip there: all of `test_core.py` and two tests of `test_model.py`. They run locally on
   3.13 (668 tests pass) and, from A8 on, in `agent.yml`. A local copy of the CI environment
   (Python 3.12, `requirements-ci.txt` only) gives 638 passed and 4 skipped.
+- **A8 (branch `a8-packaging`, 2026-12-16).** `tools/package_agent.py` (`build`, `check`,
+  `import-check`), `.github/workflows/package.yml` (reusable, `ubuntu-24.04-arm`) and `agent.yml`
+  (tests on 3.13 with no skips, then `package.yml`). Two local builds in WSL were byte-identical
+  (52 MB zip, 149 MB unpacked) and passed the content test; `import-check` runs only on arm64 with
+  3.13, so in CI. Differences from the plan:
+  - The zip needs an entry file, so `agent/runtime_app.py` exists now with `{"mode": "info"}` only;
+    A6 adds `triage` and `selfcheck`.
+  - `release.yml`, the job `publish` and `tools/release_pr.py` wait for Session B: `publish` needs
+    `rl-ci-agent-deploy` through OIDC, which ADR 0007 allows only once accepted.
+  - `release.draft.json` holds the git SHA, the zip hash and size, the S3 key `agent/agent.zip`,
+    the runtime, the platform, the lock hash and the run ID. The prompt, tool manifest and policy
+    hashes and the model ID come with A6, A9 and Session B.
+  - uv writes the build machine's interpreter into the scripts in `bin/`; the build replaces that
+    line with `#!/usr/bin/env python3`, and those scripts get mode 0755.
+  - The lock is `agent/requirements-runtime.lock` (P2 wrote `agent/requirements.lock`).
+  - A10: OpenTelemetry calls `uuid4()` at its own import, and `BedrockAgentCoreApp()` stores
+    `time.time()` for its ping status. Neither is run data; the test patches AWS clients and UUIDs
+    after the libraries are loaded.
 - **For O2 (telemetry).** When tool input is not JSON, Strands logs up to 200 characters of it at
   WARNING (logger `strands.event_loop.streaming`). That is model output, so the Runtime must keep the
   `strands` loggers out of its log stream, or raise their level above WARNING. The O2 canary test
