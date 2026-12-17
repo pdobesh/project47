@@ -123,6 +123,13 @@ Transaction Search). Its live runs (step 13) need Brief 3 (drills, `rl-evidence`
 and Brief 4 (`silent-stop`). Brief 7 does not change schema 2; a change goes through `rl_common`
 in its own pull request.
 
+Brought over on 2026-12-17 (branch `claude/brief6-b3-b5-14c7b3`, not pushed): Brief 6 B3, B4 and B5
+(`project46` up to `a7281d1`), cherry-picked without its `PLAN.md` changes: the policy engine `rl_tools`
+with four Cedar policies and the live gateway, the offline decision matrix, and the log and trace
+deliveries of both gateways. The gitleaks allowance of `project46` was skipped, because `acf1257` has a
+narrower one. One commit on top adds the parameter `/rl/agent/gateway-url` (D7) to `infra/`: Brief 6 did
+not write it. Brief 6 B6 and later are not brought over yet.
+
 ---
 
 ## 3. Decisions fixed up front
