@@ -53,7 +53,7 @@ def use_client(
     opened: list[tuple[str, str]] = []
 
     @asynccontextmanager
-    async def fake_connect(endpoint: str, profile: str, refused: list[int] | None = None):
+    async def fake_connect(endpoint: str, profile: str | None, refused: list[int] | None = None, kind: str = "cases"):
         opened.append((endpoint, profile))
         if refused is not None:
             refused.extend(statuses)

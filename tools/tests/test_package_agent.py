@@ -52,7 +52,8 @@ def zip_of(files: dict[str, tuple[bytes | None, int]]) -> bytes:
 def test_own_files_are_the_entry_the_core_and_rl_common_without_tests():
     names = list(pkg.own_files())
     assert names[-1] == "runtime_app.py" or "runtime_app.py" in names
-    assert {n for n in names if n.startswith("agent/")} == {f"agent/{m}" for m in pkg.AGENT_MODULES}
+    assert {n for n in names if n.startswith("agent/")} == {f"agent/{m}" for m in pkg.AGENT_MODULES} | {"agent/prompts/system.md"}
+    assert "gateway/tools.schema.json" in names
     assert "rl_common/schema.py" in names
     assert not [n for n in names if "tests" in n or n.endswith(("local.py", "smoke.py", "bedrock.py"))]
 

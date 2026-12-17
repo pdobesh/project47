@@ -52,7 +52,7 @@ class Triage:
 
 def run_triage(
     alert: str,
-    tools: Sequence[object],
+    tools: Sequence[object] | Callable[[Guard], Sequence[object]],
     model,
     system_prompt: str,
     limits: Limits = Limits(),
@@ -64,12 +64,14 @@ def run_triage(
     without a required input field (see check_tools)."""
     if not isinstance(alert, str) or not re.match(schema.ALERT_PATTERN, alert):
         raise ValueError("alert does not match the alert pattern of schema 2")
+    guard = Guard(limits, output.OUTPUT_TOOL, clock)
+    if callable(tools):  # tools that must end the run themselves (agent.strands_tools) need the guard
+        tools = tools(guard)
     check_tools(tools)
 
     from strands import Agent
     from strands.agent.conversation_manager import NullConversationManager
 
-    guard = Guard(limits, output.OUTPUT_TOOL, clock)
     agent = Agent(
         model=model,
         tools=list(tools),

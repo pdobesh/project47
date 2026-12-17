@@ -31,12 +31,15 @@ import importlib.util
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent import answer, mcp_client
-from agent.corpus import CASES_DIR, CaseEntry, load_case_map
 from rl_common import schema
 from rl_common.errors import ToolError, error_body, is_error
 from rl_common.evidence import prepare
+
+if TYPE_CHECKING:  # the Runtime has no cases/ and no corpus module: only the cases backend needs them
+    from agent.corpus import CaseEntry
 
 REPO = Path(__file__).resolve().parents[1]
 TOOLS_SCHEMA = REPO / "gateway" / "tools.schema.json"
@@ -94,9 +97,11 @@ class LocalGateway:
 
     endpoint = "local"
 
-    def __init__(self, cases_dir: Path = CASES_DIR):
+    def __init__(self, cases_dir: Path | None = None):
+        from agent.corpus import CASES_DIR, load_case_map
         from gateway.functions import tool_input
 
+        cases_dir = CASES_DIR if cases_dir is None else cases_dir
         self._tool_input = tool_input
         self.cases_dir = Path(cases_dir)
         self._cases = {entry.number: entry.case for entry in load_case_map(self.cases_dir).values()}
@@ -137,9 +142,10 @@ class GatewayTools:
     or evaluation. The MCP client is asynchronous; a blocking portal runs it in its own thread, so
     the Converse loop stays synchronous. anyio, mcp and the proxy are imported here only."""
 
-    def __init__(self, endpoint: str | None, profile: str = "rl-triage"):
-        self.endpoint = mcp_client.check_endpoint(endpoint)
+    def __init__(self, endpoint: str | None, profile: str | None = "rl-triage", kind: str = mcp_client.TARGET):
+        self.endpoint = mcp_client.check_endpoint(endpoint, kind)
         self.profile = profile
+        self.kind = kind
         self._stack: contextlib.ExitStack | None = None
 
     def __enter__(self) -> GatewayTools:
@@ -147,11 +153,12 @@ class GatewayTools:
 
         with contextlib.ExitStack() as stack:
             self._portal = stack.enter_context(start_blocking_portal())
-            connection = self._portal.wrap_async_context_manager(mcp_client.connect(self.endpoint, self.profile))
+            connection = self._portal.wrap_async_context_manager(mcp_client.connect(self.endpoint, self.profile, kind=self.kind))
             self._client = stack.enter_context(connection)
             names = sorted(tool.name for tool in self._portal.call(self._client.list_tools).tools)
-            if names != mcp_client.expected_tools():
-                raise GatewayError(f"the gateway serves {names}, expected {mcp_client.expected_tools()}")
+            expected = mcp_client.expected_tools(target=self.kind)
+            if names != expected:
+                raise GatewayError(f"the gateway serves {names}, expected {expected}")
             self._stack = stack.pop_all()
         return self
 
@@ -162,7 +169,7 @@ class GatewayTools:
 
     def call(self, tool: str, arguments: dict) -> dict:
         try:
-            result = self._portal.call(self._client.call_tool, f"{mcp_client.TARGET}___{tool}", arguments)
+            result = self._portal.call(self._client.call_tool, f"{self.kind}___{tool}", arguments)
         except Exception as exc:  # noqa: BLE001 - a JSON-RPC error ends the run; anything else stops it
             error = mcp_client.rpc_error(exc)
             if error is None:

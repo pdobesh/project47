@@ -464,6 +464,29 @@ Differences from the decisions above:
   - A10: OpenTelemetry calls `uuid4()` at its own import, and `BedrockAgentCoreApp()` stores
     `time.time()` for its ping status. Neither is run data; the test patches AWS clients and UUIDs
     after the libraries are loaded.
+- **A6 and A7, first part (branch `a6-a7-entry-points`, 2026-12-17).** Done: the Runtime entry point
+  and the shared pieces. Not done: moving `agent/local.py` (the Brief 5 Converse loop, which
+  `evals/` and 400 tests still use) onto the Strands core, and `{"mode": "selfcheck"}`.
+  - `agent/strands_tools.py` builds the two gateway tools from `gateway/tools.schema.json` through
+    `agent.tools.ToolRunner`, so `source` is set by the code. An answer that is neither a result nor an
+    expected error stops the run with the new reason `gateway_error`. `core.run_triage` accepts a
+    function that takes the guard and returns the tools, for this.
+  - `agent/runtime_app.py` answers `{"mode": "triage", "alert": …}`: live gateway
+    (`RL_GATEWAY_URL`, pattern `rl-tools-live-…`, checked), the role's own credentials
+    (`mcp_client.connect(profile=None)`), `source = "live"`, a response with the record. A bad alert
+    is `bad_alert`, a missing variable `config` (checked before the Bedrock client is built), and a
+    gateway that cannot be reached ends as `escalate` with `gateway_error` and the exception type only.
+  - `agent/prompts/system.md` is the system prompt (moved out of `local.py` unchanged, so every
+    replay hash holds); `rl_common/texthash.py` is the one text hash of A9 (CRLF becomes LF).
+  - `tools/package_agent.py` ships the new modules, the prompt and `gateway/tools.schema.json`;
+    `release.draft.json` gains `prompt_hash` and `tool_manifest_hash`. The manifest hash covers the
+    schema file only: `gateway/tests/expected_tools.yaml` of the plan does not exist in this
+    repository.
+  - `agent/record.py` writes `evidence.json`, `proposal.json` and `meta.json` masked and never over an
+    existing folder. `responses/turn<k>.json` waits for Session B, because Strands gives the hooks no
+    raw response yet.
+  - `agent/tools.py` no longer imports the case corpus at module level, so the Runtime needs no
+    `cases/` and no YAML reader from this code.
 - **For O2 (telemetry).** When tool input is not JSON, Strands logs up to 200 characters of it at
   WARNING (logger `strands.event_loop.streaming`). That is model output, so the Runtime must keep the
   `strands` loggers out of its log stream, or raise their level above WARNING. The O2 canary test

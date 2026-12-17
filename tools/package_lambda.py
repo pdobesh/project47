@@ -46,6 +46,8 @@ RUNBOOK_MAP = "gateway/runbook_map.json"
 DATE_TIME = (1980, 1, 1, 0, 0, 0)
 MODE = 0o100644  # a regular file, rw-r--r--
 OWN_PACKAGES = {"gateway", "rl_common"}
+# rl_common modules only the agent uses: the Lambda zips stay as deployed (their hash is in the Brief 6 state).
+AGENT_ONLY = {"texthash.py"}
 
 
 class PackageError(Exception):
@@ -65,7 +67,7 @@ def sources(function: str) -> list[str]:
         f"gateway/functions/{function}/handler.py",
         "gateway/tools.schema.json",
     ]
-    names += [p.relative_to(REPO).as_posix() for p in (REPO / "rl_common").glob("*.py")]
+    names += [p.relative_to(REPO).as_posix() for p in (REPO / "rl_common").glob("*.py") if p.name not in AGENT_ONLY]
     return sorted(names)
 
 

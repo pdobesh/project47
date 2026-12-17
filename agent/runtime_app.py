@@ -3,10 +3,17 @@
 The Runtime starts it from the root of the zip as ["opentelemetry-instrument", "runtime_app.py"];
 tools/package_agent.py puts this file there, next to the packages agent/ and rl_common/.
 
-Phase A8 (packaging) needs the entry file and its imports, so this version answers only
-{"mode": "info"}: the release data from the environment, without a model call, so the rollback test
-can tell versions apart without tokens. Phase A6 adds "triage" and "selfcheck". Any other request
-gets {"error": "bad_mode", "retryable": false}.
+Requests (decision A8):
+- {"mode": "info"}: the release data from the environment, without a model call, so the rollback
+  test can tell versions apart without tokens.
+- {"mode": "triage", "alert": "<name>"}: one triage run through the live gateway as the role of the
+  Runtime (decision A3). The code sets `source = "live"` in every tool call. The response carries the
+  record of the run (decision A7): outcome with the raw and the checked proposal, counters, the
+  evidence IDs and the tool calls as sent. Evidence texts are not in it: the live tool stored them.
+- {"mode": "selfcheck"} is Phase A6, later: it answers bad_mode until then.
+Any other request gets {"error": "bad_mode", "retryable": false}; a bad alert name gets
+{"error": "bad_alert", "retryable": false}; a missing or wrong environment variable gets
+{"error": "config", "retryable": false}.
 
 Nothing per run at import time (A10): importing this module creates the app object and nothing else,
 no AWS client, no MCP connection, no run ID, no timestamp and no random value. On platform version V2
@@ -18,6 +25,9 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 
+import re
+from dataclasses import dataclass
+
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
 # Set by infra-agent/ (decision T2). Release data only: none of them is a secret.
@@ -28,6 +38,10 @@ RELEASE_VARIABLES = {
     "region": "RL_REGION",
 }
 BAD_MODE = {"error": "bad_mode", "retryable": False}
+BAD_ALERT = {"error": "bad_alert", "retryable": False}
+CONFIG = {"error": "config", "retryable": False}
+GATEWAY_URL = "RL_GATEWAY_URL"
+LIVE_SOURCE = "live"
 
 app = BedrockAgentCoreApp()
 
@@ -37,11 +51,50 @@ def info(env: Mapping[str, str]) -> dict:
     return {"mode": "info", **{key: env.get(name) or None for key, name in RELEASE_VARIABLES.items()}}
 
 
+@dataclass(frozen=True)
+class LiveTarget:
+    """What agent.tools.ToolRunner needs of a run: the `source` the code writes and the alert."""
+
+    alert: str
+    source: str = LIVE_SOURCE
+
+
+def triage(alert: object, env: Mapping[str, str]) -> dict:
+    """One triage run. Every failure of the run itself ends as an escalate answer in the record; the
+    request errors (alert, configuration) are the caller's and are returned as error bodies."""
+    from agent import answer, core, model, prompts, strands_tools, tools
+    from rl_common import schema
+
+    if not isinstance(alert, str) or not re.match(schema.ALERT_PATTERN, alert):
+        return dict(BAD_ALERT)
+    try:
+        gateway = tools.GatewayTools(env.get(GATEWAY_URL), None, kind="live")  # checks the URL, connects nothing
+        llm = model.build(env)  # creates the Bedrock client, so it comes after every check that can fail
+    except ValueError:  # model.ConfigError and the endpoint check: the message may name a variable, not a value
+        return dict(CONFIG)
+    system_prompt = prompts.system_prompt()
+    runner = tools.ToolRunner(LiveTarget(alert), gateway)
+    try:
+        with gateway:
+            result = core.run_triage(
+                alert,
+                lambda guard: strands_tools.build(runner, lambda agent, detail: guard.stop(agent, "gateway_error", detail)),
+                llm,
+                system_prompt,
+            )
+        record = result.as_dict()
+    except Exception as error:  # noqa: BLE001 - the connection to the gateway failed: no run, still an escalate
+        record = {"outcome": answer.escalate("gateway_error", type(error).__name__).as_dict()}
+    return {**info(env), "mode": "triage", "alert": alert, "triage": record, "tool_calls": runner.calls}
+
+
 @app.entrypoint
 def invoke(payload: dict) -> dict:
     mode = payload.get("mode") if isinstance(payload, dict) else None
     if mode == "info":
         return info(os.environ)
+    if mode == "triage":
+        return triage(payload.get("alert"), os.environ)
     return dict(BAD_MODE)
 
 
