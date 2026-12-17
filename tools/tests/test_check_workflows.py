@@ -637,3 +637,12 @@ def test_the_roles_are_those_of_bootstrap():
     for workflow, _job in check_workflows.JOB_ROLES:
         assert f"/{workflow}.yml@refs/heads/main" in roles
     assert f"environment:{check_workflows.DEPLOY_ENVIRONMENT}" in roles
+
+
+@pytest.mark.parametrize("name", ["agent", "package", "python"])
+def test_a_workflow_may_not_name_an_aws_profile(name):
+    text = GOOD[name].replace("      - run: echo " + {"agent": "test", "package": "package", "python": "test"}[name],
+                              "      - env:\n          AWS_PROFILE: default\n        run: echo x")
+    assert text != GOOD[name]
+    problems = check(text)
+    assert any("AWS" in p for p in problems), problems

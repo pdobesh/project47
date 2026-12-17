@@ -102,7 +102,7 @@ USES = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(/[^@\s]+)?@([0-9a-f]{40})
 LOCAL_WORKFLOW = re.compile(r"^\./\.github/workflows/([A-Za-z0-9_-]+)\.yml$")
 # GitHub holds no AWS credential; AWS access exists only through the OIDC roles (D1).
 AWS_CREDENTIAL = re.compile(
-    r"aws-actions/|secrets\.AWS_|vars\.AWS_|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN"
+    r"aws-actions/|secrets\.AWS_|vars\.AWS_|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AWS_PROFILE"
 )
 # No repository or organisation variable at all (D4).
 VARS_REF = re.compile(r"\bvars\s*(\.|\[)")
