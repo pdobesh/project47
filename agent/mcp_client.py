@@ -53,6 +53,12 @@ TARGET = "cases"
 ENDPOINT = re.compile(
     r"https://(?P<gateway>rl-tools-cases-[a-z0-9]{10})\.gateway\.bedrock-agentcore\.eu-north-1\.amazonaws\.com/mcp"
 )
+# The live gateway (decision L1): the same tools under the target `live`, source exactly "live". The
+# agent on the Runtime reaches it with its role's credentials; the cases gateway with a profile.
+LIVE_TARGET = "live"
+LIVE_ENDPOINT = re.compile(
+    r"https://(?P<gateway>rl-tools-live-[a-z0-9]{10})\.gateway\.bedrock-agentcore\.eu-north-1\.amazonaws\.com/mcp"
+)
 # The one smoke call. The code sets source, never a model (CLAUDE.md). get_runbook reads only the
 # runbook map packed with the function, so the call needs no evidence object.
 SMOKE_TOOL = f"{TARGET}___get_runbook"
@@ -66,6 +72,7 @@ MCP_VERSION = "2025-11-25"
 # Twelve digits that are not part of a longer word, so a hex hash is left alone.
 _ACCOUNT = re.compile(r"(?<![0-9A-Za-z])\d{12}(?![0-9A-Za-z])")
 _GATEWAY_ID = re.compile(r"\b(rl-tools-[a-z]+)-[a-z0-9]{10}\b")
+_IPV4 = re.compile(r"(?<![0-9.])(?:\d{1,3}\.){3}\d{1,3}(?![0-9.])")
 _REQUEST_ID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 
 
@@ -73,25 +80,27 @@ class CheckFailed(Exception):
     """The gateway answered, but not the way the checkpoint requires."""
 
 
-def check_endpoint(url: str | None) -> str:
-    """The URL if it is the cases gateway in eu-north-1, else ValueError."""
+def check_endpoint(url: str | None, kind: str = TARGET) -> str:
+    """The URL if it is the gateway of this kind ("cases", the default, or "live") in eu-north-1,
+    else ValueError."""
     if not url:
         raise ValueError(f"no endpoint: pass --endpoint or set {ENDPOINT_ENV}")
-    if not ENDPOINT.fullmatch(url):
+    pattern = {TARGET: ENDPOINT, LIVE_TARGET: LIVE_ENDPOINT}[kind]
+    if not pattern.fullmatch(url):
         raise ValueError(
-            "the endpoint must be https://rl-tools-cases-<id>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+            f"the endpoint must be https://rl-tools-{kind}-<id>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
         )
     return url
 
 
-def expected_tools(schema_path: Path = TOOLS_SCHEMA) -> list[str]:
-    """The names the cases gateway serves: <target>___<tool> for every tool of the schema file."""
+def expected_tools(schema_path: Path = TOOLS_SCHEMA, target: str = TARGET) -> list[str]:
+    """The names a gateway serves: <target>___<tool> for every tool of the schema file."""
     tools = json.loads(schema_path.read_text(encoding="utf-8"))["tools"]
-    return sorted(f"{TARGET}___{tool['name']}" for tool in tools)
+    return sorted(f"{target}___{tool['name']}" for tool in tools)
 
 
 def mask(text: str) -> str:
-    """Text that may go into Git: no account ID, gateway suffix or request ID, and redacted.
+    """Text that may go into Git: no account ID, gateway suffix, request ID or IPv4 address, and redacted.
 
     Request IDs go first: the last group of one can be twelve digits, which the account rule would
     take, leaving the rest of the ID in the text.
@@ -99,6 +108,7 @@ def mask(text: str) -> str:
     text = _REQUEST_ID.sub("<request-id>", text)
     text = _GATEWAY_ID.sub(r"\1-<suffix>", text)
     text = _ACCOUNT.sub("<account>", text)
+    text = _IPV4.sub("<ip>", text)  # evidence quotes node addresses; no address goes into Git
     return redact_text(text)
 
 
@@ -211,8 +221,9 @@ def caller_of(profile: str) -> str:
 
 
 @asynccontextmanager
-async def connect(endpoint: str, profile: str, refused: list[int] | None = None) -> AsyncIterator[Any]:
-    """An entered mcp.Client for the endpoint, signing every request as the profile.
+async def connect(endpoint: str, profile: str | None, refused: list[int] | None = None, kind: str = TARGET) -> AsyncIterator[Any]:
+    """An entered mcp.Client for the endpoint, signing every request as the profile. Without a
+    profile, as the default credential chain: the role of the Runtime.
 
     With refused, the status of every 401 or 403 response is appended to it.
     """
@@ -224,9 +235,9 @@ async def connect(endpoint: str, profile: str, refused: list[int] | None = None)
     core = botocore.session.Session(profile=profile)
     credentials = boto3.Session(botocore_session=core, region_name=REGION).get_credentials()
     if credentials is None:
-        raise ValueError(f"profile {profile} has no credentials")
+        raise ValueError(f"profile {profile or 'default chain'} has no credentials")
     transport = aws_iam_streamablehttp_client(
-        check_endpoint(endpoint),
+        check_endpoint(endpoint, kind),
         aws_service=SERVICE,
         aws_region=REGION,
         credentials=credentials,

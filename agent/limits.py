@@ -46,6 +46,7 @@ REASONS = {
     "malformed_tool_call": "a second tool call with input outside the tool's schema",
     "unknown_tool": "a tool the agent was not given",
     "agent_disabled": "a tool answered agent disabled (kill switch)",
+    "gateway_error": "a gateway answered neither a valid result nor an expected error",
     "structured_output": "no report_triage answer within the attempts",
     "model_error": "the model call failed",
     "cancelled": "the run was cancelled from outside",

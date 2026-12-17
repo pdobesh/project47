@@ -46,13 +46,27 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))  # run as tools/package_agent.py: rl_common is one folder up
+
+from rl_common.texthash import file_sha256  # noqa: E402
+
 LOCK = "agent/requirements-runtime.lock"
 PYTHON_VERSION = "3.13"
 PLATFORM = "aarch64-manylinux2014"
 RUNTIME = "PYTHON_3_13"
 ENTRY = "runtime_app.py"
-# The agent modules the Runtime needs. A6 adds the MCP client and the telemetry filter.
-AGENT_MODULES = ("__init__.py", "answer.py", "core.py", "limits.py", "model.py", "output.py")
+# The agent modules the Runtime needs. A telemetry filter (O2) is added with Session B.
+AGENT_MODULES = (
+    "__init__.py", "answer.py", "core.py", "limits.py", "mcp_client.py", "model.py", "output.py",
+    "prompts.py", "strands_tools.py", "tools.py",
+)  # fmt: skip
+# Data files next to the code: the system prompt (A9) and the tool manifest (A6). Both are hashed
+# into release.json; the manifest is the gateway's own schema file, so a new gateway tool shows up as
+# a new hash.
+DATA_FILES = {
+    "agent/prompts/system.md": "agent/prompts/system.md",
+    "gateway/tools.schema.json": "gateway/tools.schema.json",
+}
 # Import name -> distribution: the five packages the Runtime must find (requirements-runtime.in).
 PACKAGES = {
     "strands": "strands-agents",
@@ -80,6 +94,7 @@ def own_files() -> dict[str, Path]:
     files = {ENTRY: REPO / "agent" / ENTRY}
     files.update({f"agent/{name}": REPO / "agent" / name for name in AGENT_MODULES})
     files.update({f"rl_common/{p.name}": p for p in (REPO / "rl_common").glob("*.py")})
+    files.update({name: REPO / source for name, source in DATA_FILES.items()})
     return dict(sorted(files.items()))
 
 
@@ -197,7 +212,7 @@ def check(data: bytes) -> list[str]:
         present = set(names)
         if ENTRY not in present:
             problems.append(f"{ENTRY} is not at the zip root")
-        own = {n for n in present if n.split("/")[0] in ("agent", "rl_common") and not n.endswith("/")}
+        own = {n for n in present if n.split("/")[0] in ("agent", "rl_common", "gateway") and not n.endswith("/")}
         expected = {n for n in own_files() if n != ENTRY}
         for name in sorted(expected - own):
             problems.append(f"{name}: missing")
@@ -220,7 +235,8 @@ def _git(*args: str) -> str:
 
 def draft(data: bytes) -> dict:
     """release.draft.json: what release.json will hold except the S3 version ID, as far as Phase A8
-    knows it. A6 adds the prompt hash and the tool manifest hash, Session B the policy hash."""
+    knows it: the prompt hash and the tool manifest hash are in; the policy hash and the model ID come
+    with Session B."""
     sources = [path.relative_to(REPO).as_posix() for path in own_files().values()] + [LOCK]
     return {
         "git_sha": _git("rev-parse", "HEAD"),
@@ -232,6 +248,8 @@ def draft(data: bytes) -> dict:
         "runtime": RUNTIME,
         "platform": PLATFORM,
         "lock_sha256": hashlib.sha256((REPO / LOCK).read_bytes()).hexdigest(),
+        "prompt_hash": file_sha256(REPO / DATA_FILES["agent/prompts/system.md"]),
+        "tool_manifest_hash": file_sha256(REPO / DATA_FILES["gateway/tools.schema.json"]),
         "run_id": os.environ.get("GITHUB_RUN_ID"),
         "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
     }
@@ -239,7 +257,7 @@ def draft(data: bytes) -> dict:
 
 IMPORT_CHECK = """
 import os, sys, sysconfig
-import runtime_app, agent.core, agent.model, agent.output, rl_common.schema
+import runtime_app, agent.core, agent.model, agent.output, agent.tools, agent.strands_tools, agent.prompts, rl_common.schema
 for name in {packages!r}:
     __import__(name)
 root = os.path.realpath(os.getcwd()) + os.sep
