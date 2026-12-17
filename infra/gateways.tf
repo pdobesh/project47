@@ -1,6 +1,6 @@
 # The tool gateways (PLAN.md, Phase A5 and Session B), two instances of module tool-gateway.
 #   cases  Phase A5, IAM only. Phase B3 attaches the policy engine in var.cases_policy_mode
-#          (LOG_ONLY until the live matrix passes, decision C5).
+#          (LOG_ONLY until the live matrix passed, ENFORCE since B6; decision C5).
 #   live   Phase B3. Created in ENFORCE with the engine attached: it denies every call until its
 #          own policies exist (policy_engine.tf), so it fails closed during its own creation.
 # Phase B5 turns on both gateways' log and trace deliveries (var.gateway_deliveries).

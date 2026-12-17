@@ -89,9 +89,9 @@ run "one_engine_on_both_gateways_live_enforces" {
   assert {
     condition = jsonencode(output.gateway_settings.cases.gateway.policy_engine) == jsonencode([{
       arn  = "arn:aws:bedrock-agentcore:eu-north-1:111122223333:policy-engine/rl_tools-abcdefghij"
-      mode = "LOG_ONLY"
+      mode = "ENFORCE"
     }])
-    error_message = "The cases gateway uses the engine in LOG_ONLY until the live matrix passes (decision C5)."
+    error_message = "The cases gateway uses the engine in ENFORCE since the live matrix passed in LOG_ONLY (B6, decision C5)."
   }
 
   assert {
@@ -204,4 +204,17 @@ run "a_missing_live_package_stops_the_plan" {
   }
 
   expect_failures = [var.live_package]
+}
+
+run "cases_can_go_back_to_log_only" {
+  command = plan
+
+  variables {
+    cases_policy_mode = "LOG_ONLY"
+  }
+
+  assert {
+    condition     = output.gateway_settings.cases.gateway.policy_engine[0].mode == "LOG_ONLY"
+    error_message = "LOG_ONLY is the way back for the cases gateway (decision C5): one variable, no other change."
+  }
 }
