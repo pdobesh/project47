@@ -123,6 +123,12 @@
       "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:gateway/rl-tools-*"
     },
     {
+      "Sid": "AgentCoreVendedLogsForLabGateways",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:AllowVendedLogDeliveryForResource",
+      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:gateway/rl-tools-*"
+    },
+    {
       "Sid": "AgentCoreLabPolicyEngine",
       "Effect": "Allow",
       "Action": [

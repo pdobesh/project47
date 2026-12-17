@@ -130,6 +130,11 @@ CASES = [
     ("rl-apply", "bedrock-agentcore:TagResource", ENGINE_PLACEHOLDER, tag_request("other", "Project"), "implicitDeny"),
     ("rl-apply", "bedrock-agentcore:TagResource", f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/other_engine-a1b2c3d4e5", LAB_TAGS, "implicitDeny"),
     ("rl-plan", "bedrock-agentcore:TagResource", ENGINE_PLACEHOLDER, LAB_TAGS, "implicitDeny"),
+    # Session B (B5): bedrock-agentcore:AllowVendedLogDeliveryForResource on a gateway has no case here on
+    # purpose. The simulator knows the action only for memory and payment-manager resources and answers
+    # implicitDeny for a gateway even under "Resource": "*", so it can prove nothing either way. The
+    # service itself asks for it on a gateway (PutDeliverySource, CloudTrail 2026-12-17).
+    # tools/tests/test_vended_log_grant.py pins the statement in the golden file instead.
     # Brief 7 (A0)
     ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", OWN, "allowed"),
     ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", FOREIGN, "implicitDeny"),
