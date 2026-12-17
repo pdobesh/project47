@@ -220,7 +220,7 @@ The AI never does these.
 - [ ] Take over `rl-operator` (D8): `import` here and `removed` in the platform repository, in one session.
 - [ ] Apply the permissions pull request locally: `python tools/apply.py bootstrap` (as `tf-admin`). It creates `rl-ci-agent-plan` and `rl-ci-agent-deploy` and changes `rl-apply`, `rl-plan`, `rl-agent` and `rl-operator`. Then `tools/apply.py infra` for the parameter `/rl/agent/gateway-url`.
 - [ ] Approve the first `release.yml` run (publish of the first zip); Claude opens the release pull request.
-- [ ] Choose the platform version (`V1` or `V2`) from the reference; Claude writes it into `infra-agent/agent.auto.tfvars` in a pull request.
+- [x] Choose the platform version (`V1` or `V2`) from the reference; Claude writes it into `infra-agent/agent.auto.tfvars` in a pull request. *(Owner chose `V1` on 2026-12-17.)*
 - [ ] Check the credit left (Billing → Credits) and that the Bedrock budget still sends e-mail.
 
 ### In Session B (brief, "Steps for the owner")
@@ -330,8 +330,8 @@ Done differently on 2026-12-16, because the copy was taken before Brief 6 ended:
   URLs) until the state move, so the later Brief 6 commits apply without conflicts. `CLAUDE.md` and
   the README head say `project47` now.
 - The security agent already has the OIDC rules of Brief 5b's agent, but they apply only once
-  ADR 0007 is `accepted`. That happens in the pull request with the first job that assumes a role
-  (B1). Until then, the Brief 6 rule holds: no AWS access from CI. The agent also checks the
+  ADR 0007 is `accepted`. The owner accepted it on 2026-12-17; no job assumes a role yet. Until the
+  first one (B1) is merged, the Brief 6 rule holds: no AWS access from CI. The agent also checks the
   account context (its section F): IAM users with access keys, the roles they can assume, OIDC
   trusts, and AWS secrets in the owner's other repositories. Its first run, on 2026-12-16 before
   the repository existed, found nothing in the tree or the history, and its warnings are the
@@ -504,8 +504,8 @@ Differences from the decisions above:
     the alarm (O3). `platform_version` has no default.
   - `infra-agent/`: the root (state `project47/infra-agent/terraform.tfstate`), reads
     `agent/release.json` and the SSM parameter `/rl/agent/gateway-url`, which the live gateway of
-    Session B (B3) must write. `agent.auto.tfvars` holds `live_version = "1"` and no
-    `platform_version` until the owner chooses; `.gitignore` and CLAUDE.md allow that one file.
+    Session B (B3) must write. `agent.auto.tfvars` holds `live_version = "1"` and, since 2026-12-17, `platform_version = "V1"`
+    (the owner's choice); `.gitignore` and CLAUDE.md allow that one file.
   - `terraform.yml` check now also runs the module's tests and `infra-agent`.
   - Differences from the plan: the module's failure tests sit in `infra/modules/agent-runtime/tests/`
     (a root cannot expect a failure inside a module); `release.json` needs `version`, `s3_key`,
