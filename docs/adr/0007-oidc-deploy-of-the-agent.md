@@ -1,7 +1,8 @@
 # ADR 0007: GitHub OIDC for the deploy of the agent
 
-Date: 2026-12-16. Status: proposed. The owner accepts it in the pull request that adds the first job
-that assumes a role (PLAN.md, Session B, step B1).
+Date: 2026-12-16. Status: accepted by the owner on 2026-12-17 (in the chat of the session that
+prepares Session B; the pull request that records it adds no job yet). The first job that assumes a
+role comes in a later pull request (PLAN.md, Session B, step B1).
 
 Supersedes ADR 0001 for one thing only: the deploy of `infra-agent/` and the upload of the agent zip.
 Everything else in ADR 0001 stays: tests, replays, `terraform test` and the packaging of the zip run
