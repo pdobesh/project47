@@ -1,11 +1,11 @@
 name: python
 
-# Unit tests of the Python code, the corpus check, the replay of the committed recordings and the
-# migration check, on each pull request that touches them. It holds the Brief 5 workflow (triage.yml)
-# since Phase A2. No AWS access of any kind (docs/adr/0001-no-aws-access-from-ci.md): no OIDC, no
-# secrets, and boto3 is not installed. The test folders are listed once, in pytest.ini; since Phase A4
-# they include the tool functions on the recorded evidence. Session B adds the golden Cedar renders and
-# the offline decision matrix.
+# Unit tests of the Python code, the corpus check, the replay of the committed recordings, the migration
+# check and the workflow rules (tools/check_workflows.py), on each pull request that touches them. It
+# holds the Brief 5 workflow (triage.yml) since Phase A2. No AWS access of any kind
+# (docs/adr/0001-no-aws-access-from-ci.md): no OIDC, no secrets, and boto3 is not installed. The test
+# folders are listed once, in pytest.ini; since Phase A4 they include the tool functions on the recorded
+# evidence. Session B adds the golden Cedar renders and the offline decision matrix.
 
 on:
   pull_request:
@@ -22,7 +22,9 @@ on:
       - "pytest.ini"
       - "requirements-ci.txt"
       - ".python-version"
-      - ".github/workflows/python.yml"
+      - ".terraform-version"
+      - "bootstrap/roles.tf"
+      - ".github/workflows/**"
   push:
     branches: [main]
     paths:
@@ -38,7 +40,9 @@ on:
       - "pytest.ini"
       - "requirements-ci.txt"
       - ".python-version"
-      - ".github/workflows/python.yml"
+      - ".terraform-version"
+      - "bootstrap/roles.tf"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
@@ -82,3 +86,22 @@ jobs:
 
       - name: nothing left to migrate to proposal schema 2
         run: python tools/migrate_v2.py --check
+
+      - name: workflow rules
+        run: python tools/check_workflows.py
+
+      # A pull request can change the checker as well as the workflows. On pull requests the checker of
+      # the base branch judges the new workflows too, so a change of a rule has to be merged first, on its
+      # own. A base without the checker (the pull request that adds it) has nothing to run.
+      - name: workflow rules, checker of the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          if git cat-file -e "FETCH_HEAD:tools/check_workflows.py" 2>/dev/null; then
+            git show "FETCH_HEAD:tools/check_workflows.py" > "$RUNNER_TEMP/check_workflows_base.py"
+            python "$RUNNER_TEMP/check_workflows_base.py" .github/workflows/*
+          else
+            echo "the base branch has no tools/check_workflows.py yet: nothing to compare with"
+          fi
