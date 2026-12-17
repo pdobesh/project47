@@ -1,0 +1,106 @@
+# Observations
+
+What the running system showed, as against what the documentation says. Dates are when it was
+seen. Account ids and the random suffixes of ids are masked.
+
+## B5: seeing policy decisions (2026-12-17)
+
+Set-up: both gateways deliver their application logs to a 7-day log group and their traces to X-Ray
+(`infra/modules/tool-gateway/deliveries.tf`); Transaction Search is on (`bootstrap/`). The engine
+`rl_tools` is attached to the cases gateway in `LOG_ONLY`.
+
+Three calls as `rl-triage` on the cases gateway, one MCP connection, no live call:
+
+| Call | Policy decision (application log) | What the caller got |
+|---|---|---|
+| `get_evidence`, `source: case:c001`, profile `node_disk` | ALLOW, determining policy `cases_get_evidence` | the evidence text and its ID |
+| `get_evidence`, `source: live`, profile `node_disk` | DENY, "No policy applies to the request (denied by default)." | `bad_source` from the function |
+| `get_evidence`, `source: case:c001`, profile `shell` | DENY, same reason | `bad_profile` from the function |
+
+The two denied calls still reached the function: in `LOG_ONLY` the policy decides but changes
+nothing. The saved record is `results/gateway/b5-policy-log-2026-12-17.json`.
+
+### 1. The application log holds the decisions (the documentation says it does not)
+
+The AWS gateway metrics page says "Gateway application logs don't include policy authorization
+decisions." They do. Each `tools/call` has an event `Policy evaluation completed` (ALLOW) or
+`Policy evaluation denied request` (DENY, `isError: true`) with these fields in `body.policy`:
+`decision`, `reason` (a denial only), `determiningPolicies`, `policyEngineArn`, `principal`
+(`entityType`, `entityId`), `latencyMs` and `temporal_evaluation_invoked`. The community report the
+brief mentions is right, and for this setup it is the best place to read a single decision.
+
+### 2. `principal.id` is the assumed-role ARN without the session name (decision C4)
+
+`principal.entityId` is `arn:aws:sts::<account>:assumed-role/rl-triage`, although the caller signed
+as `.../rl-triage/<session name>`. This is the form the Policy guide describes. The policies accept
+this form and the one with a session name; only the first has been seen, and only for `rl-triage`.
+`rl-agent` has not called a gateway yet (B7).
+
+### 3. The trace spans do not hold the decision in `LOG_ONLY`
+
+In `aws/spans` the invoke span (`AgentCore.Gateway.InvokeTool`) has
+`aws.agentcore.policy.authorization_decision = LOG_ONLY_ASYNC` and
+`aws.agentcore.gateway.policy.mode = LOG_ONLY`, not `ALLOW` or `DENY`. The documentation names only
+`ALLOW` and `DENY`. The `AgentCore.Policy.PartiallyAuthorizeActions` span (from `tools/list`) has
+`allowed_tools` and `denied_tools`. No span of the three calls names the caller. A span cannot be used
+to read a decision, or the caller, in `LOG_ONLY`; whether `ENFORCE` changes that is not known yet.
+
+### 4. The metrics count the decisions, with the mode as a dimension
+
+Namespace `AWS/Bedrock-AgentCore`, metrics `AllowDecisions` and `DenyDecisions`. For the hour of the
+three calls, with `OperationName=AuthorizeAction`, `Mode=LOG_ONLY`, the engine and the cases gateway:
+Allow 1 (policy `cases_get_evidence`) and Deny 2, as the log says. The dimensions seen are `Mode`,
+`OperationName` (`AuthorizeAction`, `PartiallyAuthorizeActions`), `PolicyEngine`, `Policy`,
+`TargetResource` and `ToolName`. `ToolName` goes with `PartiallyAuthorizeActions`, not with
+`AuthorizeAction`, so a deny of one tool cannot be split out of the metric. The `LogOnly*` metrics of the
+documentation (`LogOnlyMatches`, `LogOnlyDecisionFlips`, `LogOnlyEvalIncomplete`) are not in the
+namespace.
+
+### 5. The application log keeps request and response bodies
+
+`Started processing request` carries the request body (the tool arguments) and `Successfully
+processed request` carries the response body (the tool result). This is why every tool result is
+cut, redacted and hashed inside the function before it is returned (decisions S2 and S4): the gateway
+log stores what the function returns, and anyone who can read the log group can read it. The log
+group has 7-day retention and is readable by the read-only user.
+
+### What this changes
+
+- The live matrix in `LOG_ONLY` (B6) reads each decision from the application log
+  (`Policy evaluation completed` or `denied request`), not from a span. The plan said span.
+- Whether to drop the form with a session name from the policies is decided after `rl-agent` has been
+  seen (B7); `rl-triage` alone is one observation.
+- The application log is now a place where redacted evidence text is stored for 7 days; the
+  retention stays at 7 days.
+
+### Not seen yet
+
+- A decision in `ENFORCE`, in the response and in the log.
+- Which entry in `aws/spans` carries the decision once the mode is `ENFORCE`.
+
+## B6: the live matrix in LOG_ONLY (2026-12-17)
+
+`tools/policy_matrix.py --profile rl-triage`: 15 rows (1 to 14 and 23), cases gateway in `LOG_ONLY`, live
+gateway in `ENFORCE`. 14 rows behaved as the offline matrix said; one did not. The report of that run is
+`results/gateway/matrix-2026-12-17-log_only-first-run.json`; it holds the evidence ID of each answer and no
+text.
+
+- **Allowed rows (1 to 6, 11, 12):** ALLOW by `cases_get_evidence` (or `cases_get_runbook`), the caller is the
+  role ARN without a session name every time. Rows 11 and 12 pass the policy and are stopped by the function
+  (`bad_source`, `bad_pod`).
+- **Denied rows (7, 9, 10, 23):** DENY, "No policy applies to the request (denied by default).", and the call
+  still reached the function (`bad_source`, `bad_profile`): `LOG_ONLY` changes nothing.
+- **IAM rows (13, 14):** the connection to the live gateway is refused with HTTP 403 before any policy runs;
+  no decision is logged.
+- **Row 8 (no `source`) differed.** The offline model expected the function's `bad_source`. The gateway never
+  called the function: it answered a `ValidationException` ("Missing required field(s): 'source'") from the
+  tool's input schema, in `LOG_ONLY` too. The engine logged a DENY for it with the reason "Authorization denied
+  due to policy evaluation errors: Property source is missing but required", and no determining policy. So the
+  gateway validates the schema before the function, and Cedar fails on a missing attribute instead of
+  evaluating to "no policy applies". The tool now expects `denied` for a missing required field in either
+  mode (`missing_required`); the matrix has one such row.
+- The caller's session name in the report (`botocore-session-<number>`) is a time stamp, not a secret.
+- **Second run, with the corrected tool: 15 of 15** (`results/gateway/matrix-2026-12-17-log_only.json`). Row 8
+  now expects and gets `denied` with a DENY in the log; every other row is as in the first run.
+- Rows 13 and 14 (IAM) and rows 7 to 12 and 23 are now seen live in `LOG_ONLY`. What the same rows give in
+  `ENFORCE` (the policy denials stopping at the gateway) is the next run.
