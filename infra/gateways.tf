@@ -48,3 +48,16 @@ module "live_gateway" {
   deliveries        = var.gateway_deliveries
   tags              = local.tags
 }
+
+# The live gateway's MCP endpoint for Brief 7 (PLAN.md decision D7): infra-agent/ reads it with
+# data "aws_ssm_parameter" and passes it to the Runtime. The URL is not a secret. rl-apply may manage
+# exactly this name (bootstrap/policies/rl-apply.json.tftpl, AgentParameters); rl-plan and
+# rl-ci-agent-plan may read it.
+resource "aws_ssm_parameter" "gateway_url" {
+  name           = "/rl/agent/gateway-url"
+  description    = "MCP endpoint of the live gateway rl-tools-live (project47, decision D7)."
+  type           = "String"
+  tier           = "Standard"
+  insecure_value = module.live_gateway.gateway_url # not a secret; shown in plans and tests
+  tags           = local.tags
+}

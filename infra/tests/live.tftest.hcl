@@ -40,6 +40,50 @@ run "kill_switch_is_on_and_only_true_or_false" {
   }
 }
 
+# The live gateway's URL is computed by AWS, so the plan is given one (decision D7, Brief 7).
+run "gateway_url_parameter_publishes_the_live_gateway_endpoint" {
+  command = plan
+
+  override_resource {
+    target          = module.live_gateway.aws_bedrockagentcore_gateway.this
+    override_during = plan
+    values = {
+      gateway_arn = "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-live-klmnopqrst"
+      gateway_url = "https://rl-tools-live-klmnopqrst.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+    }
+  }
+
+  assert {
+    condition = (
+      aws_ssm_parameter.gateway_url.name == "/rl/agent/gateway-url"
+      && aws_ssm_parameter.gateway_url.type == "String"
+      && aws_ssm_parameter.gateway_url.insecure_value == "https://rl-tools-live-klmnopqrst.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+    )
+    error_message = "/rl/agent/gateway-url is a String parameter holding the live gateway's URL, not the cases gateway's."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.gateway_url.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" })
+    error_message = "The gateway URL parameter carries the three tags of the lab."
+  }
+
+  assert {
+    condition = contains(flatten([
+      for s in jsondecode(file("../bootstrap/tests/golden/rl-apply.json")).inline_policies["rl-apply"].Statement :
+      flatten([s.Resource]) if contains(flatten([s.Action]), "ssm:PutParameter")
+    ]), "arn:aws:ssm:eu-north-1:111122223333:parameter${aws_ssm_parameter.gateway_url.name}")
+    error_message = "rl-apply may manage exactly this parameter."
+  }
+
+  assert {
+    condition = contains(flatten([
+      for s in jsondecode(file("../bootstrap/tests/golden/rl-plan.json")).inline_policies["rl-plan"].Statement :
+      flatten([s.Resource]) if contains(flatten([s.Action]), "ssm:GetParameter")
+    ]), "arn:aws:ssm:eu-north-1:111122223333:parameter${aws_ssm_parameter.gateway_url.name}")
+    error_message = "rl-plan may read exactly this parameter."
+  }
+}
+
 run "evidence_document_is_a_linux_command_with_checked_parameters" {
   command = plan
 
