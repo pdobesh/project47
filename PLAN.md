@@ -225,10 +225,10 @@ The AI never does these.
 
 ### Before Session B
 - [ ] Brief 6 finished: live gateway, `rl-agent`, kill switch parameter, Transaction Search.
-- [ ] State move of D7 done (`project47/bootstrap`, `project47/infra`), old state keys deleted, `project46` archived.
+- [ ] State move of D7 done (`project47/bootstrap`, `project47/infra`), old state keys deleted, `project46` archived. *(2026-12-17: both states are under `project47/...` and the old keys are deleted; backups are kept by the owner. Open: archive `project46`.)*
 - [ ] Briefs 3 and 4 finished: the node starts with `tools/session.py`, `tools/drill.py` raises the three alerts, and the node tag matches the target of the live tool (section 2).
 - [ ] Take over `rl-operator` (D8): `import` here and `removed` in the platform repository, in one session.
-- [ ] Apply the permissions pull request locally: `python tools/apply.py bootstrap` (as `tf-admin`). It creates `rl-ci-agent-plan` and `rl-ci-agent-deploy` and changes `rl-apply`, `rl-plan`, `rl-agent` and `rl-operator`. Then `tools/apply.py infra` for the parameter `/rl/agent/gateway-url`.
+- [x] Apply the permissions pull request locally: `python tools/apply.py bootstrap` (as `tf-admin`). It creates `rl-ci-agent-plan` and `rl-ci-agent-deploy` and changes `rl-apply`, `rl-plan`, `rl-agent` and `rl-operator`. Then `tools/apply.py infra` for the parameter `/rl/agent/gateway-url`. *(Done 2026-12-17: both roles exist, the parameter exists, and the plan of `bootstrap/` shows no changes.)*
 - [ ] Approve the first `release.yml` run (publish of the first zip); Claude opens the release pull request.
 - [x] Choose the platform version (`V1` or `V2`) from the reference; Claude writes it into `infra-agent/agent.auto.tfvars` in a pull request. *(Owner chose `V1` on 2026-12-17.)*
 - [ ] Check the credit left (Billing → Credits) and that the Bedrock budget still sends e-mail.
