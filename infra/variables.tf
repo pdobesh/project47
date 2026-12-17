@@ -38,9 +38,9 @@ variable "live_package" {
 }
 
 variable "cases_policy_mode" {
-  description = "Mode of the policy engine on the cases gateway (decision C5): LOG_ONLY until the live matrix passes (B6), then ENFORCE in a one-line pull request that changes this default."
+  description = "Mode of the policy engine on the cases gateway (decision C5): LOG_ONLY until the live matrix passed (B6, 15 of 15 rows on 2026-12-17), ENFORCE since the pull request that changed this default. LOG_ONLY is the way back."
   type        = string
-  default     = "LOG_ONLY"
+  default     = "ENFORCE"
 
   validation {
     condition     = contains(["LOG_ONLY", "ENFORCE"], var.cases_policy_mode)
