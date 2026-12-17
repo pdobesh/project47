@@ -101,3 +101,9 @@ def test_cli_refuses_a_bad_env_value():
     env = dict(os.environ, MASK_ACCOUNT_ID="abc")
     result = subprocess.run([sys.executable, str(MASK_PY)], input="x", capture_output=True, text=True, env=env)
     assert result.returncode == 2
+
+
+def test_an_ip_address_at_the_end_of_a_sentence_is_masked():
+    assert "54.1.2.3" not in mask("the node answered from 54.1.2.3.")
+    assert "54.1.2.3" not in mask("from 54.1.2.3, then 10.0.0.1/24")
+    assert "1.0.0.5.6" in mask("version 1.0.0.5.6 is not an address")

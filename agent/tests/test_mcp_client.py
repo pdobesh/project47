@@ -335,3 +335,8 @@ def test_the_module_imports_none_of_the_live_packages_at_load_time():
     source = Path(mcp_client.__file__).read_text(encoding="utf-8")
     top_level = [line for line in source.splitlines() if re.match(r"(import|from) ", line)]
     assert not [line for line in top_level if re.match(r"(import|from) (boto3|botocore|httpx2|mcp|mcp_proxy_for_aws)\b", line)]
+
+
+def test_mask_hides_an_ip_address_at_the_end_of_a_sentence():
+    assert "54.1.2.3" not in mcp_client.mask("answered from 54.1.2.3.")
+    assert "10.0.0.1" not in mcp_client.mask("node 10.0.0.1/24, then")
