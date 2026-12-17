@@ -109,7 +109,7 @@ def build_record(args, merge: dict, times: dict, found: dict) -> dict:
 
 
 def main(argv=None, api=gh_api, session_factory=ac.session_with_profile, results: Path | None = None,
-         sleep=time.sleep, out=print) -> int:
+         sleep=time.sleep, out=print, ledger: Path | None = None) -> int:
     top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     top.add_argument("--pr", type=int, required=True, help="number of the merged rollback pull request")
     top.add_argument("--from-version", required=True)
@@ -127,7 +127,8 @@ def main(argv=None, api=gh_api, session_factory=ac.session_with_profile, results
         arn = ac.runtime_arn(session, ac.runtime_id(args.runtime_id))
         client = session.client("bedrock-agentcore", region_name=ac.REGION)
         counter = iter(range(1, 10_000))
-        probe = lambda: triage.one_call(client, arn, {"mode": "info"}, ac.new_run_id(f"rollback-{next(counter)}"))  # noqa: E731
+        probe = lambda: triage.one_call(client, arn, {"mode": "info"}, ac.new_run_id(f"rollback-{next(counter)}"),
+                                       ledger=ledger)  # noqa: E731
         found = probe_until_old(probe, args.old_prompt_hash, args.timeout, sleep)
         times = apply_times(merge["sha"], api)
         record = build_record(args, merge, times, found)

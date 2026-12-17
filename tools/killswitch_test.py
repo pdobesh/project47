@@ -59,7 +59,7 @@ def run_once(call, alert: str, n: int) -> dict:
 
 
 def main(argv=None, session_factory=ac.session_with_profile, results: Path | None = None, out=print,
-         sleep=time.sleep) -> int:
+         sleep=time.sleep, ledger: Path | None = None) -> int:
     top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     top.add_argument("--alert", default="disk-full")
     top.add_argument("--off-after", type=float, default=20, help="seconds after the first run starts")
@@ -74,7 +74,7 @@ def main(argv=None, session_factory=ac.session_with_profile, results: Path | Non
         out(f"error: {error}")
         return 1
     client = session.client("bedrock-agentcore", region_name=ac.REGION)
-    call = lambda payload, run_id: triage.one_call(client, arn, payload, run_id)  # noqa: E731
+    call = lambda payload, run_id: triage.one_call(client, arn, payload, run_id, ledger=ledger)  # noqa: E731
     quiet = lambda *_: None  # noqa: E731
 
     record: dict = {"alert": args.alert, "runs": [], "note": PROFILE_NOTE}

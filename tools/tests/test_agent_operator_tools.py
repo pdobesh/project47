@@ -214,7 +214,8 @@ def test_rollback_record_measures_from_the_apply_step_and_from_the_merge(tmp_pat
     lines = []
     code = rollback_test.main(
         ["--pr", "23", "--from-version", "2", "--to-version", "1", "--old-prompt-hash", "b" * 64,
-         "--runtime-id", RT_ID], fake_api(), world.session, tmp_path, lambda s: None, lines.append)
+         "--runtime-id", RT_ID], fake_api(), world.session, tmp_path, lambda s: None, lines.append,
+        tmp_path.parent / "ledger-rollback.jsonl")
     assert code == 0
     record = json.loads(next(tmp_path.iterdir()).read_text())
     assert record["apply_started_at"] == "2026-12-17T09:00:52Z" and record["approved_at"] == "2026-12-17T09:00:30Z"
@@ -230,14 +231,14 @@ def test_rollback_needs_a_merged_pr_and_a_started_apply(tmp_path):
     lines = []
     args = ["--pr", "23", "--from-version", "2", "--to-version", "1", "--old-prompt-hash", "b" * 64, "--runtime-id", RT_ID]
     api = lambda path: {"merged_at": None}  # noqa: E731
-    assert rollback_test.main(args, api, FakeWorld().session, tmp_path, lambda s: None, lines.append) == 1
+    assert rollback_test.main(args, api, FakeWorld().session, tmp_path, lambda s: None, lines.append, tmp_path / 'l') == 1
     assert "not merged" in lines[-1]
     no_apply = fake_api(jobs=[{"name": "plan (infra-agent)", "started_at": "x", "steps": []}])
     assert rollback_test.main(args, no_apply, FakeWorld(hashes=("b" * 64,)).session, tmp_path, lambda s: None,
-                              lines.append) == 1
+                              lines.append, tmp_path / "l") == 1
     assert "apply job has not started" in lines[-1]
     assert rollback_test.main(args[:-2] + ["--old-prompt-hash", "zz"], fake_api(), FakeWorld().session, tmp_path,
-                              lambda s: None, lines.append) == 1
+                              lambda s: None, lines.append, tmp_path / "l") == 1
 
 
 # --- killswitch_test -------------------------------------------------------------------------------
@@ -246,7 +247,7 @@ def test_killswitch_test_records_the_first_refused_run_and_switches_on_again(tmp
     world = FakeWorld()
     lines = []
     code = killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "0", "--max-runs", "5"], world.session, tmp_path,
-                                lines.append, lambda s: None)
+                                lines.append, lambda s: None, tmp_path / "l")
     assert code == 0 and world.enabled is True, "the agent is on again after the test"
     record = json.loads(next(tmp_path.iterdir()).read_text())
     assert record["first_refused_run"]["reason"] == "agent_disabled"
@@ -261,7 +262,7 @@ def test_killswitch_test_switches_on_even_when_a_run_raises(tmp_path):
     boom.enabled = True
     with pytest.raises(ClientError):
         killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "0", "--max-runs", "2"], boom.session, tmp_path,
-                             lambda *_: None, lambda s: None)
+                             lambda *_: None, lambda s: None, tmp_path / "l")
     assert boom.enabled is True
 
 
@@ -286,5 +287,5 @@ def test_killswitch_test_fails_when_nothing_is_refused(tmp_path):
     world.runtime = always_on
     lines = []
     code = killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "0", "--max-runs", "2"], world.session, tmp_path,
-                                lines.append, lambda s: None)
+                                lines.append, lambda s: None, tmp_path / "l")
     assert code == 1 and any("no run was refused" in line for line in lines)
