@@ -26,7 +26,7 @@ lists its tools and calls one as `rl-triage`, and an identity without `InvokeGat
 version 2 proposal (Phase A7). Session B starts with the second permissions pull request: the live
 tool, live gateway and agent roles, and Transaction Search (Phase B1, applied by the owner). Phase
 B2 adds the kill switch, the `rl-evidence` document stand-in and the live tool function (applied).
-Phase B3 adds the policy engine `rl_tools` with four Cedar policies, attaches it to the cases gateway
+Phase B3 adds the policy engine `rl_tools` with four Cedar policies (applied), attaches it to the cases gateway
 in `LOG_ONLY`, and creates the live gateway in `ENFORCE`. The plan's status line has the details.
 
 | Path | What |
