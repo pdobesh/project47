@@ -84,8 +84,14 @@ variable "policy_engine" {
   }
 }
 
+variable "deliveries" {
+  description = "Deliver the gateway's application logs to a log group and its traces to X-Ray (Phase B5, decision O1). Off for a module used on its own; infra/ turns it on for both gateways."
+  type        = bool
+  default     = false
+}
+
 variable "log_retention_days" {
-  description = "Retention of the function's log group."
+  description = "Retention of the function's log group and of the gateway's log group."
   type        = number
   default     = 7
 }

@@ -3,6 +3,7 @@
 #          (LOG_ONLY until the live matrix passes, decision C5).
 #   live   Phase B3. Created in ENFORCE with the engine attached: it denies every call until its
 #          own policies exist (policy_engine.tf), so it fails closed during its own creation.
+# Phase B5 turns on both gateways' log and trace deliveries (var.gateway_deliveries).
 #
 # The roles come from bootstrap/ (decision I1). rl-apply cannot read IAM, so their ARNs are built here
 # from the account; tests/tool_gateway.tftest.hcl checks them against bootstrap/'s golden files.
@@ -26,6 +27,7 @@ module "cases_gateway" {
   tools             = local.tools
   mcp_version       = var.mcp_version
   policy_engine     = { arn = aws_bedrockagentcore_policy_engine.tools.policy_engine_arn, mode = var.cases_policy_mode }
+  deliveries        = var.gateway_deliveries
   tags              = local.tags
 }
 
@@ -43,5 +45,6 @@ module "live_gateway" {
   tools             = local.tools
   mcp_version       = var.mcp_version
   policy_engine     = { arn = aws_bedrockagentcore_policy_engine.tools.policy_engine_arn, mode = "ENFORCE" }
+  deliveries        = var.gateway_deliveries
   tags              = local.tags
 }

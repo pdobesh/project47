@@ -48,6 +48,12 @@ variable "cases_policy_mode" {
   }
 }
 
+variable "gateway_deliveries" {
+  description = "Deliver both gateways' application logs and traces (Phase B5, decision O1). Traces need Transaction Search from bootstrap/. Turning this off removes the deliveries, the log groups and their logs."
+  type        = bool
+  default     = true
+}
+
 variable "mcp_version" {
   description = "MCP protocol version of the gateways (decision T2). 2025-11-25 is the newest version of the initialize handshake: clients of either era accept it, and a 2026-07-28 client in auto mode falls back to it."
   type        = string
