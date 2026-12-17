@@ -89,7 +89,7 @@ run "runtime_follows_the_decisions" {
     condition = (
       output.settings.environment_variables.RL_MODEL_ID == "amazon.nova-lite-v1:0" &&
       output.settings.environment_variables.RL_REGION == "eu-north-1" &&
-      output.settings.environment_variables.RL_RELEASE == "1.0.0+abc1234" &&
+      output.settings.environment_variables.RL_RELEASE == "2026.12.17-1" &&
       output.settings.environment_variables.RL_PROMPT_HASH == "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11" &&
       output.settings.environment_variables.UNIFIED_TRACES_DESTINATION_ENABLED == "false" &&
       startswith(output.settings.environment_variables.RL_GATEWAY_URL, "https://rl-tools-live-")

@@ -49,6 +49,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))  # run as tools/package_agent.py: rl_common is one folder up
 
+from agent.bedrock import MODEL_ID  # noqa: E402  (standard library and rl_common only)
 from rl_common.texthash import file_sha256  # noqa: E402
 
 LOCK = "agent/requirements-runtime.lock"
@@ -230,14 +231,26 @@ def check(data: bytes) -> list[str]:
     return problems
 
 
+POLICY_DIR = "gateway/tests/rendered"
+
+
+def policy_hash() -> str:
+    """One hash of the four rendered Cedar policies (golden renders of gateway/policies/): the name and the
+    text hash of each file in name order. The agent does not read them; the release names the policy set
+    that was in the repository when the zip was built."""
+    lines = [f"{path.name}:{file_sha256(path)}\n" for path in sorted((REPO / POLICY_DIR).glob("*.cedar"))]
+    if not lines:
+        raise PackageError(f"no rendered Cedar policy in {POLICY_DIR}")
+    return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+
+
 def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip()
 
 
 def draft(data: bytes) -> dict:
-    """release.draft.json: what release.json will hold except the S3 version ID, as far as Phase A8
-    knows it: the prompt hash and the tool manifest hash are in; the policy hash and the model ID come
-    with Session B."""
+    """release.draft.json: what release.json will hold except the version, the S3 version ID and the run
+    that published it (tools/publish_zip.py adds those)."""
     sources = [path.relative_to(REPO).as_posix() for path in own_files().values()] + [LOCK]
     return {
         "git_sha": _git("rev-parse", "HEAD"),
@@ -253,6 +266,8 @@ def draft(data: bytes) -> dict:
         "lock_sha256": hashlib.sha256((REPO / LOCK).read_bytes()).hexdigest(),
         "prompt_hash": file_sha256(REPO / DATA_FILES["agent/prompts/system.md"]),
         "tool_manifest_hash": file_sha256(REPO / DATA_FILES["gateway/tools.schema.json"]),
+        "policy_hash": policy_hash(),
+        "model_id": MODEL_ID,
         "run_id": os.environ.get("GITHUB_RUN_ID"),
         "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
     }

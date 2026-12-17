@@ -1,0 +1,99 @@
+name: release
+
+# The agent zip, from main to S3 (PLAN.md decisions P3, P4 and T6; ADR 0007).
+#   package      builds and tests the zip (package.yml), no AWS access.
+#   publish      the only job here with AWS access: environment prod (the owner approves), role
+#                rl-ci-agent-deploy through GitHub OIDC and tools/oidc_env.sh. It uploads the zip or reuses
+#                the S3 version that holds it, and passes release.json on as a job output.
+#   release-json no AWS access: puts that output into the artifact `release-json`, which
+#                tools/release_pr.py turns into the release pull request.
+# A job with AWS access uploads no artifact and runs only reviewed actions (tools/check_workflows.py).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "agent/**"
+      - "!agent/release.json"
+      - "rl_common/**"
+      - "gateway/tools.schema.json"
+      - "gateway/tests/rendered/**"
+      - "tools/package_agent.py"
+      - "tools/publish_zip.py"
+      - "tools/release_json.py"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    uses: ./.github/workflows/package.yml
+
+  publish:
+    name: publish
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    environment: prod
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      release_json: ${{ steps.publish.outputs.release_json }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # The zip and release.draft.json of this run's package job. The upload compares the zip's SHA-256
+      # with the package job's output below, so a swapped artifact is refused.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-zip
+          path: build
+
+      - name: assume rl-ci-agent-deploy
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+        run: bash tools/oidc_env.sh rl-ci-agent-deploy
+
+      - id: publish
+        name: upload the zip or reuse its S3 version, write release.json
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+          ZIP_SHA256: ${{ needs.package.outputs.zip_sha256 }}
+        run: python tools/publish_zip.py --zip build/agent.zip --draft build/release.draft.json --expect-sha256 "$ZIP_SHA256"
+
+  release-json:
+    name: release-json
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: check release.json and write it to a folder
+        env:
+          RELEASE_JSON: ${{ needs.publish.outputs.release_json }}
+        run: python tools/release_pr.py write-artifact --out release-json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-json
+          path: release-json/release.json
+          if-no-files-found: error
+          retention-days: 30

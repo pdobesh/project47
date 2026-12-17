@@ -1,9 +1,12 @@
 name: terraform
 
 # Static checks of every Terraform root module (and the agent-runtime module on its own) on each pull
-# request that touches it.
-# No AWS access of any kind (docs/adr/0001-no-aws-access-from-ci.md): the tests use a mocked provider.
-# The owner applies with tools/apply.py.
+# request that touches it, and the plan and apply of infra-agent/ (PLAN.md section 5, ADR 0007).
+# `check` has no AWS access of any kind (docs/adr/0001-no-aws-access-from-ci.md): the tests use a mocked
+# provider. `plan` and `apply` are the only jobs that assume a role, through GitHub OIDC and
+# tools/oidc_env.sh: `plan` as rl-ci-agent-plan (pull requests of this repository and main), `apply` as
+# rl-ci-agent-deploy (main only, environment prod, the owner approves). bootstrap/ and infra/ are
+# applied by the owner with tools/apply.py, never from here.
 # infra/'s tests also read the tool schema, the Cedar templates and their golden renders in gateway/,
 # so a change there runs them too.
 
@@ -35,9 +38,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels the older run of a pull request, never a run on main: that one may hold the
+# state lock or wait for the owner's approval of an apply.
 concurrency:
   group: terraform-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -77,3 +82,183 @@ jobs:
 
       - name: terraform test (mocked AWS provider, golden role files)
         run: terraform test -no-color
+
+  plan:
+    name: plan (infra-agent)
+    needs: check
+    # Runs from forks get no ID token and no secret; they are skipped, not failed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # One queue for the one state, shared with `apply`: two runs never race on it.
+    concurrency:
+      group: terraform-agent
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    outputs:
+      changes: ${{ steps.result.outputs.changes }}
+      plan_sha256: ${{ steps.store.outputs.plan_sha256 }}
+      plan_key: ${{ steps.store.outputs.plan_key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: install Terraform (pinned, checksum verified)
+        run: bash tools/install_terraform.sh
+
+      - name: assume rl-ci-agent-plan
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+        run: bash tools/oidc_env.sh rl-ci-agent-plan
+
+      - id: init
+        name: terraform init
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+        run: |
+          set +e
+          terraform -chdir=infra-agent init -input=false -no-color -lockfile=readonly \
+            -backend-config="bucket=tfstate-${ACCOUNT_ID}-eu-north-1" \
+            -backend-config="key=project47/infra-agent/terraform.tfstate" \
+            -backend-config="region=eu-north-1" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true" > "$RUNNER_TEMP/tf.log" 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - id: plan
+        name: terraform plan
+        if: steps.init.outputs.code == '0'
+        run: |
+          set +e
+          terraform -chdir=infra-agent plan -input=false -no-color -detailed-exitcode \
+            -out="$RUNNER_TEMP/tfplan" >> "$RUNNER_TEMP/tf.log" 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: plan statistics
+        if: steps.plan.outputs.code == '0' || steps.plan.outputs.code == '2'
+        run: |
+          set -o pipefail
+          terraform -chdir=infra-agent show -json "$RUNNER_TEMP/tfplan" 2>> "$RUNNER_TEMP/tf.log" \
+            | python tools/plan_stats.py > "$RUNNER_TEMP/stats.json"
+
+      - name: masked plan output
+        if: always()
+        run: python tools/mask.py "$RUNNER_TEMP/tf.log"
+
+      - id: store
+        name: keep the saved plan in S3 (main only, when there are changes)
+        if: github.ref == 'refs/heads/main' && steps.plan.outputs.code == '2'
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+        run: python tools/plan_store.py put --plan "$RUNNER_TEMP/tfplan"
+
+      - name: plan comment
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          INIT_CODE: ${{ steps.init.outputs.code }}
+          PLAN_CODE: ${{ steps.plan.outputs.code }}
+        run: >-
+          python tools/pr_comment.py --pr "$PR_NUMBER" --init-code "$INIT_CODE" --plan-code "$PLAN_CODE"
+          --log "$RUNNER_TEMP/tf.log" --stats "$RUNNER_TEMP/stats.json"
+
+      - id: result
+        name: result
+        if: always()
+        env:
+          INIT_CODE: ${{ steps.init.outputs.code }}
+          PLAN_CODE: ${{ steps.plan.outputs.code }}
+        run: |
+          if [ "$INIT_CODE" != "0" ]; then echo "init failed (exit code ${INIT_CODE:-none})"; exit 1; fi
+          case "$PLAN_CODE" in
+            0) echo "changes=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "changes=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "plan failed (exit code ${PLAN_CODE:-none})"; exit 1 ;;
+          esac
+
+  apply:
+    name: apply (infra-agent)
+    needs: plan
+    # main only, and only when the plan has changes. The environment prod holds the owner's approval.
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.changes == 'true'
+    environment: prod
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: terraform-agent
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: install Terraform (pinned, checksum verified)
+        run: bash tools/install_terraform.sh
+
+      - name: assume rl-ci-agent-deploy
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+        run: bash tools/oidc_env.sh rl-ci-agent-deploy
+
+      - name: terraform init
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+        run: |
+          terraform -chdir=infra-agent init -input=false -no-color -lockfile=readonly \
+            -backend-config="bucket=tfstate-${ACCOUNT_ID}-eu-north-1" \
+            -backend-config="key=project47/infra-agent/terraform.tfstate" \
+            -backend-config="region=eu-north-1" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true" > "$RUNNER_TEMP/tf.log" 2>&1
+
+      - name: fetch the plan and check its SHA-256 against the plan job's
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+          PLAN_KEY: ${{ needs.plan.outputs.plan_key }}
+          PLAN_SHA256: ${{ needs.plan.outputs.plan_sha256 }}
+        run: python tools/plan_store.py get --key "$PLAN_KEY" --sha256 "$PLAN_SHA256" --out "$RUNNER_TEMP/tfplan"
+
+      - name: apply_started_at
+        run: python tools/plan_store.py stamp
+
+      - id: apply
+        name: terraform apply (the saved plan, nothing else)
+        run: |
+          set +e
+          terraform -chdir=infra-agent apply -input=false -no-color "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/apply.log" 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: masked apply output
+        if: always()
+        run: python tools/mask.py "$RUNNER_TEMP/apply.log"
+
+      - name: delete the saved plan after a successful apply
+        if: steps.apply.outputs.code == '0'
+        env:
+          ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
+          PLAN_KEY: ${{ needs.plan.outputs.plan_key }}
+        run: python tools/plan_store.py delete --key "$PLAN_KEY"
+
+      - name: result
+        if: always()
+        env:
+          APPLY_CODE: ${{ steps.apply.outputs.code }}
+        run: |
+          if [ "$APPLY_CODE" != "0" ]; then echo "apply failed (exit code ${APPLY_CODE:-none})"; exit 1; fi

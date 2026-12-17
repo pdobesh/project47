@@ -517,6 +517,12 @@ Differences from the decisions above:
     Session B (B3) must write. `agent.auto.tfvars` holds `live_version = "1"` and, since 2026-12-17, `platform_version = "V1"`
     (the owner's choice); `.gitignore` and CLAUDE.md allow that one file.
   - `terraform.yml` check now also runs the module's tests and `infra-agent`.
+  - Session B, B1 (2026-12-17): the jobs `plan` and `apply` in `terraform.yml`, `release.yml` with `package`,
+    `publish` and `release-json`, and `tools/{ci_aws,plan_store,publish_zip,release_json,release_pr}.py`
+    with tests. The draft of `release.json` now carries `model_id` and `policy_hash`; `version` is
+    `YYYY.MM.DD-<run number>`. Known: the saved plan stays in S3 after a failed apply (no lifecycle rule
+    for `project47/plans/` yet), and the first plan on the pull request fails on the missing
+    `agent/release.json`, which is expected until the first release pull request.
   - Differences from the plan: the module's failure tests sit in `infra/modules/agent-runtime/tests/`
     (a root cannot expect a failure inside a module); `release.json` needs `version`, `s3_key`,
     `s3_version_id`, `zip_sha256_base64`, `prompt_hash` and `model_id`.
