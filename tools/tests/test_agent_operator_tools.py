@@ -217,7 +217,7 @@ def test_rollback_record_measures_from_the_apply_step_and_from_the_merge(tmp_pat
          "--runtime-id", RT_ID], fake_api(), world.session, tmp_path, lambda s: None, lines.append,
         tmp_path.parent / "ledger-rollback.jsonl")
     assert code == 0
-    record = json.loads(next(tmp_path.iterdir()).read_text())
+    record = json.loads(next(tmp_path.glob("*.json")).read_text())
     assert record["apply_started_at"] == "2026-12-17T09:00:52Z" and record["approved_at"] == "2026-12-17T09:00:30Z"
     assert record["probes"] == 2 and record["run_id"] == "777" and record["pr"] == 23
     assert record["rollback_seconds"] == int(
@@ -249,7 +249,7 @@ def test_killswitch_test_records_the_first_refused_run_and_switches_on_again(tmp
     code = killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "0", "--max-runs", "5"], world.session, tmp_path,
                                 lines.append, lambda s: None, tmp_path / "l")
     assert code == 0 and world.enabled is True, "the agent is on again after the test"
-    record = json.loads(next(tmp_path.iterdir()).read_text())
+    record = json.loads(next(tmp_path.glob("*.json")).read_text())
     assert record["first_refused_run"]["reason"] == "agent_disabled"
     assert record["confirm_run"]["reason"] is None and record["switch_on_code"] == 0
     assert record["off_confirmed_to_refusal_seconds"] >= 0 and "cache of up to 10 s" in record["note"]
@@ -296,7 +296,7 @@ def test_killswitch_test_never_writes_off_after_the_runs_ended(tmp_path):
     code = killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "1000", "--max-runs", "1"], world.session,
                                 tmp_path, lambda *_: None, lambda s: None, tmp_path / "l")
     assert code == 1 and world.enabled is True
-    assert json.loads(next(tmp_path.iterdir()).read_text())["off"] == {}
+    assert json.loads(next(tmp_path.glob("*.json")).read_text())["off"] == {}
 
 
 def test_a_runtime_error_text_is_masked_in_the_kill_switch_record():
