@@ -127,6 +127,12 @@
           "Sid": "AgentCoreLabGateways"
         },
         {
+          "Action": "bedrock-agentcore:AllowVendedLogDeliveryForResource",
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-*",
+          "Sid": "AgentCoreVendedLogsForLabGateways"
+        },
+        {
           "Action": [
             "bedrock-agentcore:GetPolicyEngine",
             "bedrock-agentcore:UpdatePolicyEngine",
