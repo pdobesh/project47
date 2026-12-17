@@ -75,6 +75,24 @@
       }
     },
     {
+      "Sid": "AgentCoreTagNewPolicyEngine",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:TagResource",
+      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:policy-engine/$${*}",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "${project_tag}"
+        },
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Project",
+            "Repo",
+            "ManagedBy"
+          ]
+        }
+      }
+    },
+    {
       "Sid": "AgentCoreGatewayWorkloadIdentity",
       "Effect": "Allow",
       "Action": "bedrock-agentcore:CreateWorkloadIdentity",

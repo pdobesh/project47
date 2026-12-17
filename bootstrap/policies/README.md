@@ -53,6 +53,7 @@ same script.
 | `gateway/rl-tools-cases-*`, `gateway/rl-tools-live-*` | one gateway each | Gateway IDs are `<name>-<random suffix>`, known only after creation. The AgentCore documentation uses the same form in the gateway role's trust policy. |
 | `gateway/rl-tools-*` | both gateways | `rl-apply` manages both. |
 | `policy-engine/rl_tools*` | the engine and every policy in it | Policy ARNs are `policy-engine/<id>/policy/<id>`, and the wildcard also covers `/`, so one pattern covers both (Access Analyzer flags a second ARN as redundant). |
+| `gateway/${*}`, `policy-engine/${*}` (`rl-apply`, `TagResource` only) | the create-time placeholder ARN, nothing else | `CreateGateway` and `CreatePolicyEngine` with tags check `TagResource` on `gateway/*` or `policy-engine/*` before the resource has an ID (first `infra/` applies of A5 and B3). `${*}` is IAM's literal asterisk; a plain `*` would match every gateway or engine in the account. The statements require `Project = aws-reliability-lab` and allow only the lab's three tag keys. |
 | `function:rl-*`, `role/rl/*`, `parameter/rl/agent/enabled`, `document/rl-evidence` | lab resources by name | Names are fixed in `infra/`. |
 | `rl-*-<account>-<region>` (S3) | `rl-evidence-…`, `rl-artifacts-…` | Bucket ARNs carry no account; the name does. |
 | `delivery:*` | every log delivery in the region | Delivery IDs are random; sources and destinations are named `rl-*`. |
