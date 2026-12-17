@@ -1,0 +1,50 @@
+{
+  "check": "B5: policy decisions in the application log of the cases gateway, engine in LOG_ONLY",
+  "date": "2026-12-17",
+  "caller_profile": "rl-triage",
+  "source": "log group /aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/rl-tools-cases, events 'Policy evaluation completed' and 'Policy evaluation denied request', in time order",
+  "note": "A reduced extract, not the raw log: per event the call label, the log message and the fields of body.policy that matter (decision, reason, determiningPolicies, principal, the engine without its account); mode_of_gateway is added by the recorder. Account id and the random suffixes of ids are masked. Request and response bodies are not saved.",
+  "events": [
+    {
+      "call": "allowed: source case:c001, profile node_disk",
+      "log": "Policy evaluation completed",
+      "decision": "ALLOW",
+      "reason": null,
+      "determiningPolicies": [
+        "cases_get_evidence-<suffix>"
+      ],
+      "principal": {
+        "entityType": "AgentCore::IamEntity",
+        "entityId": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "policyEngine": "policy-engine/rl_tools-<suffix>",
+      "mode_of_gateway": "LOG_ONLY"
+    },
+    {
+      "call": "source_live: source live, profile node_disk",
+      "log": "Policy evaluation denied request",
+      "decision": "DENY",
+      "reason": "No policy applies to the request (denied by default).",
+      "determiningPolicies": [],
+      "principal": {
+        "entityType": "AgentCore::IamEntity",
+        "entityId": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "policyEngine": "policy-engine/rl_tools-<suffix>",
+      "mode_of_gateway": "LOG_ONLY"
+    },
+    {
+      "call": "bad_profile: source case:c001, profile shell",
+      "log": "Policy evaluation denied request",
+      "decision": "DENY",
+      "reason": "No policy applies to the request (denied by default).",
+      "determiningPolicies": [],
+      "principal": {
+        "entityType": "AgentCore::IamEntity",
+        "entityId": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "policyEngine": "policy-engine/rl_tools-<suffix>",
+      "mode_of_gateway": "LOG_ONLY"
+    }
+  ]
+}

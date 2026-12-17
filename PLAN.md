@@ -128,7 +128,17 @@ Brought over on 2026-12-17 (branch `claude/brief6-b3-b5-14c7b3`, not pushed): Br
 with four Cedar policies and the live gateway, the offline decision matrix, and the log and trace
 deliveries of both gateways. The gitleaks allowance of `project46` was skipped, because `acf1257` has a
 narrower one. One commit on top adds the parameter `/rl/agent/gateway-url` (D7) to `infra/`: Brief 6 did
-not write it. Brief 6 B6 and later are not brought over yet.
+not write it.
+
+Brought over on 2026-12-17 (branch `b6-matrix-bring-over`), from `project46` `c39ac70`, without its `PLAN.md`:
+the record of B5 part 2 (`docs/observations.md`: the application log holds the policy decisions, `principal.id` is
+the role ARN without a session name, the invoke span shows `LOG_ONLY_ASYNC`), and Brief 6 B6 so far: the live
+decision matrix `tools/policy_matrix.py` with its tests, adapted to this repository's MCP client (`connect(...,
+kind)`), and three reports in `results/gateway/`: the policy log events of B5, the first live run in `LOG_ONLY`
+(14 of 15 rows; row 8, no `source`, is refused by the gateway's schema check before the function) and the second
+run with the corrected expectation (15 of 15). The cases gateway is still in `LOG_ONLY`: the switch to `ENFORCE`,
+the owner's apply of `infra/` and the matrix run again follow in their own pull request. Brief 6 B7 and B8 are
+not brought over yet.
 
 State move of D7, prepared in branch `claude/state-move` (merge it only when the owner starts the move,
 after Brief 6 is finished and brought over): `state_prefix` and the tag `Repo` become `project47`, the two
