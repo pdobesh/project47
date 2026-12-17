@@ -27,7 +27,7 @@
             }
           },
           "Effect": "Allow",
-          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/infra/terraform.tfstate",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra/terraform.tfstate",
           "Sid": "StateInfraReadWrite"
         },
         {
@@ -42,7 +42,7 @@
             }
           },
           "Effect": "Allow",
-          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/infra/terraform.tfstate.tflock",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra/terraform.tfstate.tflock",
           "Sid": "StateInfraLockFile"
         },
         {

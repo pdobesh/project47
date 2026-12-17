@@ -16,7 +16,10 @@
       "Sid": "StateRead",
       "Effect": "Allow",
       "Action": "s3:GetObject",
-      "Resource": "arn:${partition}:s3:::${state_bucket}/${state_prefix}/*/terraform.tfstate",
+      "Resource": [
+        "arn:${partition}:s3:::${state_bucket}/${state_prefix}/bootstrap/terraform.tfstate",
+        "arn:${partition}:s3:::${state_bucket}/${state_prefix}/infra/terraform.tfstate"
+      ],
       "Condition": {
         "StringEquals": {
           "s3:ResourceAccount": "${account_id}"

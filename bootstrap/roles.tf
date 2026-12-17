@@ -33,10 +33,10 @@ locals {
     model_id        = var.model_id
     project_tag     = var.project_tag
     state_bucket    = var.state_bucket != "" ? var.state_bucket : "tfstate-${local.account_id}-${var.region}"
-    state_prefix    = "project46"
+    state_prefix    = "project47"
     evidence_bucket = "rl-evidence-${local.account_id}-${var.region}"
     agent_runtime   = var.agent_runtime_name
-    # Brief 7's own keys: they do not follow state_prefix, which stays project46 until the state move.
+    # Brief 7's own keys: they do not follow state_prefix, which moved to project47 with the state (PLAN.md D7).
     agent_state      = "project47/infra-agent/terraform.tfstate"
     plans_prefix     = "project47/plans"
     artifacts_bucket = "rl-artifacts-${local.account_id}-${var.region}"

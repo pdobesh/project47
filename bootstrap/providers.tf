@@ -21,7 +21,7 @@ provider "aws" {
   default_tags {
     tags = {
       Project   = var.project_tag
-      Repo      = "project46"
+      Repo      = "project47"
       ManagedBy = "terraform-bootstrap"
     }
   }

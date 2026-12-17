@@ -81,7 +81,7 @@ run "one_engine_on_both_gateways_live_enforces" {
   assert {
     condition = (
       output.policy_documents.engine.name == "rl_tools"
-      && output.policy_documents.engine.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" })
+      && output.policy_documents.engine.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" })
     )
     error_message = "One engine rl_tools (decision C1), with the lab's tags: CreatePolicyEngine is allowed only with Project in the request."
   }

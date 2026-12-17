@@ -35,7 +35,7 @@ run "kill_switch_is_on_and_only_true_or_false" {
   }
 
   assert {
-    condition     = aws_ssm_parameter.kill_switch.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" })
+    condition     = aws_ssm_parameter.kill_switch.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" })
     error_message = "The kill switch carries the three tags of the lab."
   }
 }
@@ -63,7 +63,7 @@ run "gateway_url_parameter_publishes_the_live_gateway_endpoint" {
   }
 
   assert {
-    condition     = aws_ssm_parameter.gateway_url.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" })
+    condition     = aws_ssm_parameter.gateway_url.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" })
     error_message = "The gateway URL parameter carries the three tags of the lab."
   }
 
@@ -109,7 +109,7 @@ run "evidence_document_is_a_linux_command_with_checked_parameters" {
   }
 
   assert {
-    condition     = aws_ssm_document.evidence.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" })
+    condition     = aws_ssm_document.evidence.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" })
     error_message = "The document carries the three tags of the lab."
   }
 }
