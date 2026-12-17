@@ -22,6 +22,11 @@ def statements(role: str) -> list[dict]:
 
 
 def actions(statement: dict) -> list[str]:
+    # A statement with NotAction has no action list. Only a Deny may use it (the CI roles' denies);
+    # an Allow with NotAction would grant everything else, so the test fails on it.
+    if "NotAction" in statement:
+        assert statement["Effect"] == "Deny", "an Allow statement uses NotAction"
+        return []
     value = statement["Action"]
     return value if isinstance(value, list) else [value]
 
