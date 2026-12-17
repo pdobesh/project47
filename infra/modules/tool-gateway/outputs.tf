@@ -23,6 +23,43 @@ output "function_arn" {
   value       = aws_lambda_function.this.arn
 }
 
+# The deliveries from configuration only (null when off), for infra/tests/deliveries.tftest.hcl.
+output "deliveries" {
+  description = "Log group, delivery sources, destinations and deliveries of the gateway, or null."
+  value = var.deliveries ? {
+    log_group = {
+      name              = aws_cloudwatch_log_group.gateway[0].name
+      retention_in_days = aws_cloudwatch_log_group.gateway[0].retention_in_days
+      tags              = aws_cloudwatch_log_group.gateway[0].tags
+    }
+    sources = {
+      for key, source in aws_cloudwatch_log_delivery_source.this : key => {
+        name         = source.name
+        log_type     = source.log_type
+        resource_arn = source.resource_arn
+        tags         = source.tags
+      }
+    }
+    destinations = {
+      logs = {
+        name = aws_cloudwatch_log_delivery_destination.logs[0].name
+        type = aws_cloudwatch_log_delivery_destination.logs[0].delivery_destination_type
+        arn  = aws_cloudwatch_log_delivery_destination.logs[0].delivery_destination_configuration[0].destination_resource_arn
+        tags = aws_cloudwatch_log_delivery_destination.logs[0].tags
+      }
+      traces = {
+        name = aws_cloudwatch_log_delivery_destination.traces[0].name
+        type = aws_cloudwatch_log_delivery_destination.traces[0].delivery_destination_type
+        tags = aws_cloudwatch_log_delivery_destination.traces[0].tags
+      }
+    }
+    deliveries = {
+      logs   = { source = aws_cloudwatch_log_delivery.logs[0].delivery_source_name, tags = aws_cloudwatch_log_delivery.logs[0].tags }
+      traces = { source = aws_cloudwatch_log_delivery.traces[0].delivery_source_name, tags = aws_cloudwatch_log_delivery.traces[0].tags }
+    }
+  } : null
+}
+
 # Everything that decides who reaches what and how the tools behave, from configuration only, so a
 # plan with the mocked provider knows every value (infra/tests/tool_gateway.tftest.hcl).
 output "settings" {

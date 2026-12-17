@@ -11,8 +11,8 @@
 #   lambda permission  the gateway calls the function with its own role (gateway_iam_role), not
 #                      through a resource policy on the function.
 # The policy engine is the variable policy_engine (an ARN and a mode, or null): the engine and its
-# policies are created in infra/policy_engine.tf, once for both gateways. Trace delivery and the
-# engine's logs come in Phase B5.
+# policies are created in infra/policy_engine.tf, once for both gateways. The gateway's log and trace
+# deliveries are in deliveries.tf (Phase B5), on when var.deliveries is true.
 
 resource "aws_cloudwatch_log_group" "function" {
   name              = "/aws/lambda/${var.function_name}"

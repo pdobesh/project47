@@ -48,6 +48,15 @@ output "gateway_settings" {
   }
 }
 
+# The deliveries of each gateway from configuration only; tests/deliveries.tftest.hcl checks them.
+output "gateway_deliveries" {
+  description = "Log group, delivery sources, destinations and deliveries per gateway, or null when off."
+  value = {
+    cases = module.cases_gateway.deliveries
+    live  = module.live_gateway.deliveries
+  }
+}
+
 # Everything that decides what a policy allows: tests/policies.tftest.hcl compares each statement
 # with gateway/tests/rendered/<name>.cedar.
 output "policy_documents" {
