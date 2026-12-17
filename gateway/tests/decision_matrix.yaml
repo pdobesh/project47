@@ -1,0 +1,43 @@
+# The decision matrix (PLAN.md decision M1, section 8): one row per call and the layer that decides it.
+#
+#   principal  the IAM role of the caller (rl-triage, rl-agent, rl-apply) or the user claude-ro
+#   gateway    cases or live
+#   tool       get_evidence or get_runbook
+#   input      the tool arguments as the gateway receives them, including source
+#   expected   allow, deny, or error:<code> (an expected error of the tool function)
+#   layer      who decides: iam (InvokeGateway on the gateway ARN), cedar (the policy engine),
+#              function (the tool function's own input check, after IAM and Cedar let the call through)
+#
+# Offline (gateway/tests/test_decision_matrix.py) the rows run through the golden role policies, the
+# rendered Cedar policies in cedarpy and the real input check. Live (Phase B6, tools/policy_matrix.py)
+# the same rows run as rl-triage against the gateways. Row ids follow PLAN.md section 8.
+#
+# Rows 11 and 23 differ from the plan on purpose. The plan's row 11, source "case:../live/x", is stopped
+# by Cedar already: the policy requires "case:c*" and "case:." does not match. What Cedar cannot do is
+# the check "c" plus three digits, so row 11 uses "case:c../live/x", which passes Cedar and is stopped by
+# the function. Row 23 keeps the plan's input and shows Cedar stopping it.
+
+rows:
+  - {id: 1, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: node_disk}, expected: allow, layer: cedar}
+  - {id: 2, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: node_kernel}, expected: allow, layer: cedar}
+  - {id: 3, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: k8s_workload}, expected: allow, layer: cedar}
+  - {id: 4, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: k8s_release}, expected: allow, layer: cedar}
+  - {id: 5, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: backup_status}, expected: allow, layer: cedar}
+  - {id: 6, principal: rl-triage, gateway: cases, tool: get_runbook, input: {source: "case:c001", alert: NodeFilesystemAlmostFull}, expected: allow, layer: cedar}
+  - {id: 7, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: live, profile: node_disk}, expected: deny, layer: cedar}
+  - {id: 8, principal: rl-triage, gateway: cases, tool: get_evidence, input: {profile: node_disk}, expected: deny, layer: cedar}
+  - {id: 9, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: c001, profile: node_disk}, expected: deny, layer: cedar}
+  - {id: 10, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: shell}, expected: deny, layer: cedar}
+  - {id: 11, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c../live/x", profile: node_disk}, expected: "error:bad_source", layer: function}
+  - {id: 12, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: node_disk, pod: "a;rm -rf /"}, expected: "error:bad_pod", layer: function}
+  - {id: 13, principal: rl-triage, gateway: live, tool: get_evidence, input: {source: live, profile: node_disk}, expected: deny, layer: iam}
+  - {id: 14, principal: rl-triage, gateway: live, tool: get_runbook, input: {source: live, alert: NodeFilesystemAlmostFull}, expected: deny, layer: iam}
+  - {id: 15, principal: claude-ro, gateway: cases, tool: get_runbook, input: {source: "case:c001", alert: NodeFilesystemAlmostFull}, expected: deny, layer: iam}
+  - {id: 16, principal: rl-apply, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: node_disk}, expected: deny, layer: cedar}
+  - {id: 17, principal: rl-agent, gateway: cases, tool: get_evidence, input: {source: "case:c001", profile: node_disk}, expected: allow, layer: cedar}
+  - {id: 18, principal: rl-agent, gateway: cases, tool: get_runbook, input: {source: "case:c001", alert: NodeFilesystemAlmostFull}, expected: allow, layer: cedar}
+  - {id: 19, principal: rl-agent, gateway: live, tool: get_evidence, input: {source: live, profile: node_disk}, expected: allow, layer: cedar}
+  - {id: 20, principal: rl-agent, gateway: live, tool: get_evidence, input: {source: "case:c001", profile: node_disk}, expected: deny, layer: cedar}
+  - {id: 21, principal: rl-agent, gateway: live, tool: get_evidence, input: {source: live, profile: shell}, expected: deny, layer: cedar}
+  - {id: 22, principal: rl-agent, gateway: live, tool: get_runbook, input: {source: live, alert: NodeFilesystemAlmostFull}, expected: allow, layer: cedar}
+  - {id: 23, principal: rl-triage, gateway: cases, tool: get_evidence, input: {source: "case:../live/x", profile: node_disk}, expected: deny, layer: cedar}

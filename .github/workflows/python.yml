@@ -5,7 +5,8 @@ name: python
 # holds the Brief 5 workflow (triage.yml) since Phase A2. No AWS access of any kind
 # (docs/adr/0001-no-aws-access-from-ci.md): no OIDC, no secrets, and boto3 is not installed. The test
 # folders are listed once, in pytest.ini; since Phase A4 they include the tool functions on the recorded
-# evidence. Session B adds the golden Cedar renders and the offline decision matrix.
+# evidence; since Session B they include the golden Cedar renders and the offline decision matrix, which
+# asks cedarpy (pinned with hashes in requirements-ci.txt, like every other package here).
 
 on:
   pull_request:
