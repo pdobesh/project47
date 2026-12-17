@@ -63,6 +63,7 @@ PUSH_BRANCHES = ["main"]
 # Reviewed actions and the commit SHAs that may be used. A new action or a new version is added here
 # first, in its own pull request (the base branch's checker must accept it).
 PINNED_ACTIONS = {
+    "actions/download-artifact": {"9000827ccba6bdab643e8b6fd33ac0654aef8333"},  # v8.0.2
     "actions/checkout": {"3d3c42e5aac5ba805825da76410c181273ba90b1"},  # v7.0.1
     "actions/setup-python": {"6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"},  # v7.1.0
     "actions/upload-artifact": {"cf430e030ddbb5b0abf93d22962f4752f3646cd9"},  # v7.0.2
@@ -72,6 +73,9 @@ PINNED_ACTIONS = {
 AWS_JOB_ACTIONS = {
     "actions/checkout": {"persist-credentials", "fetch-depth"},
     "actions/setup-python": {"python-version", "python-version-file"},
+    # The zip of package.yml, called as a reusable workflow, is an artifact of the same run. `name` and
+    # `path` only: no `run-id`, `repository` or `github-token`, so nothing from another run or repository.
+    "actions/download-artifact": {"name", "path"},
 }
 
 # (workflow, job id) -> OIDC roles the job may assume. These are the only jobs that may hold

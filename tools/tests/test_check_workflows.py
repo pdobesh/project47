@@ -15,6 +15,7 @@ SHA = {
     "<PY>": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",  # actions/setup-python v7.1.0
     "<TF>": "dfe3c3f87815947d99a8997f908cb6525fc44e9e",  # hashicorp/setup-terraform v4.0.1
     "<UP>": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",  # actions/upload-artifact v7.0.2
+    "<DL>": "9000827ccba6bdab643e8b6fd33ac0654aef8333",  # actions/download-artifact v8.0.2
 }
 OTHER_SHA = "0123456789abcdef0123456789abcdef01234567"
 FORK_GUARD = "github.event.pull_request.head.repo.full_name == github.repository"
@@ -590,6 +591,19 @@ def test_jobs_without_aws_may_download_and_trace_but_use_only_reviewed_actions()
                                   "          terraform plan\n")
     assert check(text) == []
     problems = check(GOOD_TERRAFORM.replace("hashicorp/setup-terraform", "some-org/some-action"))
+    assert any("not a reviewed action version" in p for p in problems), problems
+
+
+def test_a_job_with_aws_access_may_download_an_artifact_of_its_own_run_only():
+    anchor = "      - name: Install Terraform\n        run: bash tools/install_terraform.sh\n"
+    assert anchor in GOOD_TERRAFORM
+    step = "      - uses: actions/download-artifact@<DL> # v8.0.2\n        with:\n          name: agent-zip\n          path: build\n"
+    assert check(GOOD_TERRAFORM.replace(anchor, anchor + fill(step))) == []
+    for extra in ("          run-id: 123\n", "          github-token: ${{ secrets.GITHUB_TOKEN }}\n",
+                  "          repository: acme/other\n"):
+        problems = check(GOOD_TERRAFORM.replace(anchor, anchor + fill(step) + extra))
+        assert any("takes only" in p for p in problems), (extra, problems)
+    problems = check(GOOD_TERRAFORM.replace(anchor, anchor + fill(step).replace(SHA["<DL>"], OTHER_SHA)))
     assert any("not a reviewed action version" in p for p in problems), problems
 
 
