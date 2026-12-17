@@ -17,6 +17,35 @@
       ]
     },
     {
+      "Sid": "ReadOwnZip",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion"
+      ],
+      "Resource": "arn:${partition}:s3:::${artifacts_bucket}/agent/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "RuntimeLogGroups",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DescribeLogStreams"
+      ],
+      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:/aws/bedrock-agentcore/runtimes/${agent_runtime}-*"
+    },
+    {
+      "Sid": "DescribeLogGroupsInAccount",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:*"
+    },
+    {
       "Sid": "RuntimeLogs",
       "Effect": "Allow",
       "Action": [
@@ -26,9 +55,14 @@
       "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:/aws/bedrock-agentcore/runtimes/${agent_runtime}-*:log-stream:*"
     },
     {
-      "Sid": "TraceSegments",
+      "Sid": "TracesAndSampling",
       "Effect": "Allow",
-      "Action": "xray:PutTraceSegments",
+      "Action": [
+        "xray:PutTraceSegments",
+        "xray:PutTelemetryRecords",
+        "xray:GetSamplingRules",
+        "xray:GetSamplingTargets"
+      ],
       "Resource": "*",
       "Condition": {
         "StringEquals": {

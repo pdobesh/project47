@@ -223,12 +223,6 @@
       ]
     },
     {
-      "Sid": "DescribeLogGroupsInAccount",
-      "Effect": "Allow",
-      "Action": "logs:DescribeLogGroups",
-      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:*"
-    },
-    {
       "Sid": "LabLogDeliveries",
       "Effect": "Allow",
       "Action": [
@@ -252,7 +246,7 @@
       ]
     },
     {
-      "Sid": "KillSwitchParameter",
+      "Sid": "AgentParameters",
       "Effect": "Allow",
       "Action": [
         "ssm:PutParameter",
@@ -263,7 +257,10 @@
         "ssm:RemoveTagsFromResource",
         "ssm:ListTagsForResource"
       ],
-      "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/enabled"
+      "Resource": [
+        "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/enabled",
+        "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/gateway-url"
+      ]
     },
     {
       "Sid": "EvidenceDocument",

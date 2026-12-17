@@ -52,8 +52,8 @@ GitHub (public repo project47)                         AWS eu-north-1 (Free plan
 │   check  (no AWS) fmt, validate, test      │ token─► │ role rl-ci-agent-deploy  agent stack only     │
 │   plan   → rl-ci-agent-plan                │         │                                               │
 │          masked PR comment; plan file → S3 │ OIDC    │ S3 artifact bucket (Brief 6, versioned)       │
-│   apply  env prod, owner approves ─────────┼ token─► │   agent/rl_triage_agent.zip, version ID       │
-│          → rl-ci-agent-deploy, hash check  │         │ AgentCore Runtime rl_triage_agent             │
+│   apply  env prod, owner approves ─────────┼ token─► │   agent/agent.zip, version ID                 │
+│          → rl-ci-agent-deploy, hash check  │         │ AgentCore Runtime rl_agent                    │
 │ release.yml    push to main (agent code)   │         │   versions 1, 2, … (immutable)                │
 │   package (arm64, no AWS)                  │         │   endpoint DEFAULT → newest (not used)        │
 │   publish env prod, owner approves ────────┼───────► │   endpoint live    → var.live_version         │
@@ -169,7 +169,7 @@ in its own pull request.
 | # | Topic | Decision | Why |
 |---|---|---|---|
 | T1 | Layout | Module `infra/modules/agent-runtime`, root `infra-agent/`. State in the shared bucket, key `project47/infra-agent/terraform.tfstate`, `use_lockfile`. In CI the bucket name is passed as `-backend-config` built from `ACCOUNT_ID`; locally it is in the gitignored `backend.hcl`. Terraform 1.17, AWS provider `>= 6.75.0, < 7.0`, lock file with hashes for `windows_amd64` and `linux_amd64`. Non-secret inputs (`live_version`, `platform_version`) are committed in `infra-agent/agent.auto.tfvars`. The live gateway URL comes from `/rl/agent/gateway-url` (D7), the bucket name is built from the account ID, and the kill switch name is fixed. | Conventions of this series. CI and the laptop read the same committed inputs, and nothing is copied by hand from Brief 6. |
-| T2 | Runtime | `agent_runtime_name = "rl_triage_agent"`, `role_arn` of `rl-agent`, `runtime = "PYTHON_3_13"`, `platform_version` (`V1` or `V2`) from a variable **without default**, artifact from `release.json` (`prefix` = the full S3 key, `version_id`), `network_mode = "PUBLIC"`, no `authorizer_configuration` block, environment `RL_GATEWAY_URL` (the live gateway), `RL_MODEL_ID`, `RL_REGION`, `RL_RELEASE`, `RL_PROMPT_HASH`, `UNIFIED_TRACES_DESTINATION_ENABLED=false` (O1). Tags as in Brief 6: `Project = aws-reliability-lab`, `Repo = project47`, `ManagedBy = infra-agent`. | Brief, step 9. Without the block, inbound authentication is IAM SigV4. The provider updates the runtime only when the configuration changes, so a new zip under the same key is noticed only through its version ID. Environment variables are limited to 4 KB in total. |
+| T2 | Runtime | `agent_runtime_name = "rl_agent"`, `role_arn` of `rl-agent`, `runtime = "PYTHON_3_13"`, `platform_version` (`V1` or `V2`) from a variable **without default**, artifact from `release.json` (`prefix` = the full S3 key, `version_id`), `network_mode = "PUBLIC"`, no `authorizer_configuration` block, environment `RL_GATEWAY_URL` (the live gateway), `RL_MODEL_ID`, `RL_REGION`, `RL_RELEASE`, `RL_PROMPT_HASH`, `UNIFIED_TRACES_DESTINATION_ENABLED=false` (O1). Tags as in Brief 6: `Project = aws-reliability-lab`, `Repo = project47`, `ManagedBy = infra-agent`. | Brief, step 9. Without the block, inbound authentication is IAM SigV4. The provider updates the runtime only when the configuration changes, so a new zip under the same key is noticed only through its version ID. Environment variables are limited to 4 KB in total. |
 | T3 | Lifecycle | `lifecycle_configuration = [{ idle_runtime_session_timeout = 300, max_lifetime = 900 }]`. A `terraform test` asserts both numbers. If a newer provider takes a single object, as the brief writes it, the form changes together with the provider pin and the test stays. | Provider 6.75.0 defines a list of object (checked with `terraform validate`). The service defaults are 15 minutes and 8 hours. |
 | T4 | Zip integrity | `data "aws_s3_object"` with the version ID and `checksum_mode = "ENABLED"`; a precondition compares its SHA-256 with `release.json`. | The apply fails if the object in S3 is not the released zip. |
 | T5 | Endpoint | `aws_bedrockagentcore_agent_runtime_endpoint` `live` with `agent_runtime_version = var.live_version`, a committed variable (`"1"` at first). It is never wired to the runtime's computed version. | That wiring would make `live` follow the newest version, which is what `DEFAULT` does. |
@@ -345,18 +345,52 @@ changes.
 same pull request, `terraform test` (golden files, wildcard rules, `s3:ResourceAccount` on every S3
 statement, `"*"` only for the listed actions with `aws:RequestedRegion`), then `tools/check_golden.py`
 (Access Analyzer validation and the policy simulator, with `aws:RequestedRegion = eu-north-1`).
-Resources use the name pattern `runtime/rl_triage_agent-*`, because the runtime ID is the name plus
+Resources use the name pattern `runtime/rl_agent-*`, because the runtime ID is the name plus
 ten random characters and does not exist yet. ARN formats: `…:runtime/<id>` and
 `…:runtime/<id>/runtime-endpoint/<name>`. The zip key is `rl-artifacts-<account>-eu-north-1/agent/*`.
-- `rl-apply`, AgentCore: `CreateAgentRuntime`, `UpdateAgentRuntime`, `DeleteAgentRuntime`, `GetAgentRuntime`, `ListAgentRuntimeVersions`, `CreateAgentRuntimeEndpoint` (also needed by the create call itself, for `DEFAULT`), `UpdateAgentRuntimeEndpoint`, `DeleteAgentRuntimeEndpoint`, `GetAgentRuntimeEndpoint`, `ListAgentRuntimeEndpoints`, `DeleteWorkloadIdentity` (needed by the delete call; on `workload-identity-directory/default/workload-identity/rl_triage_agent-*`), `TagResource`, `UntagResource`, `ListTagsForResource`, on `runtime/rl_triage_agent-*`. `ListAgentRuntimes` has no resource type: `"*"` with `aws:RequestedRegion`, added to the test's list. `CreateAgentRuntime` gets the same tag condition as `CreateGateway` in Brief 6, if the service authorization reference lists no resource type for it. Expected from Brief 6's pull requests 12 and 13: `TagResource` on the create-time placeholder `runtime/${*}` with the conditions of `AgentCoreTagNewGateway`, and `CreateWorkloadIdentity` on `workload-identity-directory/default` and `…/workload-identity/rl_triage_agent-*`. If the first apply shows that one is not needed, a later pull request removes it.
-- `rl-apply`, other services: `iam:PassRole` is already there (`role/rl/*` to `bedrock-agentcore.amazonaws.com`), no change. `s3:GetObject` **and `s3:GetObjectVersion`** on `agent/*` (the artifact is addressed by version ID), `s3:PutObject` on `agent/*` (upload). `iam:CreateServiceLinkedRole` on `role/aws-service-role/runtime-identity.bedrock-agentcore.amazonaws.com/AWSServiceRoleForBedrockAgentCoreRuntimeIdentity` with `iam:AWSServiceName` set to that service: the one IAM write besides `PassRole`, and `policies/README.md` says why. State: the key `project47/infra-agent/terraform.tfstate` and its lock, like `infra/`. SSM: `PutParameter`, `DeleteParameter`, tagging on `parameter/rl/agent/gateway-url` (D7, written by `infra/`). SHOULD part: the log group `/aws/bedrock-agentcore/runtimes/rl_triage_agent-*`, its metric filters, one alarm name.
+- `rl-apply`, AgentCore: `CreateAgentRuntime`, `UpdateAgentRuntime`, `DeleteAgentRuntime`, `GetAgentRuntime`, `ListAgentRuntimeVersions`, `CreateAgentRuntimeEndpoint` (also needed by the create call itself, for `DEFAULT`), `UpdateAgentRuntimeEndpoint`, `DeleteAgentRuntimeEndpoint`, `GetAgentRuntimeEndpoint`, `ListAgentRuntimeEndpoints`, `DeleteWorkloadIdentity` (needed by the delete call; on `workload-identity-directory/default/workload-identity/rl_agent-*`), `TagResource`, `UntagResource`, `ListTagsForResource`, on `runtime/rl_agent-*`. `ListAgentRuntimes` has no resource type: `"*"` with `aws:RequestedRegion`, added to the test's list. `CreateAgentRuntime` gets the same tag condition as `CreateGateway` in Brief 6, if the service authorization reference lists no resource type for it. Expected from Brief 6's pull requests 12 and 13: `TagResource` on the create-time placeholder `runtime/${*}` with the conditions of `AgentCoreTagNewGateway`, and `CreateWorkloadIdentity` on `workload-identity-directory/default` and `…/workload-identity/rl_agent-*`. If the first apply shows that one is not needed, a later pull request removes it.
+- `rl-apply`, other services: `iam:PassRole` is already there (`role/rl/*` to `bedrock-agentcore.amazonaws.com`), no change. `s3:GetObject` **and `s3:GetObjectVersion`** on `agent/*` (the artifact is addressed by version ID), `s3:PutObject` on `agent/*` (upload). `iam:CreateServiceLinkedRole` on `role/aws-service-role/runtime-identity.bedrock-agentcore.amazonaws.com/AWSServiceRoleForBedrockAgentCoreRuntimeIdentity` with `iam:AWSServiceName` set to that service: the one IAM write besides `PassRole`, and `policies/README.md` says why. State: the key `project47/infra-agent/terraform.tfstate` and its lock, like `infra/`. SSM: `PutParameter`, `DeleteParameter`, tagging on `parameter/rl/agent/gateway-url` (D7, written by `infra/`). SHOULD part: the log group `/aws/bedrock-agentcore/runtimes/rl_agent-*`, its metric filters, one alarm name.
 - `rl-agent` (written in Brief 6 B1): adds `s3:GetObject` and `s3:GetObjectVersion` on `agent/*`. Check that its log statements cover `CreateLogGroup`, `DescribeLogStreams`, `DescribeLogGroups` besides stream and events, and the four X-Ray write and sampling actions; add what is missing. No `logs:PutResourcePolicy` (O1). No `InvokeModelWithResponseStream`, because streaming is off. Its trust stays as Brief 6 wrote it.
-- `rl-plan`: reads what `infra-agent/` refreshes: `GetAgentRuntime`, `GetAgentRuntimeEndpoint`, `ListAgentRuntimeVersions`, `ListAgentRuntimeEndpoints`, `ListTagsForResource` on `runtime/rl_triage_agent-*`; `s3:GetObject` and `s3:GetObjectVersion` on `agent/*` (the data source reads the object's checksum); `logs:DescribeMetricFilters` and `logs:ListTagsForResource` on the runtime group; `cloudwatch:DescribeAlarms` and `ListTagsForResource` on the one alarm. `ssm:GetParameter` on `/rl/agent/gateway-url`. Its state read already covers `${state_prefix}/*/terraform.tfstate`.
+- `rl-plan`: reads what `infra-agent/` refreshes: `GetAgentRuntime`, `GetAgentRuntimeEndpoint`, `ListAgentRuntimeVersions`, `ListAgentRuntimeEndpoints`, `ListTagsForResource` on `runtime/rl_agent-*`; `s3:GetObject` and `s3:GetObjectVersion` on `agent/*` (the data source reads the object's checksum); `logs:DescribeMetricFilters` and `logs:ListTagsForResource` on the runtime group; `cloudwatch:DescribeAlarms` and `ListTagsForResource` on the one alarm. `ssm:GetParameter` on `/rl/agent/gateway-url`. Its state read already covers `${state_prefix}/*/terraform.tfstate`.
 - `rl-operator` (K2): its agent statements are written here as a template part, and applied only after the takeover of D8 (B0).
 - `rl-ci-agent-deploy` (new, `/rl/ci/`, D1): the agent statements of `rl-apply`: runtime, endpoint, workload identity, the placeholder tag, `iam:PassRole` on `role/rl/rl-agent` only (to `bedrock-agentcore.amazonaws.com`), zip read and upload, the SHOULD log group, filters and alarm, the service-linked role. Plus the state key `project47/infra-agent/terraform.tfstate` and its lock, `GetObject` and `DeleteObject` on `project47/plans/*`, and `ssm:GetParameter` on `/rl/agent/gateway-url`. Explicit denies as in Brief 5b: every IAM action except `Get*` and `List*` on `role/rl/ci/*` and on the OIDC provider; any S3 action on the state keys of `bootstrap/` and `infra/`; `s3:BypassGovernanceRetention`.
 - `rl-ci-agent-plan` (new, `/rl/ci/`, D1): the read statements of `rl-plan` for `infra-agent/` only; `GetObject` on the `infra-agent` state key; `Get`, `Put` and `DeleteObject` on its lock (a CI plan takes the lock); `PutObject` on `project47/plans/*`; `ssm:GetParameter` on `/rl/agent/gateway-url`; the same denies. Unlike `rl-plan`, it cannot read the other state keys.
 - `terraform test` additions: `rl-agent` has no AgentCore control-plane action; the agent statements of `rl-apply` and `rl-ci-agent-deploy` are identical; each CI trust has only `StringEquals` on `aud`, `sub` and `job_workflow_ref` as in D1, and the deploy trust names the environment `prod`; nothing outside `rl-apply` and `rl-ci-agent-deploy` can create a service-linked role; the agent part of `rl-operator` names `live` only and one parameter.
 - The `check_golden.py` table (allowed and denied pairs) goes into the pull request.
+
+A0 written on 2026-12-17 (branch `a0-runtime-permissions`), after Brief 6 A7, B1 and B2 were brought
+over (pull request 5). Differences from the list above:
+- **Runtime name `rl_agent`**, not `rl_triage_agent` (owner, 2026-12-16): Brief 6 B1 already applied
+  `rl-agent` with the trust `runtime/rl_agent-*` (`var.agent_runtime_name`). Every pattern uses
+  `${agent_runtime}`; T2 and `infra-agent/` take the same name. The zip key is `agent/agent.zip`, as A8
+  builds it.
+- **One managed policy** (owner, 2026-12-16): `rl-apply` with the agent statements inline came to 10,299
+  characters; IAM allows 10,240 for all inline policies of a role together. The agent statements are
+  therefore the customer managed policy `policy/rl/rl-agent-stack`, made of
+  `bootstrap/policies/parts/agent-stack.json.tftpl` and attached to `rl-apply` and
+  `rl-ci-agent-deploy`: "identical in both roles" holds by construction. CLAUDE.md names it as the one
+  exception. `rl-plan` and `rl-ci-agent-plan` share `parts/agent-read.json.tftpl` inside their inline
+  policies.
+- **No resource type** (service authorization reference, read 2026-12-16): `ListAgentRuntimeVersions`
+  and `ListAgentRuntimeEndpoints`, like `ListAgentRuntimes`, take `"*"` with the region condition. The
+  `"*"` list of `roles.tftest.hcl` grows from nine to sixteen actions (these three, `CreateAgentRuntime`
+  and the three X-Ray actions of `rl-agent`).
+- **The operator's runtime ARN ends in ten `?`** (`runtime/rl_agent-??????????`): IAM's `*` also matches
+  `/`, so `runtime/rl_agent-*` would cover `…/runtime-endpoint/DEFAULT` and T7 would not hold. The
+  part `rl-operator-agent` has its own golden file under `tests/golden/parts/` until the takeover (D8).
+- **CI denies without a wildcard**: `NotAction` lists the IAM reads by name, on `role/rl/ci/*`, the
+  managed policy, the OIDC provider and the Brief 6 state keys. The CI plan role lists the bucket only
+  under `project47/infra-agent/*` (Brief 5b, U8).
+- Alarm names follow the runtime (`alarm:rl_agent-*`). `CreateAgentRuntime` also lists
+  `iam:PassWorkloadIdentityTemplate` and `PassCapacityProvider` as related actions; neither is granted
+  until the first deploy shows a need.
+- Access Analyzer's `SPECIFIC_GITHUB_REPO_AND_BRANCH_RECOMMENDED` on the pull request statement of
+  `rl-ci-agent-plan` is accepted in `check_golden.py`, as in Brief 5b.
+- Security gate, WARN accepted for A0, a gate for the workflow pull request (A9): the pull request
+  statement of `rl-ci-agent-plan` cannot pin the workflow file, so any branch of this repository can
+  act as that role, write under `project47/plans/` and take the `infra-agent` lock. The `apply` job
+  must therefore compare the plan file with the SHA-256 output of the `plan` job of the same run on
+  `main` (D5), never with anything read from S3, and the plan key carries that run's ID.
 
 **A1. Dependencies** (decision P1). **A2. Model** (A2). **A3. Output**: structured output with the
 version 2 schema from `rl_common`, then the output policy table (A5). **A4. Limits** (A4).
@@ -539,7 +573,7 @@ off (`rl-autostop` is the safety net, not the plan); `tools/cost_report.py`; REA
   "version": "2026.12.20-1",
   "git_sha": "…",
   "zip_sha256": "…",
-  "s3_key": "agent/rl_triage_agent.zip",
+  "s3_key": "agent/agent.zip",
   "s3_version_id": "…",
   "prompt_hash": "…",
   "tool_manifest_hash": "…",

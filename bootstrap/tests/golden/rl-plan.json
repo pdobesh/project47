@@ -127,12 +127,6 @@
           "Sid": "LabLogGroupsRead"
         },
         {
-          "Action": "logs:DescribeLogGroups",
-          "Effect": "Allow",
-          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:*",
-          "Sid": "DescribeLogGroupsInAccount"
-        },
-        {
           "Action": [
             "logs:GetDeliverySource",
             "logs:GetDeliveryDestination",
@@ -153,8 +147,11 @@
             "ssm:ListTagsForResource"
           ],
           "Effect": "Allow",
-          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/enabled",
-          "Sid": "KillSwitchParameterRead"
+          "Resource": [
+            "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/enabled",
+            "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/gateway-url"
+          ],
+          "Sid": "AgentParametersRead"
         },
         {
           "Action": [
@@ -177,11 +174,92 @@
           "Effect": "Allow",
           "Resource": "*",
           "Sid": "DescribeParametersInRegion"
+        },
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra-agent/terraform.tfstate",
+          "Sid": "AgentStateRead"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:GetAgentRuntime",
+            "bedrock-agentcore:GetAgentRuntimeEndpoint",
+            "bedrock-agentcore:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-*",
+          "Sid": "AgentRuntimeRead"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:ListAgentRuntimes",
+            "bedrock-agentcore:ListAgentRuntimeVersions",
+            "bedrock-agentcore:ListAgentRuntimeEndpoints"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "eu-north-1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "AgentRuntimeListInRegion"
+        },
+        {
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::rl-artifacts-111122223333-eu-north-1/agent/*",
+          "Sid": "AgentZipRead"
+        },
+        {
+          "Action": "ssm:GetParameter",
+          "Effect": "Allow",
+          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/gateway-url",
+          "Sid": "AgentGatewayUrlRead"
+        },
+        {
+          "Action": [
+            "logs:DescribeMetricFilters",
+            "logs:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/bedrock-agentcore/runtimes/rl_agent-*",
+          "Sid": "AgentRuntimeLogGroupRead"
+        },
+        {
+          "Action": "logs:DescribeLogGroups",
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:*",
+          "Sid": "DescribeLogGroupsInAccount"
+        },
+        {
+          "Action": [
+            "cloudwatch:DescribeAlarms",
+            "cloudwatch:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:cloudwatch:eu-north-1:111122223333:alarm:rl_agent-*",
+          "Sid": "AgentAlarmRead"
         }
       ],
       "Version": "2012-10-17"
     }
   },
+  "managed_policies": {},
   "managed_policy_arns": [],
   "max_session_duration": 3600,
   "path": "/",

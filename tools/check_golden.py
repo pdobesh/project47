@@ -5,7 +5,8 @@ real resource is involved):
   1. IAM Access Analyzer ValidatePolicy on every trust and inline policy, and on the resource
      policies in golden/resource-policies/ (Phase B1): grammar, unknown actions, redundant
      statements. Policy validation is part of the Free plan.
-  2. iam:SimulateCustomPolicy on the allow/deny pairs in CASES below: what each role must and must not
+  2. iam:SimulateCustomPolicy on the allow/deny pairs in CASES below (each role with its inline and
+     managed policies, and the unattached parts on their own): what each role must and must not
      be able to do.
 
     python tools/check_golden.py                     # profile "default" (read-only is enough)
@@ -28,6 +29,9 @@ R = "eu-north-1"
 GW = f"arn:aws:bedrock-agentcore:{R}:{A}:gateway"
 EVIDENCE = f"arn:aws:s3:::rl-evidence-{A}-{R}"
 STATE = f"arn:aws:s3:::tfstate-{A}-{R}"
+ZIP = f"arn:aws:s3:::rl-artifacts-{A}-{R}/agent"
+RT = f"arn:aws:bedrock-agentcore:{R}:{A}:runtime/rl_agent"
+SLR = f"arn:aws:iam::{A}:role/aws-service-role/runtime-identity.bedrock-agentcore.amazonaws.com/AWSServiceRoleForBedrockAgentCoreRuntimeIdentity"
 
 
 def ctx(**kv: str) -> list[dict]:
@@ -108,12 +112,80 @@ CASES = [
     ("rl-agent", "cloudwatch:PutMetricData", "*", ctx(**{"aws:RequestedRegion": R, "cloudwatch:namespace": "AWS/Lambda"}), "implicitDeny"),
     ("rl-agent", "ssm:SendCommand", f"arn:aws:ssm:{R}:{A}:document/rl-evidence", [], "implicitDeny"),
     ("rl-agent", "lambda:InvokeFunction", f"arn:aws:lambda:{R}:{A}:function:rl-tool-live", [], "implicitDeny"),
+    # Brief 7 (A0)
+    ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", OWN, "allowed"),
+    ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", FOREIGN, "implicitDeny"),
+    ("rl-agent", "s3:PutObject", f"{ZIP}/agent.zip", OWN, "implicitDeny"),
+    ("rl-agent", "bedrock-agentcore:UpdateAgentRuntime", f"{RT}-a1b2c3d4e5", [], "implicitDeny"),
+    ("rl-agent", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5", [], "implicitDeny"),
+    ("rl-agent", "xray:GetSamplingTargets", "*", IN_REGION, "allowed"),
+    ("rl-agent", "logs:CreateLogGroup", f"arn:aws:logs:{R}:{A}:log-group:/aws/bedrock-agentcore/runtimes/rl_agent-a1b2c3d4e5-DEFAULT", [], "allowed"),
+    ("rl-agent", "logs:CreateLogGroup", f"arn:aws:logs:{R}:{A}:log-group:/aws/lambda/rl-tool-live", [], "implicitDeny"),
+    ("rl-apply", "bedrock-agentcore:CreateAgentRuntime", "*", TAGGED, "allowed"),
+    ("rl-apply", "bedrock-agentcore:CreateAgentRuntime", "*", IN_REGION, "implicitDeny"),
+    ("rl-apply", "bedrock-agentcore:UpdateAgentRuntime", f"{RT}-a1b2c3d4e5", [], "allowed"),
+    ("rl-apply", "bedrock-agentcore:UpdateAgentRuntime", f"arn:aws:bedrock-agentcore:{R}:{A}:runtime/other_agent-a1b2c3d4e5", [], "implicitDeny"),
+    ("rl-apply", "bedrock-agentcore:ListAgentRuntimeVersions", "*", IN_REGION, "allowed"),
+    ("rl-apply", "iam:CreateServiceLinkedRole", SLR, ctx(**{"iam:AWSServiceName": "runtime-identity.bedrock-agentcore.amazonaws.com"}), "allowed"),
+    ("rl-apply", "iam:CreateServiceLinkedRole", f"arn:aws:iam::{A}:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS", ctx(**{"iam:AWSServiceName": "ecs.amazonaws.com"}), "implicitDeny"),
+    ("rl-apply", "s3:PutObject", f"{ZIP}/agent.zip", OWN, "allowed"),
+    ("rl-apply", "s3:PutObject", f"{STATE}/project47/infra-agent/terraform.tfstate", OWN, "allowed"),
+    ("rl-plan", "bedrock-agentcore:GetAgentRuntime", f"{RT}-a1b2c3d4e5", [], "allowed"),
+    ("rl-plan", "bedrock-agentcore:UpdateAgentRuntime", f"{RT}-a1b2c3d4e5", [], "implicitDeny"),
+    ("rl-plan", "s3:GetObject", f"{STATE}/project47/infra-agent/terraform.tfstate", OWN, "allowed"),
+    ("rl-plan", "ssm:GetParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/gateway-url", [], "allowed"),
+    ("rl-ci-agent-plan", "s3:GetObject", f"{STATE}/project47/infra-agent/terraform.tfstate", OWN, "allowed"),
+    ("rl-ci-agent-plan", "s3:PutObject", f"{STATE}/project47/infra-agent/terraform.tfstate", OWN, "implicitDeny"),
+    ("rl-ci-agent-plan", "s3:PutObject", f"{STATE}/project47/infra-agent/terraform.tfstate.tflock", OWN, "allowed"),
+    ("rl-ci-agent-plan", "s3:PutObject", f"{STATE}/project47/plans/0123abc-42-1.tfplan", OWN, "allowed"),
+    ("rl-ci-agent-plan", "s3:GetObject", f"{STATE}/project46/infra/terraform.tfstate", OWN, "explicitDeny"),
+    ("rl-ci-agent-plan", "s3:ListBucket", STATE, ctx(**{"s3:ResourceAccount": A, "s3:prefix": "project47/infra-agent/env:/"}), "allowed"),
+    ("rl-ci-agent-plan", "s3:ListBucket", STATE, ctx(**{"s3:ResourceAccount": A, "s3:prefix": "project46/"}), "implicitDeny"),
+    ("rl-ci-agent-plan", "bedrock-agentcore:GetAgentRuntime", f"{RT}-a1b2c3d4e5", [], "allowed"),
+    ("rl-ci-agent-plan", "bedrock-agentcore:UpdateAgentRuntime", f"{RT}-a1b2c3d4e5", [], "implicitDeny"),
+    ("rl-ci-agent-plan", "s3:PutObject", f"{ZIP}/agent.zip", OWN, "implicitDeny"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:UpdateAgentRuntimeEndpoint", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:CreateAgentRuntime", "*", TAGGED, "allowed"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:UpdateGateway", f"{GW}/rl-tools-live-a1b2c3", [], "implicitDeny"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:UpdatePolicy", f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/rl_tools-a1b2c3/policy/p1", [], "implicitDeny"),
+    ("rl-ci-agent-deploy", "iam:PassRole", f"arn:aws:iam::{A}:role/rl/rl-agent", ctx(**{"iam:PassedToService": "bedrock-agentcore.amazonaws.com"}), "allowed"),
+    ("rl-ci-agent-deploy", "iam:PassRole", f"arn:aws:iam::{A}:role/rl/rl-tool-live", ctx(**{"iam:PassedToService": "bedrock-agentcore.amazonaws.com"}), "implicitDeny"),
+    ("rl-ci-agent-deploy", "iam:PassRole", f"arn:aws:iam::{A}:role/rl/rl-agent", ctx(**{"iam:PassedToService": "lambda.amazonaws.com"}), "implicitDeny"),
+    ("rl-ci-agent-deploy", "iam:UpdateAssumeRolePolicy", f"arn:aws:iam::{A}:role/rl/ci/rl-ci-agent-deploy", [], "explicitDeny"),
+    ("rl-ci-agent-deploy", "iam:UpdateOpenIDConnectProviderThumbprint", f"arn:aws:iam::{A}:oidc-provider/token.actions.githubusercontent.com", [], "explicitDeny"),
+    ("rl-ci-agent-deploy", "s3:PutObject", f"{ZIP}/agent.zip", OWN, "allowed"),
+    ("rl-ci-agent-deploy", "s3:PutObject", f"{STATE}/project46/bootstrap/terraform.tfstate", OWN, "explicitDeny"),
+    ("rl-ci-agent-deploy", "s3:DeleteObject", f"{STATE}/project47/plans/0123abc-42-1.tfplan", OWN, "allowed"),
+    ("rl-ci-agent-deploy", "s3:BypassGovernanceRetention", f"{ZIP}/agent.zip", OWN, "explicitDeny"),
+    ("rl-ci-agent-deploy", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "implicitDeny"),
+    # The operator part (applied after the takeover of rl-operator): live only, never DEFAULT.
+    ("rl-operator-agent", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5", [], "allowed"),
+    ("rl-operator-agent", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
+    ("rl-operator-agent", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/DEFAULT", [], "implicitDeny"),
+    ("rl-operator-agent", "bedrock-agentcore:StopRuntimeSession", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
+    ("rl-operator-agent", "bedrock-agentcore:UpdateAgentRuntimeEndpoint", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "implicitDeny"),
+    ("rl-operator-agent", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "allowed"),
+    ("rl-operator-agent", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/gateway-url", [], "implicitDeny"),
 ]
+
+
+# Findings accepted by design, by (role, policy, issue code). Anything else of type ERROR, WARNING or
+# SECURITY_WARNING fails the check.
+ACCEPTED = {
+    # The pull request statement names the subject "...:pull_request", which has no branch to pin. It
+    # requires the workflow name instead (PLAN.md decision D1, as in Brief 5b).
+    ("rl-ci-agent-plan", "trust", "SPECIFIC_GITHUB_REPO_AND_BRANCH_RECOMMENDED"),
+}
 
 
 def inline_policy(document: dict) -> dict:
     (policy,) = document["inline_policies"].values()
     return policy
+
+
+def all_policies(document: dict) -> list[dict]:
+    """The inline policy and every attached managed policy: together they decide what the role may do."""
+    return [inline_policy(document), *document.get("managed_policies", {}).values()]
 
 
 def validate(analyzer, documents: dict[str, dict]) -> int:
@@ -128,8 +200,21 @@ def validate(analyzer, documents: dict[str, dict]) -> int:
             findings = [f for page in analyzer.get_paginator("validate_policy").paginate(**kwargs) for f in page["findings"]]
             print(f"validate  {role:18} {label:7} findings={len(findings)}")
             for finding in findings:
-                print(f"          {finding['findingType']} {finding['issueCode']}: {finding['findingDetails'][:200]}")
-                problems += finding["findingType"] in ("ERROR", "SECURITY_WARNING", "WARNING")
+                accepted = (role, label, finding["issueCode"]) in ACCEPTED
+                print(f"          {finding['findingType']} {finding['issueCode']}{' (accepted)' if accepted else ''}: {finding['findingDetails'][:200]}")
+                problems += finding["findingType"] in ("ERROR", "SECURITY_WARNING", "WARNING") and not accepted
+    return problems
+
+
+def validate_parts(analyzer, parts: dict[str, dict]) -> int:
+    problems = 0
+    for name, policy in sorted(parts.items()):
+        kwargs = {"policyDocument": json.dumps(policy), "policyType": "IDENTITY_POLICY"}
+        findings = [f for page in analyzer.get_paginator("validate_policy").paginate(**kwargs) for f in page["findings"]]
+        print(f"validate  {name:18} part    findings={len(findings)}")
+        for finding in findings:
+            print(f"          {finding['findingType']} {finding['issueCode']}: {finding['findingDetails'][:200]}")
+            problems += finding["findingType"] in ("ERROR", "SECURITY_WARNING", "WARNING")
     return problems
 
 
@@ -149,7 +234,7 @@ def simulate(iam, documents: dict[str, dict]) -> int:
     failures = 0
     for role, action, resource, context, expected in CASES:
         result = iam.simulate_custom_policy(
-            PolicyInputList=[json.dumps(inline_policy(documents[role]))],
+            PolicyInputList=[json.dumps(p) for p in all_policies(documents[role])],
             ActionNames=[action], ResourceArns=[resource], ContextEntries=context,
         )
         got = result["EvaluationResults"][0]["EvalDecision"]
@@ -169,8 +254,13 @@ def main() -> int:
     session = boto3.Session(profile_name=args.profile, region_name=R)
     documents = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(GOLDEN.glob("*.json"))}
     policies = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((GOLDEN / "resource-policies").glob("*.json"))}
+    # Policy parts that no role carries yet (rl-operator-agent): validated and simulated on their own.
+    parts = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((GOLDEN / "parts").glob("*.json"))}
+    # The managed policy (rl-agent-stack) is validated once on its own; the roles carry it for simulation.
+    parts.update({p.stem: json.loads(p.read_text(encoding="utf-8"))["policy"] for p in sorted((GOLDEN / "managed").glob("*.json"))})
     analyzer = session.client("accessanalyzer")
-    problems = validate(analyzer, documents) + validate_resource_policies(analyzer, policies)
+    problems = validate(analyzer, documents) + validate_parts(analyzer, parts) + validate_resource_policies(analyzer, policies)
+    documents.update({name: {"inline_policies": {name: policy}} for name, policy in parts.items()})
     failures = simulate(session.client("iam"), documents)
     return 1 if problems or failures else 0
 

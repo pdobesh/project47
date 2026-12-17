@@ -123,12 +123,6 @@
       ]
     },
     {
-      "Sid": "DescribeLogGroupsInAccount",
-      "Effect": "Allow",
-      "Action": "logs:DescribeLogGroups",
-      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:*"
-    },
-    {
       "Sid": "LabLogDeliveriesRead",
       "Effect": "Allow",
       "Action": [
@@ -144,13 +138,16 @@
       ]
     },
     {
-      "Sid": "KillSwitchParameterRead",
+      "Sid": "AgentParametersRead",
       "Effect": "Allow",
       "Action": [
         "ssm:GetParameter",
         "ssm:ListTagsForResource"
       ],
-      "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/enabled"
+      "Resource": [
+        "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/enabled",
+        "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/gateway-url"
+      ]
     },
     {
       "Sid": "EvidenceDocumentRead",

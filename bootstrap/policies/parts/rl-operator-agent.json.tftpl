@@ -1,0 +1,25 @@
+{
+  "Statement": [
+    {
+      "Sid": "InvokeLiveEndpointOnly",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:InvokeAgentRuntime",
+        "bedrock-agentcore:StopRuntimeSession"
+      ],
+      "Resource": [
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:runtime/${agent_runtime}-??????????",
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:runtime/${agent_runtime}-??????????/runtime-endpoint/live"
+      ]
+    },
+    {
+      "Sid": "KillSwitch",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:PutParameter"
+      ],
+      "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/enabled"
+    }
+  ]
+}

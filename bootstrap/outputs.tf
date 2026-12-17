@@ -34,6 +34,24 @@ output "role_documents" {
       inline_policies      = { (aws_iam_role_policy.this[name].name) = jsondecode(aws_iam_role_policy.this[name].policy) }
       exclusive_inline     = aws_iam_role_policies_exclusive.this[name].policy_names
       managed_policy_arns  = aws_iam_role_policy_attachments_exclusive.this[name].policy_arns
+      # The documents of the attached managed policies, so that the golden file shows everything the
+      # role may do.
+      managed_policies = {
+        for policy, p in aws_iam_policy.this : policy => jsondecode(p.policy)
+        if contains(aws_iam_role_policy_attachments_exclusive.this[name].policy_arns, p.arn)
+      }
+    }
+  }
+}
+
+# The managed policies of this module, compared with tests/golden/managed/<name>.json.
+output "managed_policy_documents" {
+  description = "Path, ARN and document of every customer managed policy in this module."
+  value = {
+    for name, p in aws_iam_policy.this : name => {
+      path   = p.path
+      arn    = p.arn
+      policy = jsondecode(p.policy)
     }
   }
 }
@@ -53,4 +71,21 @@ output "observability_documents" {
       desired_sampling_percentage = aws_xray_indexing_rule.default.rule[0].probabilistic[0].desired_sampling_percentage
     }
   }
+}
+
+# Policy parts that no role of this module carries yet, as policy documents: rl-operator-agent waits
+# for the takeover of rl-operator (PLAN.md decision D8). tests/roles.tftest.hcl compares each with
+# tests/golden/parts/<name>.json.
+output "unattached_policy_parts" {
+  description = "Policy documents of the parts that belong to no role here yet."
+  value = {
+    for part in ["rl-operator-agent"] : part => { Version = "2012-10-17", Statement = local.parts[part] }
+  }
+}
+
+# The statements of each shared part, so that the tests can check that every role that carries a
+# part carries all of it.
+output "policy_parts" {
+  description = "Statements of every policy part, by part name."
+  value       = local.parts
 }

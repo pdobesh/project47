@@ -34,7 +34,18 @@ def test_resource_policies_have_their_own_marker():
     ]
     assert update_golden.rendered_roles(lines) == {"rl-agent": {"path": "/rl/"}}
     assert update_golden.rendered_roles(lines, "Rendered resource policies: ") == {"rl-transaction-search": {"service": "logs"}}
-    assert set(update_golden.MARKERS.values()) == {"", "resource-policies"}
+    assert set(update_golden.MARKERS.values()) == {"", "resource-policies", "parts", "managed"}
+
+
+def test_parts_and_managed_policies_have_their_own_markers():
+    lines = [
+        diagnostic('Rendered: {"rl-agent": {"path": "/rl/"}}'),
+        diagnostic('Policy parts differ. Rendered policy parts: {"rl-operator-agent": {"Version": "2012-10-17"}}'),
+        diagnostic('Managed policies differ. Rendered managed policies: {"rl-agent-stack": {"path": "/rl/"}}'),
+    ]
+    assert update_golden.rendered_roles(lines) == {"rl-agent": {"path": "/rl/"}}
+    assert update_golden.rendered_roles(lines, "Rendered policy parts: ") == {"rl-operator-agent": {"Version": "2012-10-17"}}
+    assert update_golden.rendered_roles(lines, "Rendered managed policies: ") == {"rl-agent-stack": {"path": "/rl/"}}
 
 
 def test_golden_path_accepts_a_role_name(tmp_path):

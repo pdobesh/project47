@@ -16,6 +16,14 @@ mock_provider "aws" {
       user_id    = "reader"
     }
   }
+
+  # The one managed policy (its ARN is computed by AWS; the mock fills in what AWS would return).
+  mock_resource "aws_iam_policy" {
+    override_during = plan
+    defaults = {
+      arn = "arn:aws:iam::111122223333:policy/rl/rl-agent-stack"
+    }
+  }
 }
 
 variables {
@@ -25,6 +33,22 @@ variables {
 
 run "roles_equal_their_golden_files" {
   command = plan
+
+  assert {
+    condition = alltrue([
+      for name, doc in output.managed_policy_documents :
+      fileexists("tests/golden/managed/${name}.json") && jsonencode(doc) == jsonencode(jsondecode(file("tests/golden/managed/${name}.json")))
+    ]) && toset(keys(output.managed_policy_documents)) == toset([for f in fileset("tests/golden/managed", "*.json") : trimsuffix(f, ".json")])
+    error_message = "Managed policies differ from their golden files. Rendered managed policies: ${jsonencode({ for name, doc in output.managed_policy_documents : name => doc if !fileexists("tests/golden/managed/${name}.json") || jsonencode(doc) != jsonencode(try(jsondecode(file("tests/golden/managed/${name}.json")), null)) })}"
+  }
+
+  assert {
+    condition = alltrue([
+      for part, doc in output.unattached_policy_parts :
+      fileexists("tests/golden/parts/${part}.json") && jsonencode(doc) == jsonencode(jsondecode(file("tests/golden/parts/${part}.json")))
+    ])
+    error_message = "Policy parts differ from their golden files. Rendered policy parts: ${jsonencode({ for part, doc in output.unattached_policy_parts : part => doc if !fileexists("tests/golden/parts/${part}.json") || jsonencode(doc) != jsonencode(try(jsondecode(file("tests/golden/parts/${part}.json")), null)) })}"
+  }
 
   assert {
     condition = toset(keys(output.role_documents)) == toset([
@@ -48,57 +72,68 @@ run "statements_follow_the_wildcard_rules" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
-          for s in policy.Statement : [for a in flatten([s.Action]) : !strcontains(a, "*")]
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
+          for s in policy.Statement : [for a in flatten([try(s.Action, []), try(s.NotAction, [])]) : !strcontains(a, "*")]
         ]
       ]
     ]))
-    error_message = "No action may contain a wildcard."
+    error_message = "No action may contain a wildcard, not even in a Deny."
   }
 
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
-          s.Effect == "Allow" && length(setsubtract(keys(s), ["Sid", "Effect", "Action", "Resource", "Condition"])) == 0
+          s.Effect == "Allow" ? contains(keys(s), "Action") && length(setsubtract(keys(s), ["Sid", "Effect", "Action", "Resource", "Condition"])) == 0 : (
+            s.Effect == "Deny" && doc.path == "/rl/ci/" && !contains(flatten([s.Resource]), "*")
+            && length(setsubtract(keys(s), ["Sid", "Effect", "Action", "NotAction", "Resource"])) == 0
+          )
         ]
       ]
     ]))
-    error_message = "Statements are Allow with Sid, Effect, Action, Resource and optional Condition only: no NotAction, NotResource or Principal."
+    error_message = "Allow statements have Sid, Effect, Action, Resource and optional Condition only (no NotAction, NotResource or Principal). Deny statements are only in the CI roles under /rl/ci/, without a condition and never on \"*\"."
   }
 
-  # The only actions that may run on "*": the two AgentCore creates have no resource type in the
-  # service authorization reference (they are tied to a tag instead), three list calls, the two SSM
-  # reads of a command's results, X-Ray segment writes, and CloudWatch metrics (which are tied to a
-  # namespace instead). None of these has a resource type to narrow (ADR 0003).
+  # The only actions that may run on "*": the three AgentCore creates have no resource type in the
+  # service authorization reference (they are tied to a tag instead), six list calls, the two SSM
+  # reads of a command's results, four X-Ray writes and sampling reads, and CloudWatch metrics
+  # (which are tied to a namespace instead). None of these has a resource type to narrow (ADR 0003;
+  # Brief 7 adds the runtime create, the three runtime lists and three X-Ray actions).
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement : [
-            for a in flatten([s.Action]) : contains([
+            for a in flatten([try(s.Action, [])]) : contains([
               "bedrock-agentcore:CreateGateway",
               "bedrock-agentcore:CreatePolicyEngine",
+              "bedrock-agentcore:CreateAgentRuntime",
               "bedrock-agentcore:ListGateways",
               "bedrock-agentcore:ListPolicyEngines",
+              "bedrock-agentcore:ListAgentRuntimes",
+              "bedrock-agentcore:ListAgentRuntimeVersions",
+              "bedrock-agentcore:ListAgentRuntimeEndpoints",
               "ssm:DescribeParameters",
               "ssm:GetCommandInvocation",
               "ssm:ListCommandInvocations",
               "xray:PutTraceSegments",
+              "xray:PutTelemetryRecords",
+              "xray:GetSamplingRules",
+              "xray:GetSamplingTargets",
               "cloudwatch:PutMetricData",
             ], a)
           ] if contains(flatten([s.Resource]), "*")
         ]
       ]
     ]))
-    error_message = "\"Resource\": \"*\" is allowed only for the nine listed actions."
+    error_message = "\"Resource\": \"*\" is allowed only for the sixteen listed actions."
   }
 
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
           try(s.Condition.StringEquals["aws:RequestedRegion"], "") == "eu-north-1"
           if contains(flatten([s.Resource]), "*")
@@ -111,14 +146,14 @@ run "statements_follow_the_wildcard_rules" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
           try(s.Condition.StringEquals["aws:RequestTag/Project"], "") == "aws-reliability-lab"
-          if length(setintersection(toset(flatten([s.Action])), ["bedrock-agentcore:CreateGateway", "bedrock-agentcore:CreatePolicyEngine"])) > 0
+          if length(setintersection(toset(flatten([try(s.Action, [])])), ["bedrock-agentcore:CreateGateway", "bedrock-agentcore:CreatePolicyEngine", "bedrock-agentcore:CreateAgentRuntime"])) > 0
         ]
       ]
     ]))
-    error_message = "Gateways and policy engines may only be created with the tag Project = aws-reliability-lab."
+    error_message = "Gateways, policy engines and agent runtimes may only be created with the tag Project = aws-reliability-lab."
   }
 
   # S3 bucket ARNs carry no account: without this condition a bucket of the same name in another
@@ -127,14 +162,14 @@ run "statements_follow_the_wildcard_rules" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
           try(s.Condition.StringEquals["s3:ResourceAccount"], "") == "111122223333"
-          if anytrue([for a in flatten([s.Action]) : startswith(a, "s3:")]) && toset(flatten([s.Action])) != toset(["s3:CreateBucket"])
+          if s.Effect == "Allow" && anytrue([for a in flatten([try(s.Action, [])]) : startswith(a, "s3:")]) && toset(flatten([try(s.Action, [])])) != toset(["s3:CreateBucket"])
         ]
       ]
     ]))
-    error_message = "Every S3 statement other than s3:CreateBucket carries s3:ResourceAccount = the account's own ID."
+    error_message = "Every S3 Allow statement other than s3:CreateBucket carries s3:ResourceAccount = the account's own ID."
   }
 
   assert {
@@ -144,35 +179,72 @@ run "statements_follow_the_wildcard_rules" {
     ])
     error_message = "An inline policy is longer than the IAM limit of 10,240 characters."
   }
+
+  assert {
+    condition = alltrue([
+      for name, doc in output.managed_policy_documents : length(jsonencode(doc.policy)) <= 6144
+    ])
+    error_message = "A managed policy is longer than the IAM limit of 6,144 characters."
+  }
 }
 
 run "dangerous_actions_stay_where_they_belong" {
   command = plan
 
-  # IAM: rl-plan reads its own lab roles, rl-apply passes service roles, nobody else touches IAM.
+  # IAM: rl-plan reads its own lab roles; rl-apply and rl-ci-agent-deploy pass roles and create the
+  # runtime identity's service-linked role; nobody else touches IAM. Deny statements name IAM reads
+  # in NotAction only.
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement : [
-            for a in flatten([s.Action]) :
+            for a in flatten([try(s.Action, [])]) :
             role == "rl-plan" ? contains(["iam:GetRole", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:ListRoleTags"], a) :
-            role == "rl-apply" ? a == "iam:PassRole" : false
-            if startswith(a, "iam:")
+            contains(["rl-apply", "rl-ci-agent-deploy"], role) ? contains(["iam:PassRole", "iam:CreateServiceLinkedRole"], a) : false
+            if startswith(a, "iam:") && s.Effect == "Allow"
           ]
         ]
       ]
     ]))
-    error_message = "Only rl-plan (read) and rl-apply (iam:PassRole) may have IAM actions."
+    error_message = "Only rl-plan (read), rl-apply and rl-ci-agent-deploy (iam:PassRole, iam:CreateServiceLinkedRole) may have IAM actions."
   }
 
   assert {
     condition = alltrue(flatten([
-      for name, policy in output.role_documents["rl-apply"].inline_policies : [
+      for name, policy in merge(output.role_documents["rl-ci-agent-deploy"].inline_policies, output.role_documents["rl-ci-agent-deploy"].managed_policies) : [
+        for s in policy.Statement :
+        s.Resource == "arn:aws:iam::111122223333:role/rl/rl-agent" &&
+        jsonencode(s.Condition) == jsonencode({ StringEquals = { "iam:PassedToService" = "bedrock-agentcore.amazonaws.com" } })
+        if contains(flatten([try(s.Action, [])]), "iam:PassRole")
+      ]
+    ]))
+    error_message = "rl-ci-agent-deploy may pass rl-agent to AgentCore and nothing else."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for role, doc in output.role_documents : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
+          for s in policy.Statement :
+          contains(["rl-apply", "rl-ci-agent-deploy"], role)
+          && toset(flatten([s.Action])) == toset(["iam:CreateServiceLinkedRole"])
+          && s.Resource == "arn:aws:iam::111122223333:role/aws-service-role/runtime-identity.bedrock-agentcore.amazonaws.com/AWSServiceRoleForBedrockAgentCoreRuntimeIdentity"
+          && jsonencode(s.Condition) == jsonencode({ StringEquals = { "iam:AWSServiceName" = "runtime-identity.bedrock-agentcore.amazonaws.com" } })
+          if contains(flatten([try(s.Action, [])]), "iam:CreateServiceLinkedRole")
+        ]
+      ]
+    ]))
+    error_message = "Only rl-apply and rl-ci-agent-deploy may create a service-linked role, and only the runtime identity's."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name, policy in merge(output.role_documents["rl-apply"].inline_policies, output.role_documents["rl-apply"].managed_policies) : [
         for s in policy.Statement :
         s.Resource == "arn:aws:iam::111122223333:role/rl/*" &&
         length(setsubtract(toset(flatten([s.Condition.StringEquals["iam:PassedToService"]])), ["lambda.amazonaws.com", "bedrock-agentcore.amazonaws.com"])) == 0
-        if contains(flatten([s.Action]), "iam:PassRole")
+        if contains(flatten([try(s.Action, [])]), "iam:PassRole")
       ]
     ]))
     error_message = "rl-apply may pass only roles under /rl/, and only to Lambda and AgentCore."
@@ -184,60 +256,70 @@ run "dangerous_actions_stay_where_they_belong" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement : [
-            for r in flatten([s.Resource]) : !endswith(r, ":gateway/*") && !endswith(r, ":policy-engine/*")
+            for r in flatten([s.Resource]) : !endswith(r, ":gateway/*") && !endswith(r, ":policy-engine/*") && !endswith(r, ":runtime/*")
           ]
         ]
       ]
     ]))
-    error_message = "No statement may name every gateway or every policy engine; write the create-time placeholder with IAM's literal asterisk $${*}."
+    error_message = "No statement may name every gateway, policy engine or runtime; write the create-time placeholder with IAM's literal asterisk $${*}."
   }
 
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
-          role == "rl-apply"
-          && toset(flatten([s.Action])) == toset(["bedrock-agentcore:TagResource"])
+          contains(["rl-apply", "rl-ci-agent-deploy"], role)
+          && toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:TagResource"])
           && try(s.Condition.StringEquals["aws:RequestTag/Project"], "") == "aws-reliability-lab"
           && length(setsubtract(toset(try(s.Condition["ForAllValues:StringEquals"]["aws:TagKeys"], ["(missing)"])), ["Project", "Repo", "ManagedBy"])) == 0
           if anytrue([for r in flatten([s.Resource]) : endswith(r, "/$${*}")])
         ]
       ]
     ]))
-    error_message = "On a create-time placeholder ARN only rl-apply may tag, only with Project = aws-reliability-lab and only the lab's three tag keys."
+    error_message = "On a create-time placeholder ARN only rl-apply and rl-ci-agent-deploy may tag, only with Project = aws-reliability-lab and only the lab's three tag keys."
   }
 
   # CreateGateway creates the gateway's workload identity with the caller's credentials (first infra
   # apply, Phase A5). The action needs both resources of the request: the directory and the identity,
-  # which is named like the gateway ID. Nothing else may touch workload identities.
+  # which is named like the gateway ID. CreateAgentRuntime and DeleteAgentRuntime do the same for the
+  # runtime's identity (PLAN.md, A0). Nothing else may touch workload identities.
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
-          role == "rl-apply"
-          && toset(flatten([s.Action])) == toset(["bedrock-agentcore:CreateWorkloadIdentity"])
-          && toset(flatten([s.Resource])) == toset([
-            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default",
-            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl-tools-*",
-          ])
-          if anytrue([for a in flatten([s.Action]) : strcontains(a, "WorkloadIdentity")])
+          (
+            role == "rl-apply"
+            && toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:CreateWorkloadIdentity"])
+            && toset(flatten([s.Resource])) == toset([
+              "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default",
+              "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl-tools-*",
+            ])
+            ) || (
+            contains(["rl-apply", "rl-ci-agent-deploy"], role)
+            && toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:CreateWorkloadIdentity", "bedrock-agentcore:DeleteWorkloadIdentity"])
+            && toset(flatten([s.Resource])) == toset([
+              "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default",
+              "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl_agent-*",
+            ])
+          )
+          if anytrue([for a in flatten([try(s.Action, [])]) : strcontains(a, "WorkloadIdentity")])
           || anytrue([for r in flatten([s.Resource]) : strcontains(r, ":workload-identity-directory/")])
         ]
       ]
     ]))
-    error_message = "Only rl-apply may touch workload identities: CreateWorkloadIdentity in the default directory, for identities named rl-tools-*."
+    error_message = "Only rl-apply (gateways and runtime) and rl-ci-agent-deploy (runtime) may touch workload identities, in the default directory, for identities named rl-tools-* or rl_agent-*."
   }
 
   # Only the live tool may ever send an SSM command.
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
-          for s in policy.Statement : !contains(flatten([s.Action]), "ssm:SendCommand") if role != "rl-tool-live"
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
+          for s in policy.Statement : !contains(flatten([try(s.Action, [])]), "ssm:SendCommand") if role != "rl-tool-live"
         ]
       ]
     ]))
@@ -248,13 +330,13 @@ run "dangerous_actions_stay_where_they_belong" {
   # document and each target instance; a tag condition on the document statement would never match.
   assert {
     condition = alltrue(flatten([
-      for name, policy in output.role_documents["rl-tool-live"].inline_policies : [
+      for name, policy in merge(output.role_documents["rl-tool-live"].inline_policies, output.role_documents["rl-tool-live"].managed_policies) : [
         for s in policy.Statement :
-        toset(flatten([s.Action])) == toset(["ssm:SendCommand"]) && (
+        toset(flatten([try(s.Action, [])])) == toset(["ssm:SendCommand"]) && (
           (jsonencode(flatten([s.Resource])) == jsonencode(["arn:aws:ssm:eu-north-1:111122223333:document/rl-evidence"]) && try(s.Condition, null) == null)
           || (jsonencode(flatten([s.Resource])) == jsonencode(["arn:aws:ec2:eu-north-1:111122223333:instance/*"])
           && jsonencode(s.Condition) == jsonencode({ StringEquals = { "ssm:resourceTag/Project" = "aws-reliability-lab" } }))
-        ) if contains(flatten([s.Action]), "ssm:SendCommand")
+        ) if contains(flatten([try(s.Action, [])]), "ssm:SendCommand")
       ]
     ]))
     error_message = "rl-tool-live may send the document rl-evidence and nothing else, to instances tagged Project = aws-reliability-lab only."
@@ -264,11 +346,11 @@ run "dangerous_actions_stay_where_they_belong" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement : [
             for r in flatten([s.Resource]) :
             role == "rl-tool-live" ? r == "arn:aws:s3:::rl-evidence-111122223333-eu-north-1/live/*" : !strcontains(r, "/live/")
-          ] if contains(flatten([s.Action]), "s3:PutObject")
+          ] if contains(flatten([try(s.Action, [])]), "s3:PutObject")
         ]
       ]
     ]))
@@ -278,10 +360,10 @@ run "dangerous_actions_stay_where_they_belong" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
           try(s.Condition.StringEquals["cloudwatch:namespace"], "") == "bedrock-agentcore"
-          if contains(flatten([s.Action]), "cloudwatch:PutMetricData")
+          if contains(flatten([try(s.Action, [])]), "cloudwatch:PutMetricData")
         ]
       ]
     ]))
@@ -292,9 +374,9 @@ run "dangerous_actions_stay_where_they_belong" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement : contains(["rl-agent", "rl-apply"], role)
-          if contains(flatten([s.Action]), "bedrock-agentcore:InvokeGateway") && anytrue([
+          if contains(flatten([try(s.Action, [])]), "bedrock-agentcore:InvokeGateway") && anytrue([
             for r in flatten([s.Resource]) : endswith(r, ":gateway/rl-tools-live-*") || endswith(r, ":gateway/rl-tools-*")
           ])
         ]
@@ -305,21 +387,49 @@ run "dangerous_actions_stay_where_they_belong" {
 
   assert {
     condition = toset(flatten([
-      for name, policy in output.role_documents["rl-agent"].inline_policies : [
-        for s in policy.Statement : flatten([s.Action])
+      for name, policy in merge(output.role_documents["rl-agent"].inline_policies, output.role_documents["rl-agent"].managed_policies) : [
+        for s in policy.Statement : flatten([try(s.Action, [])])
       ]
-    ])) == toset(["bedrock:InvokeModel", "bedrock-agentcore:InvokeGateway", "logs:CreateLogStream", "logs:PutLogEvents", "xray:PutTraceSegments", "cloudwatch:PutMetricData"])
-    error_message = "rl-agent has two business permissions (one model, both gateways) and its own telemetry, nothing else."
+      ])) == toset([
+      "bedrock:InvokeModel", "bedrock-agentcore:InvokeGateway", "s3:GetObject", "s3:GetObjectVersion",
+      "logs:CreateLogGroup", "logs:DescribeLogStreams", "logs:DescribeLogGroups", "logs:CreateLogStream", "logs:PutLogEvents",
+      "xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets", "cloudwatch:PutMetricData",
+    ])
+    error_message = "rl-agent has two business permissions (one model, both gateways), reads its zip, and writes its own telemetry, nothing else."
+  }
+
+  # Its one AgentCore action is calling a gateway: it can never change a runtime, an endpoint or a
+  # gateway, not even its own.
+  assert {
+    condition = alltrue(flatten([
+      for name, policy in merge(output.role_documents["rl-agent"].inline_policies, output.role_documents["rl-agent"].managed_policies) : [
+        for s in policy.Statement : [
+          for a in flatten([try(s.Action, [])]) : a == "bedrock-agentcore:InvokeGateway" if startswith(a, "bedrock-agentcore:")
+        ]
+      ]
+    ]))
+    error_message = "rl-agent has no AgentCore control-plane action."
   }
 
   assert {
     condition = alltrue(flatten([
-      for name, policy in output.role_documents["rl-agent"].inline_policies : [
+      for name, policy in merge(output.role_documents["rl-agent"].inline_policies, output.role_documents["rl-agent"].managed_policies) : [
+        for s in policy.Statement :
+        s.Resource == "arn:aws:s3:::rl-artifacts-111122223333-eu-north-1/agent/*"
+        if anytrue([for a in flatten([try(s.Action, [])]) : startswith(a, "s3:")])
+      ]
+    ]))
+    error_message = "rl-agent reads S3 only under agent/ in the artifacts bucket."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name, policy in merge(output.role_documents["rl-agent"].inline_policies, output.role_documents["rl-agent"].managed_policies) : [
         for s in policy.Statement :
         toset(flatten([s.Resource])) == toset([
           "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-cases-*",
           "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-live-*",
-        ]) if contains(flatten([s.Action]), "bedrock-agentcore:InvokeGateway")
+        ]) if contains(flatten([try(s.Action, [])]), "bedrock-agentcore:InvokeGateway")
       ]
     ]))
     error_message = "rl-agent invokes exactly the two lab gateways."
@@ -329,8 +439,8 @@ run "dangerous_actions_stay_where_they_belong" {
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
-        for name, policy in doc.inline_policies : [
-          for s in policy.Statement : !contains(flatten([s.Action]), "lambda:InvokeFunction") if !startswith(role, "rl-gateway-")
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
+          for s in policy.Statement : !contains(flatten([try(s.Action, [])]), "lambda:InvokeFunction") if !startswith(role, "rl-gateway-")
         ]
       ]
     ]))
@@ -340,10 +450,10 @@ run "dangerous_actions_stay_where_they_belong" {
   # The acceptance check "rl-triage cannot call the live gateway" starts here.
   assert {
     condition = alltrue(flatten([
-      for name, policy in output.role_documents["rl-triage"].inline_policies : [
+      for name, policy in merge(output.role_documents["rl-triage"].inline_policies, output.role_documents["rl-triage"].managed_policies) : [
         for s in policy.Statement : alltrue([
           for r in flatten([s.Resource]) : endswith(r, ":gateway/rl-tools-cases-*")
-        ]) if contains(flatten([s.Action]), "bedrock-agentcore:InvokeGateway")
+        ]) if contains(flatten([try(s.Action, [])]), "bedrock-agentcore:InvokeGateway")
       ]
     ]))
     error_message = "rl-triage may invoke the cases gateway and nothing else."
@@ -351,11 +461,96 @@ run "dangerous_actions_stay_where_they_belong" {
 
   assert {
     condition = toset(flatten([
-      for name, policy in output.role_documents["rl-triage"].inline_policies : [
-        for s in policy.Statement : flatten([s.Action])
+      for name, policy in merge(output.role_documents["rl-triage"].inline_policies, output.role_documents["rl-triage"].managed_policies) : [
+        for s in policy.Statement : flatten([try(s.Action, [])])
       ]
     ])) == toset(["bedrock:InvokeModel", "bedrock-agentcore:InvokeGateway"])
     error_message = "rl-triage has two business permissions: one model and the cases gateway."
+  }
+}
+
+run "shared_parts_and_ci_roles" {
+  command = plan
+
+  # The agent statements are written once (policies/parts/): the deploy role and rl-apply carry every
+  # statement of agent-stack (through the managed policy rl-agent-stack), and the CI plan role and
+  # rl-plan every statement of agent-read (in their inline policies).
+  assert {
+    condition = alltrue(flatten([
+      for part, roles in { "agent-stack" = ["rl-apply", "rl-ci-agent-deploy"], "agent-read" = ["rl-plan", "rl-ci-agent-plan"] } : [
+        for role in roles : [
+          for statement in output.policy_parts[part] : contains([
+            for s in flatten([for p in values(merge(output.role_documents[role].inline_policies, output.role_documents[role].managed_policies)) : p.Statement]) : jsonencode(s)
+          ], jsonencode(statement))
+        ]
+      ]
+    ]))
+    error_message = "rl-apply and rl-ci-agent-deploy must carry every statement of agent-stack, rl-plan and rl-ci-agent-plan every statement of agent-read."
+  }
+
+  # Runtime IDs are <name>-<10 characters>, and IAM's * also matches "/". The operator's runtime ARN
+  # therefore ends in ten "?", so that it can never match an endpoint ARN such as .../DEFAULT.
+  assert {
+    condition = toset(flatten([
+      for s in output.policy_parts["rl-operator-agent"] : flatten([s.Resource])
+      ])) == toset([
+      "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-??????????",
+      "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-??????????/runtime-endpoint/live",
+      "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/enabled",
+    ])
+    error_message = "The agent part of rl-operator names the runtime, its endpoint live and the kill switch parameter, nothing else."
+  }
+
+  # Neither CI role reaches the gateways, the policy engine, the tools or the Brief 6 state.
+  assert {
+    condition = alltrue(flatten([
+      for role in ["rl-ci-agent-plan", "rl-ci-agent-deploy"] : [
+        for s in flatten([for p in values(merge(output.role_documents[role].inline_policies, output.role_documents[role].managed_policies)) : p.Statement]) : [
+          for r in flatten([s.Resource]) :
+          !strcontains(r, ":gateway/") && !strcontains(r, ":policy-engine/") && !strcontains(r, ":function:") && !strcontains(r, "rl-evidence")
+          && (s.Effect == "Deny" || (!strcontains(r, "/project46/") && !strcontains(r, "/bootstrap/") && !endswith(r, "/infra/terraform.tfstate")))
+        ]
+      ]
+    ]))
+    error_message = "The CI roles reach the agent stack only: no gateway, policy engine, function, evidence or Brief 6 state."
+  }
+
+  assert {
+    condition = alltrue([
+      for role in ["rl-ci-agent-plan", "rl-ci-agent-deploy"] :
+      length([
+        for s in flatten([for p in values(merge(output.role_documents[role].inline_policies, output.role_documents[role].managed_policies)) : p.Statement]) : s
+        if s.Effect == "Deny" && toset(flatten([s.Resource])) == toset([
+          "arn:aws:iam::111122223333:role/rl/ci/*",
+          "arn:aws:iam::111122223333:policy/rl/rl-agent-stack",
+          "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com",
+          "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/bootstrap/*",
+          "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/infra/*",
+        ])
+      ]) == 1
+    ])
+    error_message = "Each CI role denies everything but reads on the CI roles, the shared managed policy and the OIDC provider, and everything on the Brief 6 state keys."
+  }
+
+  # The plan role writes nothing but its state lock and plan files, and otherwise only reads.
+  assert {
+    condition = alltrue(flatten([
+      for s in values(output.role_documents["rl-ci-agent-plan"].inline_policies)[0].Statement : [
+        for r in flatten([s.Resource]) :
+        endswith(r, "/project47/infra-agent/terraform.tfstate.tflock") || endswith(r, "/project47/plans/*")
+      ] if s.Effect == "Allow" && length(setintersection(toset(flatten([s.Action])), ["s3:PutObject", "s3:DeleteObject"])) > 0
+    ]))
+    error_message = "rl-ci-agent-plan writes only its state lock and plan files."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for s in values(output.role_documents["rl-ci-agent-plan"].inline_policies)[0].Statement : [
+        for a in flatten([s.Action]) :
+        contains(["s3:PutObject", "s3:DeleteObject"], a) || can(regex("^[a-z0-9-]+:(Get|List|Describe)[A-Za-z]*$", a))
+      ] if s.Effect == "Allow"
+    ]))
+    error_message = "rl-ci-agent-plan only reads, apart from S3 writes on its lock and plan files."
   }
 }
 
@@ -365,17 +560,18 @@ run "trust_and_shape_of_every_role" {
   assert {
     condition = alltrue([
       for role, doc in output.role_documents :
-      doc.max_session_duration == 3600 && length(doc.managed_policy_arns) == 0 && toset(doc.exclusive_inline) == toset([role]) && toset(keys(doc.inline_policies)) == toset([role])
+      doc.max_session_duration == 3600 && toset(doc.exclusive_inline) == toset([role]) && toset(keys(doc.inline_policies)) == toset([role])
+      && jsonencode(sort(doc.managed_policy_arns)) == jsonencode(contains(["rl-apply", "rl-ci-agent-deploy"], role) ? ["arn:aws:iam::111122223333:policy/rl/rl-agent-stack"] : [])
     ])
-    error_message = "Every role: one-hour sessions, exactly one inline policy named like the role, no managed policy."
+    error_message = "Every role: one-hour sessions, exactly one inline policy named like the role. The one managed policy, rl-agent-stack, is attached to rl-apply and rl-ci-agent-deploy and to no other role."
   }
 
   assert {
     condition = alltrue([
       for role, doc in output.role_documents :
-      doc.path == (contains(["rl-plan", "rl-apply", "rl-triage"], role) ? "/" : "/rl/")
+      doc.path == (contains(["rl-plan", "rl-apply", "rl-triage"], role) ? "/" : startswith(role, "rl-ci-") ? "/rl/ci/" : "/rl/")
     ])
-    error_message = "Service roles live under /rl/ (the only path rl-apply may pass); the owner's roles under /."
+    error_message = "Service roles live under /rl/ (the only path rl-apply may pass), GitHub Actions roles under /rl/ci/, the owner's roles under /."
   }
 
   assert {
@@ -392,8 +588,37 @@ run "trust_and_shape_of_every_role" {
     condition = alltrue([
       for role, doc in output.role_documents :
       length(doc.trust_policy.Statement) == 1 && doc.trust_policy.Statement[0].Action == "sts:AssumeRole"
+      if !startswith(role, "rl-ci-")
     ])
-    error_message = "Every trust policy has one statement that allows sts:AssumeRole only."
+    error_message = "Every trust policy outside /rl/ci/ has one statement that allows sts:AssumeRole only."
+  }
+
+  # GitHub Actions (PLAN.md decision D1): the OIDC provider only, StringEquals only, the audience and
+  # the subject in every statement, besides them only workflow, job_workflow_ref and ref.
+  assert {
+    condition = alltrue(flatten([
+      for role, doc in output.role_documents : [
+        for s in doc.trust_policy.Statement :
+        s.Effect == "Allow" && s.Action == "sts:AssumeRoleWithWebIdentity"
+        && jsonencode(s.Principal) == jsonencode({ Federated = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com" })
+        && keys(s.Condition) == ["StringEquals"]
+        && s.Condition.StringEquals["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com"
+        && length(s.Condition.StringEquals["token.actions.githubusercontent.com:sub"]) == 1
+        && startswith(s.Condition.StringEquals["token.actions.githubusercontent.com:sub"][0], "repo:pdobesh@354404008/project47@1499406547:")
+        && length(setsubtract(keys(s.Condition.StringEquals), [for c in ["aud", "sub", "workflow", "job_workflow_ref", "ref"] : "token.actions.githubusercontent.com:${c}"])) == 0
+      ] if startswith(role, "rl-ci-")
+    ]))
+    error_message = "A CI role trusts this repository's GitHub OIDC tokens only, with StringEquals on aud, sub and at most workflow, job_workflow_ref and ref."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in output.role_documents["rl-ci-agent-deploy"].trust_policy.Statement :
+      s.Condition.StringEquals["token.actions.githubusercontent.com:sub"] == ["repo:pdobesh@354404008/project47@1499406547:environment:prod"]
+      && s.Condition.StringEquals["token.actions.githubusercontent.com:ref"] == ["refs/heads/main"]
+      && length(s.Condition.StringEquals["token.actions.githubusercontent.com:job_workflow_ref"]) > 0
+    ])
+    error_message = "rl-ci-agent-deploy is assumed only by a job in the environment prod, on main, from a named workflow file."
   }
 
   assert {
