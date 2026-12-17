@@ -42,6 +42,9 @@ def one_call(client, arn: str, payload: dict, run_id: str, endpoint: str = ac.EN
              ledger: Path | None = None) -> dict:
     """One session: ledger line, the call, and the stop in `finally`."""
     sid = ac.session_id(run_id)
+    if endpoint != ac.ENDPOINT:
+        # The one call that is meant to be refused (T7): no session can exist, so nothing goes into the ledger.
+        return ac.invoke(client, arn, payload, sid, endpoint)
     ac.ledger_add({"event": "started", "session_id": sid, "run_id": run_id, "endpoint": endpoint,
                    "mode": payload.get("mode"), "at": ac.utc_now()}, ledger)
     try:

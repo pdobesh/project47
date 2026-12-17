@@ -48,7 +48,9 @@ def seconds(start: str, end: str) -> int:
 
 def reason_of(response: dict) -> str | None:
     if "error" in response:
-        return f"error:{response['error']}"
+        from agent import record
+
+        return record.masked(f"error:{response['error']}")  # type: ignore[return-value]
     return triage.summary(response).get("reason")
 
 
@@ -80,8 +82,11 @@ def main(argv=None, session_factory=ac.session_with_profile, results: Path | Non
     record: dict = {"alert": args.alert, "runs": [], "note": PROFILE_NOTE}
     off: dict = {}
 
+    stop = threading.Event()
+
     def switch_off() -> None:
-        sleep(args.off_after)
+        if stop.wait(args.off_after):  # the runs ended first: never write `off` after the test is over
+            return
         off["started_at"] = stamp()
         off["code"] = kill_switch.switch("off", session, quiet)
         off["confirmed_at"] = stamp()
@@ -98,6 +103,7 @@ def main(argv=None, session_factory=ac.session_with_profile, results: Path | Non
                 refused = run
                 break
     finally:
+        stop.set()
         thread.join(timeout=60)
         record["switch_on_code"] = kill_switch.switch("on", session, quiet)
     confirm = run_once(call, args.alert, len(record["runs"]) + 1)

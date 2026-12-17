@@ -289,3 +289,23 @@ def test_killswitch_test_fails_when_nothing_is_refused(tmp_path):
     code = killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "0", "--max-runs", "2"], world.session, tmp_path,
                                 lines.append, lambda s: None, tmp_path / "l")
     assert code == 1 and any("no run was refused" in line for line in lines)
+
+
+def test_killswitch_test_never_writes_off_after_the_runs_ended(tmp_path):
+    world = FakeWorld()
+    code = killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "1000", "--max-runs", "1"], world.session,
+                                tmp_path, lambda *_: None, lambda s: None, tmp_path / "l")
+    assert code == 1 and world.enabled is True
+    assert json.loads(next(tmp_path.iterdir()).read_text())["off"] == {}
+
+
+def test_a_runtime_error_text_is_masked_in_the_kill_switch_record():
+    text = killswitch_test.reason_of({"error": f"denied on arn:aws:bedrock-agentcore:eu-north-1:{ACCOUNT}:runtime/x"})
+    assert ACCOUNT not in text and text.startswith("error:")
+
+
+def test_a_call_on_the_default_endpoint_leaves_no_ledger_line(world, tmp_path):
+    ledger = tmp_path / "l.jsonl"
+    triage.main(["--info", "--runtime-id", RT_ID, "--endpoint", "DEFAULT"], world.session, tmp_path, ledger,
+                lambda *_: None)
+    assert world.calls[0]["qualifier"] == "DEFAULT" and not ledger.exists() and world.stopped == []
