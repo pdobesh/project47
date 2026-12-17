@@ -46,6 +46,18 @@ LAB_INSTANCE = ctx(**{"ssm:resourceTag/Project": "aws-reliability-lab"})
 OTHER_INSTANCE = ctx(**{"ssm:resourceTag/Project": "something-else"})
 INSTANCE = f"arn:aws:ec2:{R}:{A}:instance/i-0123456789abcdef0"
 
+
+def tag_request(project: str, *keys: str) -> list[dict]:
+    """A TagResource request: the Project tag's value and every tag key it sets."""
+    return ctx(**{"aws:RequestTag/Project": project}) + [
+        {"ContextKeyName": "aws:TagKeys", "ContextKeyValues": list(keys), "ContextKeyType": "stringList"}
+    ]
+
+
+LAB_TAGS = tag_request("aws-reliability-lab", "Project", "Repo", "ManagedBy")
+# The create-time placeholder: a literal asterisk where the new engine's ID will be (Phase B3).
+ENGINE_PLACEHOLDER = f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/*"
+
 # (role, action, resource, context, expected decision)
 CASES = [
     ("rl-triage", "bedrock:InvokeModel", f"arn:aws:bedrock:{R}::foundation-model/amazon.nova-lite-v1:0", [], "allowed"),
@@ -112,6 +124,12 @@ CASES = [
     ("rl-agent", "cloudwatch:PutMetricData", "*", ctx(**{"aws:RequestedRegion": R, "cloudwatch:namespace": "AWS/Lambda"}), "implicitDeny"),
     ("rl-agent", "ssm:SendCommand", f"arn:aws:ssm:{R}:{A}:document/rl-evidence", [], "implicitDeny"),
     ("rl-agent", "lambda:InvokeFunction", f"arn:aws:lambda:{R}:{A}:function:rl-tool-live", [], "implicitDeny"),
+    # Session B (B3): tagging a new policy engine at creation
+    ("rl-apply", "bedrock-agentcore:TagResource", ENGINE_PLACEHOLDER, LAB_TAGS, "allowed"),
+    ("rl-apply", "bedrock-agentcore:TagResource", ENGINE_PLACEHOLDER, tag_request("aws-reliability-lab", "Project", "Owner"), "implicitDeny"),
+    ("rl-apply", "bedrock-agentcore:TagResource", ENGINE_PLACEHOLDER, tag_request("other", "Project"), "implicitDeny"),
+    ("rl-apply", "bedrock-agentcore:TagResource", f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/other_engine-a1b2c3d4e5", LAB_TAGS, "implicitDeny"),
+    ("rl-plan", "bedrock-agentcore:TagResource", ENGINE_PLACEHOLDER, LAB_TAGS, "implicitDeny"),
     # Brief 7 (A0)
     ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", OWN, "allowed"),
     ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", FOREIGN, "implicitDeny"),
