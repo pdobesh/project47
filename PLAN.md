@@ -523,6 +523,13 @@ Differences from the decisions above:
     `YYYY.MM.DD-<run number>`. Known: the saved plan stays in S3 after a failed apply (no lifecycle rule
     for `project47/plans/` yet), and the first plan on the pull request fails on the missing
     `agent/release.json`, which is expected until the first release pull request.
+  - Owner tools for B2, B3, B5 and B7, written before the runtime exists and tested with a fake AWS
+    session only (not yet run against AWS): `tools/triage.py` (`--alert`, `--info`, `--selfcheck`),
+    `stop_sessions.py`, `agent_switch.py`, `rollback_test.py`, `killswitch_test.py`, with the shared
+    `tools/agentcore_client.py` (runtime ARN built from the profile's account and `RL_RUNTIME_ID`, one
+    session per call, ledger `results/agent/sessions.jsonl`). `--selfcheck` only saves what the runtime
+    answers: the `selfcheck` mode itself is the second part of A6. The kill switch test and the rollback
+    test write `results/killswitch/` and `results/rollback/`.
   - Differences from the plan: the module's failure tests sit in `infra/modules/agent-runtime/tests/`
     (a root cannot expect a failure inside a module); `release.json` needs `version`, `s3_key`,
     `s3_version_id`, `zip_sha256_base64`, `prompt_hash` and `model_id`.
