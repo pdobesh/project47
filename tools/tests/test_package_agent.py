@@ -188,3 +188,21 @@ def test_draft_holds_the_hashes_that_terraform_and_the_runtime_compare(stage, mo
     # S3 reports the checksum in base64; the module infra/modules/agent-runtime compares it (T4)
     assert base64.b64decode(release["zip_sha256_base64"]).hex() == release["zip_sha256"]
     assert len(release["prompt_hash"]) == 64 and len(release["tool_manifest_hash"]) == 64
+    assert len(release["policy_hash"]) == 64
+    assert release["model_id"] == "amazon.nova-lite-v1:0"
+
+
+def test_policy_hash_follows_the_rendered_policies(tmp_path, monkeypatch):
+    folder = tmp_path / "gateway" / "tests" / "rendered"
+    folder.mkdir(parents=True)
+    (folder / "a.cedar").write_text("permit (principal, action, resource);\n", encoding="utf-8")
+    monkeypatch.setattr(pkg, "REPO", tmp_path)
+    first = pkg.policy_hash()
+    (folder / "a.cedar").write_bytes(b"permit (principal, action, resource);\r\n")  # CRLF: same hash
+    assert pkg.policy_hash() == first
+    (folder / "b.cedar").write_text("forbid (principal, action, resource);\n", encoding="utf-8")
+    assert pkg.policy_hash() != first
+    for path in folder.glob("*.cedar"):
+        path.unlink()
+    with pytest.raises(pkg.PackageError):
+        pkg.policy_hash()

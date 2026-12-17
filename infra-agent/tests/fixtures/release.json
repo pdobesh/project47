@@ -1,10 +1,13 @@
 {
-  "version": "1.0.0+abc1234",
+  "version": "2026.12.17-1",
   "git_sha": "abc1234abc1234abc1234abc1234abc1234abc12",
-  "zip_sha256": "d1845c0b4b5500d38073ea7e32550474617c087f8368b7061a685d3f919cd464",
+  "zip_sha256": "d184710b4b5500d38073ea7e32550474617c087f8368b706685d313f919cd464",
   "zip_sha256_base64": "0YRxC0tVANOAc+p+MlUEdGF8CH+DaLcGaF0xP5Gc1GQ=",
   "s3_key": "agent/agent.zip",
   "s3_version_id": "fixtureVersionId0000000000000001",
   "prompt_hash": "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11",
-  "model_id": "amazon.nova-lite-v1:0"
+  "model_id": "amazon.nova-lite-v1:0",
+  "tool_manifest_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "policy_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "published_by_run": "12345678901"
 }
