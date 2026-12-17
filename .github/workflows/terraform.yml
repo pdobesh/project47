@@ -1,6 +1,7 @@
 name: terraform
 
-# Static checks of every Terraform root module on each pull request that touches it.
+# Static checks of every Terraform root module (and the agent-runtime module on its own) on each pull
+# request that touches it.
 # No AWS access of any kind (docs/adr/0001-no-aws-access-from-ci.md): the tests use a mocked provider.
 # The owner applies with tools/apply.py.
 
@@ -9,6 +10,8 @@ on:
     paths:
       - "bootstrap/**"
       - "infra/**"
+      - "infra-agent/**"
+      - "agent/release.json"
       - ".terraform-version"
       - ".github/workflows/terraform.yml"
   push:
@@ -16,6 +19,8 @@ on:
     paths:
       - "bootstrap/**"
       - "infra/**"
+      - "infra-agent/**"
+      - "agent/release.json"
       - ".terraform-version"
       - ".github/workflows/terraform.yml"
 
@@ -34,7 +39,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [bootstrap, infra] # infra's tests also read bootstrap's golden files
+        # infra's tests also read bootstrap's golden files; infra-agent calls the module and has its own tests
+        module: [bootstrap, infra, infra/modules/agent-runtime, infra-agent]
     defaults:
       run:
         working-directory: ${{ matrix.module }}

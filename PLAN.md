@@ -487,6 +487,21 @@ Differences from the decisions above:
     raw response yet.
   - `agent/tools.py` no longer imports the case corpus at module level, so the Runtime needs no
     `cases/` and no YAML reader from this code.
+- **A9, first part (branch `a9-agent-runtime-terraform`, 2026-12-17).** Done: the module and the root.
+  Not done: the jobs `plan`, `apply` and `publish`, `tools/oidc_env.sh`, `mask.py`,
+  `check_workflows.py` (a parallel session brings them over from Brief 5b) and `tools/release_pr.py`.
+  - `infra/modules/agent-runtime/`: runtime (T2, T3), endpoint `live` pinned to `live_version` (T5), the
+    zip checked by a postcondition on `aws_s3_object` against the base64 SHA-256 that
+    `release.draft.json` now carries as `zip_sha256_base64` (T4), log group, three metric filters and
+    the alarm (O3). `platform_version` has no default.
+  - `infra-agent/`: the root (state `project47/infra-agent/terraform.tfstate`), reads
+    `agent/release.json` and the SSM parameter `/rl/agent/gateway-url`, which the live gateway of
+    Session B (B3) must write. `agent.auto.tfvars` holds `live_version = "1"` and no
+    `platform_version` until the owner chooses; `.gitignore` and CLAUDE.md allow that one file.
+  - `terraform.yml` check now also runs the module's tests and `infra-agent`.
+  - Differences from the plan: the module's failure tests sit in `infra/modules/agent-runtime/tests/`
+    (a root cannot expect a failure inside a module); `release.json` needs `version`, `s3_key`,
+    `s3_version_id`, `zip_sha256_base64`, `prompt_hash` and `model_id`.
 - **For O2 (telemetry).** When tool input is not JSON, Strands logs up to 200 characters of it at
   WARNING (logger `strands.event_loop.streaming`). That is model output, so the Runtime must keep the
   `strands` loggers out of its log stream, or raise their level above WARNING. The O2 canary test

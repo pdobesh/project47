@@ -33,6 +33,7 @@ The zip is never built on Windows (CLAUDE.md): `build` and `import-check` exit t
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -243,6 +244,8 @@ def draft(data: bytes) -> dict:
         # true when a file that goes into the zip differs from the commit, an untracked one included
         "git_dirty": bool(_git("status", "--porcelain", "--untracked-files=all", "--", *sources)),
         "zip_sha256": hashlib.sha256(data).hexdigest(),
+        # S3 reports a SHA-256 checksum in base64; the Terraform module compares it (decision T4)
+        "zip_sha256_base64": base64.b64encode(hashlib.sha256(data).digest()).decode(),
         "zip_bytes": len(data),
         "s3_key": S3_KEY,
         "runtime": RUNTIME,
