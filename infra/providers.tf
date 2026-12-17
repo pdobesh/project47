@@ -7,7 +7,7 @@ terraform {
     }
   }
 
-  # State lives in the owner's shared state bucket under project46/infra/, with S3 native locking.
+  # State lives in the owner's shared state bucket under project47/infra/, with S3 native locking.
   # The bucket name contains the account ID, so it is not written here: it comes from the gitignored
   # backend.hcl (copy backend.hcl.example) via
   #   terraform init -backend-config=backend.hcl

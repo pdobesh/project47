@@ -130,7 +130,7 @@ run "names_match_the_role_policies_in_bootstrap" {
   }
 
   assert {
-    condition     = local.tags == { Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }
+    condition     = local.tags == { Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }
     error_message = "Default tags are Project, Repo and ManagedBy = terraform-infra."
   }
 }

@@ -2,9 +2,8 @@
 
 Learning project "Brief 7: Live triage agent on AgentCore Runtime". The plan, phases and decisions
 are in PLAN.md. The tree started as a copy of `pdobesh/project46` (Brief 6) at `6a35da8`. Brief 6
-work still lands in project46 until that brief ends; it is brought over in one pull request
-(PLAN.md, section 2, "Order"). Until the state move of PLAN.md decision D7, nothing in `bootstrap/`
-or `infra/` is applied from this repository, and those roots keep the name `project46`.
+is finished and `project46` is archived. Since the state move of PLAN.md decision D7, the states of
+`bootstrap/` and `infra/` live under `project47/` and both roots are applied from this repository.
 
 This repository is **public**. Every commit on every branch is published and stays in history.
 
@@ -92,8 +91,7 @@ This repository is **public**. Every commit on every branch is published and sta
   new commits' author emails.
 - Repository files are written in English.
 - Region `eu-north-1` only (the account's SCP allows no other).
-- Tags: `Project = aws-reliability-lab`, `Repo = project47` (`project46` in `bootstrap/` and `infra/`
-  until the state move), `ManagedBy = <root module>`. AgentCore gateway targets and policies take no
+- Tags: `Project = aws-reliability-lab`, `Repo = project47`, `ManagedBy = <root module>`. AgentCore gateway targets and policies take no
   tags: that is the one exception.
 - Python 3.12 for the Lambda functions and the tools; Python 3.13 for the agent, its tests and the
   Runtime (PLAN.md, A1). On Windows, call AWS from Python with boto3, not with JSON arguments to `aws`.

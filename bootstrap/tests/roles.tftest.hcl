@@ -508,7 +508,7 @@ run "shared_parts_and_ci_roles" {
         for s in flatten([for p in values(merge(output.role_documents[role].inline_policies, output.role_documents[role].managed_policies)) : p.Statement]) : [
           for r in flatten([s.Resource]) :
           !strcontains(r, ":gateway/") && !strcontains(r, ":policy-engine/") && !strcontains(r, ":function:") && !strcontains(r, "rl-evidence")
-          && (s.Effect == "Deny" || (!strcontains(r, "/project46/") && !strcontains(r, "/bootstrap/") && !endswith(r, "/infra/terraform.tfstate")))
+          && (s.Effect == "Deny" || (!strcontains(r, "/infra/") && !strcontains(r, "/bootstrap/") && !endswith(r, "/infra/terraform.tfstate")))
         ]
       ]
     ]))
@@ -524,8 +524,8 @@ run "shared_parts_and_ci_roles" {
           "arn:aws:iam::111122223333:role/rl/ci/*",
           "arn:aws:iam::111122223333:policy/rl/rl-agent-stack",
           "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com",
-          "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/bootstrap/*",
-          "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/infra/*",
+          "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/bootstrap/*",
+          "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra/*",
         ])
       ]) == 1
     ])

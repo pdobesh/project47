@@ -61,8 +61,8 @@
             "arn:aws:iam::111122223333:role/rl/ci/*",
             "arn:aws:iam::111122223333:policy/rl/rl-agent-stack",
             "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com",
-            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/bootstrap/*",
-            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/infra/*"
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/bootstrap/*",
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra/*"
           ],
           "Sid": "DenyAllButReadsOnCiRolesProviderAndOtherStates"
         },

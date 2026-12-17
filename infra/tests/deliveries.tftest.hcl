@@ -105,13 +105,13 @@ run "each_gateway_delivers_application_logs_and_traces" {
   assert {
     condition = alltrue(flatten([
       for kind in ["cases", "live"] : [
-        output.gateway_deliveries[kind].log_group.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }),
-        output.gateway_deliveries[kind].sources.logs.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }),
-        output.gateway_deliveries[kind].sources.traces.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }),
-        output.gateway_deliveries[kind].destinations.logs.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }),
-        output.gateway_deliveries[kind].destinations.traces.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }),
-        output.gateway_deliveries[kind].deliveries.logs.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }),
-        output.gateway_deliveries[kind].deliveries.traces.tags == tomap({ Project = "aws-reliability-lab", Repo = "project46", ManagedBy = "terraform-infra" }),
+        output.gateway_deliveries[kind].log_group.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }),
+        output.gateway_deliveries[kind].sources.logs.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }),
+        output.gateway_deliveries[kind].sources.traces.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }),
+        output.gateway_deliveries[kind].destinations.logs.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }),
+        output.gateway_deliveries[kind].destinations.traces.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }),
+        output.gateway_deliveries[kind].deliveries.logs.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }),
+        output.gateway_deliveries[kind].deliveries.traces.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" }),
       ]
     ]))
     error_message = "Every delivery resource and the log groups carry the three tags of the lab."

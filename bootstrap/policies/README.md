@@ -7,7 +7,7 @@ comments, so the reasons live here. The rendered result for account `11112222333
 Placeholders, and nothing else: `${partition}`, `${region}`, `${account_id}`, `${model_id}`,
 `${project_tag}`, `${state_bucket}`, `${state_prefix}`, `${evidence_bucket}`, `${agent_runtime}`,
 `${agent_state}`, `${plans_prefix}`, `${artifacts_bucket}`. The last three are Brief 7's own keys
-(`project47/…`); they do not follow `${state_prefix}`, which stays `project46` until the state move.
+(`project47/…`); they do not follow `${state_prefix}`, which is `project47` since the state move.
 
 ## Shared parts and the one managed policy (Brief 7, A0)
 

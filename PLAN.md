@@ -130,6 +130,16 @@ deliveries of both gateways. The gitleaks allowance of `project46` was skipped, 
 narrower one. One commit on top adds the parameter `/rl/agent/gateway-url` (D7) to `infra/`: Brief 6 did
 not write it. Brief 6 B6 and later are not brought over yet.
 
+State move of D7, prepared in branch `claude/state-move` (merge it only when the owner starts the move,
+after Brief 6 is finished and brought over): `state_prefix` and the tag `Repo` become `project47`, the two
+`backend.hcl.example` keys follow, and the golden files change in the state statements of `rl-apply`
+and `rl-plan` (which now names the two keys instead of `*/terraform.tfstate`) and in the state denies of the two CI roles. Descriptions that name `project46`
+stay, and so do the runbook URLs, because changing a description would update or replace the resource.
+Owner's order: back up both state files; `terraform init -migrate-state` of `bootstrap/` as `tf-admin`;
+`tools/apply.py bootstrap` (gives `rl-plan` and `rl-apply` the new keys); `init -migrate-state` of
+`infra/`; `tools/apply.py infra --plan-only` must show only tag changes (and the parameter, if not yet
+applied); apply; delete the old keys; archive `project46`.
+
 ---
 
 ## 3. Decisions fixed up front
