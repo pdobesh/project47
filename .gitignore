@@ -27,6 +27,8 @@ terraform.rc
 !*.tfvars.example
 *.auto.tfvars
 *.auto.tfvars.json
+# The one committed input file (PLAN.md, T1): live_version and platform_version, nothing else.
+!infra-agent/agent.auto.tfvars
 backend.hcl
 
 # Build output (Lambda packages are rebuilt from source)

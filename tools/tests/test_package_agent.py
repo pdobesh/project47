@@ -177,3 +177,14 @@ def test_draft_names_the_zip_and_the_lock(stage, monkeypatch):
     assert (release["s3_key"], release["runtime"], release["platform"]) == ("agent/agent.zip", "PYTHON_3_13", "aarch64-manylinux2014")
     assert release["run_id"] == "123"
     assert "version_id" not in release  # exists only after the upload (P4)
+
+
+def test_draft_holds_the_hashes_that_terraform_and_the_runtime_compare(stage, monkeypatch):
+    import base64
+
+    monkeypatch.setattr(pkg, "_git", lambda *args: "a" * 40 if args[0] == "rev-parse" else "")
+    data = pkg.build_zip(pkg.entries(stage))
+    release = pkg.draft(data)
+    # S3 reports the checksum in base64; the module infra/modules/agent-runtime compares it (T4)
+    assert base64.b64decode(release["zip_sha256_base64"]).hex() == release["zip_sha256"]
+    assert len(release["prompt_hash"]) == 64 and len(release["tool_manifest_hash"]) == 64

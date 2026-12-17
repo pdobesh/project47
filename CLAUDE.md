@@ -24,7 +24,8 @@ This repository is **public**. Every commit on every branch is published and sta
 ## Never commit
 
 - AWS access keys, any token or password, private keys.
-- Terraform state, plan files, any `*.tfvars` other than `*.tfvars.example`, any `backend.hcl`.
+- Terraform state, plan files, any `*.tfvars` other than `*.tfvars.example` and `infra-agent/agent.auto.tfvars`
+  (only `live_version` and `platform_version`, PLAN.md T1), any `backend.hcl`.
 - An AWS account ID. Templates take it from Terraform (`${account_id}`); tests use `111122223333`.
 - A recording, evidence text or prompt dump that has not gone through redaction.
 - The map from case ID to drill goes to Git but **never** to the evidence bucket.
