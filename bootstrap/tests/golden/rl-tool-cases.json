@@ -29,6 +29,7 @@
       "Version": "2012-10-17"
     }
   },
+  "managed_policies": {},
   "managed_policy_arns": [],
   "max_session_duration": 3600,
   "path": "/rl/",

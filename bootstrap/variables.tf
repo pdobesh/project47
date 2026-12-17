@@ -58,7 +58,7 @@ variable "model_id" {
 }
 
 variable "agent_runtime_name" {
-  description = "Name of the Brief 7 agent runtime. rl-agent trusts AgentCore Runtime only for runtime/<name>-*, and writes logs only under its log groups."
+  description = "Name of the Brief 7 agent runtime (infra-agent/ uses the same name). rl-agent trusts AgentCore Runtime only for runtime/<name>-*; the deploy roles manage only runtime/<name>-*."
   type        = string
   default     = "rl_agent"
 
@@ -97,4 +97,41 @@ variable "aws_config_ca_bundle" {
   description = "Optional ca_bundle path written into the printed config snippet (needed behind a TLS-inspecting proxy). Keep it in the gitignored terraform.tfvars."
   type        = string
   default     = ""
+}
+
+# The GitHub repository whose Actions may assume the /rl/ci/ roles (PLAN.md decision D1). Public
+# identifiers, not secrets. The numeric IDs come from the repository's OIDC subject format
+# (repos/pdobesh/project47/actions/oidc/customization/sub: use_default, immutable subject).
+variable "github_owner" {
+  description = "Owner of the repository whose workflows may assume the CI roles."
+  type        = string
+  default     = "pdobesh"
+}
+
+variable "github_owner_id" {
+  description = "Numeric ID of github_owner, as in the immutable OIDC subject."
+  type        = string
+  default     = "354404008"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_owner_id))
+    error_message = "The owner ID is a number."
+  }
+}
+
+variable "github_repo" {
+  description = "Repository whose workflows may assume the CI roles."
+  type        = string
+  default     = "project47"
+}
+
+variable "github_repo_id" {
+  description = "Numeric ID of github_repo, as in the immutable OIDC subject."
+  type        = string
+  default     = "1499406547"
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_repo_id))
+    error_message = "The repository ID is a number."
+  }
 }

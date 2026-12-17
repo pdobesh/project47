@@ -22,6 +22,35 @@
         },
         {
           "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::rl-artifacts-111122223333-eu-north-1/agent/*",
+          "Sid": "ReadOwnZip"
+        },
+        {
+          "Action": [
+            "logs:CreateLogGroup",
+            "logs:DescribeLogStreams"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/bedrock-agentcore/runtimes/rl_agent-*",
+          "Sid": "RuntimeLogGroups"
+        },
+        {
+          "Action": "logs:DescribeLogGroups",
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:*",
+          "Sid": "DescribeLogGroupsInAccount"
+        },
+        {
+          "Action": [
             "logs:CreateLogStream",
             "logs:PutLogEvents"
           ],
@@ -30,7 +59,12 @@
           "Sid": "RuntimeLogs"
         },
         {
-          "Action": "xray:PutTraceSegments",
+          "Action": [
+            "xray:PutTraceSegments",
+            "xray:PutTelemetryRecords",
+            "xray:GetSamplingRules",
+            "xray:GetSamplingTargets"
+          ],
           "Condition": {
             "StringEquals": {
               "aws:RequestedRegion": "eu-north-1"
@@ -38,7 +72,7 @@
           },
           "Effect": "Allow",
           "Resource": "*",
-          "Sid": "TraceSegments"
+          "Sid": "TracesAndSampling"
         },
         {
           "Action": "cloudwatch:PutMetricData",
@@ -56,6 +90,7 @@
       "Version": "2012-10-17"
     }
   },
+  "managed_policies": {},
   "managed_policy_arns": [],
   "max_session_duration": 3600,
   "path": "/rl/",

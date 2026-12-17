@@ -10,6 +10,15 @@
 #
 # Session B (B1) adds rl-tool-live, rl-gateway-live and rl-agent; observability.tf adds Transaction
 # Search and the resource policies that log and trace deliveries need.
+#
+# Brief 7 (A0) adds the agent runtime to rl-apply, rl-plan and rl-agent, and two GitHub Actions roles
+# under /rl/ci/. Statements that two roles must share live once in policies/parts/<part>.json.tftpl:
+#   - agent-read (rl-plan and rl-ci-agent-plan) is appended to the role's own inline policy;
+#   - agent-stack (rl-apply and rl-ci-agent-deploy) is the one customer managed policy of this module,
+#     rl-agent-stack, attached to both. IAM counts all inline policies of a role against one limit of
+#     10,240 characters, and rl-apply with the agent statements inline would pass it (PLAN.md, A0).
+# The part rl-operator-agent belongs to no role here yet: Brief 3 owns rl-operator until the takeover
+# of PLAN.md decision D8.
 
 data "aws_caller_identity" "current" {}
 
@@ -27,6 +36,16 @@ locals {
     state_prefix    = "project46"
     evidence_bucket = "rl-evidence-${local.account_id}-${var.region}"
     agent_runtime   = var.agent_runtime_name
+    # Brief 7's own keys: they do not follow state_prefix, which stays project46 until the state move.
+    agent_state      = "project47/infra-agent/terraform.tfstate"
+    plans_prefix     = "project47/plans"
+    artifacts_bucket = "rl-artifacts-${local.account_id}-${var.region}"
+  }
+
+  # Statements that must be identical in several roles.
+  parts = {
+    for part in ["agent-stack", "agent-read", "rl-operator-agent"] :
+    part => jsondecode(templatefile("${path.module}/policies/parts/${part}.json.tftpl", local.template_vars)).Statement
   }
 
   # --- trust policies -------------------------------------------------------------------------
@@ -101,18 +120,64 @@ locals {
     }]
   }
 
+  # GitHub Actions of this repository through OIDC (PLAN.md decision D1, the pattern of Brief 5b). The
+  # provider belongs to projekt41 and is only named here. One statement per subject, StringEquals
+  # only. The subject uses the repository's immutable format with numeric owner and repository IDs.
+  oidc_host = "token.actions.githubusercontent.com"
+  github    = "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}:"
+  workflows = "${var.github_owner}/${var.github_repo}/.github/workflows"
+  main_workflows = [
+    "${local.workflows}/terraform.yml@refs/heads/main",
+    "${local.workflows}/release.yml@refs/heads/main",
+  ]
+
+  # A pull request runs the branch's own workflow file, so pinning the file adds nothing there; the
+  # statement requires the workflow name instead. On main and in the environment prod only merged
+  # files run, so those statements pin the file and the ref.
+  github_claims = {
+    "rl-ci-agent-plan" = {
+      PullRequest = { sub = ["${local.github}pull_request"], workflow = ["terraform"] }
+      Main        = { sub = ["${local.github}ref:refs/heads/main"], job_workflow_ref = local.main_workflows }
+    }
+    "rl-ci-agent-deploy" = {
+      ProdEnvironment = { sub = ["${local.github}environment:prod"], job_workflow_ref = local.main_workflows, ref = ["refs/heads/main"] }
+    }
+  }
+
+  trust_github = {
+    for role, statements in local.github_claims : role => {
+      Version = "2012-10-17"
+      Statement = [
+        for sid, claims in statements : {
+          Sid       = sid
+          Effect    = "Allow"
+          Principal = { Federated = "arn:${local.partition}:iam::${local.account_id}:oidc-provider/${local.oidc_host}" }
+          Action    = "sts:AssumeRoleWithWebIdentity"
+          Condition = {
+            StringEquals = merge(
+              { "${local.oidc_host}:aud" = "sts.amazonaws.com" },
+              { for claim, values in claims : "${local.oidc_host}:${claim}" => values },
+            )
+          }
+        }
+      ]
+    }
+  }
+
   # --- the roles --------------------------------------------------------------------------------
 
   roles = {
     "rl-plan" = {
       path        = "/"
-      description = "Brief 6: read what bootstrap/ and infra/ manage, for terraform plan. No writes."
+      description = "Brief 6 and 7: read what bootstrap/, infra/ and infra-agent/ manage, for terraform plan. No writes."
       trust       = local.trust_readers
+      parts       = ["agent-read"]
     }
     "rl-apply" = {
       path        = "/"
-      description = "Brief 6: apply infra/ (buckets, Lambda, AgentCore gateways and policies). No IAM writes."
+      description = "Brief 6 and 7: apply infra/ and infra-agent/. No IAM writes but PassRole and one service-linked role."
       trust       = local.trust_admins
+      managed     = ["rl-agent-stack"]
     }
     "rl-triage" = {
       path        = "/"
@@ -141,10 +206,39 @@ locals {
     }
     "rl-agent" = {
       path        = "/rl/"
-      description = "Brief 7 agent on AgentCore Runtime: one model, both gateways, its own telemetry."
+      description = "Brief 7 agent on AgentCore Runtime: one model, both gateways, its code, its own telemetry."
       trust       = local.trust_runtime
     }
+    "rl-ci-agent-plan" = {
+      path        = "/rl/ci/"
+      description = "GitHub Actions (project47): plan infra-agent/, take its state lock, upload plan files."
+      trust       = local.trust_github["rl-ci-agent-plan"]
+      parts       = ["agent-read"]
+    }
+    "rl-ci-agent-deploy" = {
+      path        = "/rl/ci/"
+      description = "GitHub Actions (project47) in environment prod: apply infra-agent/ and upload the agent zip."
+      trust       = local.trust_github["rl-ci-agent-deploy"]
+      managed     = ["rl-agent-stack"]
+    }
   }
+
+  # The one managed policy, and the part it is made of.
+  managed_policies = {
+    "rl-agent-stack" = {
+      description = "Brief 7: deploy the agent runtime, its endpoint, zip, state and telemetry. Attached to rl-apply and rl-ci-agent-deploy."
+      part        = "agent-stack"
+    }
+  }
+}
+
+resource "aws_iam_policy" "this" {
+  for_each = local.managed_policies
+
+  name        = each.key
+  path        = "/rl/"
+  description = each.value.description
+  policy      = jsonencode({ Version = "2012-10-17", Statement = local.parts[each.value.part] })
 }
 
 resource "aws_iam_role" "this" {
@@ -158,13 +252,20 @@ resource "aws_iam_role" "this" {
 }
 
 # jsondecode checks that the rendered template is valid JSON; jsonencode stores it minified, which
-# keeps rl-apply well inside the 10,240-character limit for inline policies.
+# keeps rl-apply inside the 10,240-character limit for inline policies. A role's parts come after the
+# statements of its own template.
 resource "aws_iam_role_policy" "this" {
   for_each = local.roles
 
-  name   = each.key
-  role   = aws_iam_role.this[each.key].name
-  policy = jsonencode(jsondecode(templatefile("${path.module}/policies/${each.key}.json.tftpl", local.template_vars)))
+  name = each.key
+  role = aws_iam_role.this[each.key].name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat(
+      jsondecode(templatefile("${path.module}/policies/${each.key}.json.tftpl", local.template_vars)).Statement,
+      flatten([for part in try(each.value.parts, []) : local.parts[part]]),
+    )
+  })
 }
 
 resource "aws_iam_role_policies_exclusive" "this" {
@@ -178,5 +279,5 @@ resource "aws_iam_role_policy_attachments_exclusive" "this" {
   for_each = local.roles
 
   role_name   = aws_iam_role.this[each.key].name
-  policy_arns = []
+  policy_arns = [for name in try(each.value.managed, []) : aws_iam_policy.this[name].arn]
 }

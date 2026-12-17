@@ -1,0 +1,84 @@
+{
+  "Statement": [
+    {
+      "Sid": "AgentStateRead",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:${partition}:s3:::${state_bucket}/${agent_state}",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "AgentRuntimeRead",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:GetAgentRuntime",
+        "bedrock-agentcore:GetAgentRuntimeEndpoint",
+        "bedrock-agentcore:ListTagsForResource"
+      ],
+      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:runtime/${agent_runtime}-*"
+    },
+    {
+      "Sid": "AgentRuntimeListInRegion",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:ListAgentRuntimes",
+        "bedrock-agentcore:ListAgentRuntimeVersions",
+        "bedrock-agentcore:ListAgentRuntimeEndpoints"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "${region}"
+        }
+      }
+    },
+    {
+      "Sid": "AgentZipRead",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion"
+      ],
+      "Resource": "arn:${partition}:s3:::${artifacts_bucket}/agent/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "AgentGatewayUrlRead",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/gateway-url"
+    },
+    {
+      "Sid": "AgentRuntimeLogGroupRead",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeMetricFilters",
+        "logs:ListTagsForResource"
+      ],
+      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:/aws/bedrock-agentcore/runtimes/${agent_runtime}-*"
+    },
+    {
+      "Sid": "DescribeLogGroupsInAccount",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "arn:${partition}:logs:${region}:${account_id}:log-group:*"
+    },
+    {
+      "Sid": "AgentAlarmRead",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:ListTagsForResource"
+      ],
+      "Resource": "arn:${partition}:cloudwatch:${region}:${account_id}:alarm:${agent_runtime}-*"
+    }
+  ]
+}

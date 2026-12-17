@@ -1,0 +1,211 @@
+{
+  "exclusive_inline": [
+    "rl-ci-agent-plan"
+  ],
+  "inline_policies": {
+    "rl-ci-agent-plan": {
+      "Statement": [
+        {
+          "Action": "s3:ListBucket",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            },
+            "StringLike": {
+              "s3:prefix": [
+                "project47/infra-agent/*"
+              ]
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1",
+          "Sid": "AgentStateList"
+        },
+        {
+          "Action": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:DeleteObject"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra-agent/terraform.tfstate.tflock",
+          "Sid": "AgentStateLockFile"
+        },
+        {
+          "Action": "s3:PutObject",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/plans/*",
+          "Sid": "PlanFilesUpload"
+        },
+        {
+          "Effect": "Deny",
+          "NotAction": [
+            "iam:GetRole",
+            "iam:GetRolePolicy",
+            "iam:ListRolePolicies",
+            "iam:ListAttachedRolePolicies",
+            "iam:ListRoleTags",
+            "iam:GetOpenIDConnectProvider",
+            "iam:ListOpenIDConnectProviderTags"
+          ],
+          "Resource": [
+            "arn:aws:iam::111122223333:role/rl/ci/*",
+            "arn:aws:iam::111122223333:policy/rl/rl-agent-stack",
+            "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com",
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/bootstrap/*",
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/infra/*"
+          ],
+          "Sid": "DenyAllButReadsOnCiRolesProviderAndOtherStates"
+        },
+        {
+          "Action": "s3:BypassGovernanceRetention",
+          "Effect": "Deny",
+          "Resource": [
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/*",
+            "arn:aws:s3:::rl-artifacts-111122223333-eu-north-1/*"
+          ],
+          "Sid": "DenyGovernanceBypass"
+        },
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra-agent/terraform.tfstate",
+          "Sid": "AgentStateRead"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:GetAgentRuntime",
+            "bedrock-agentcore:GetAgentRuntimeEndpoint",
+            "bedrock-agentcore:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-*",
+          "Sid": "AgentRuntimeRead"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:ListAgentRuntimes",
+            "bedrock-agentcore:ListAgentRuntimeVersions",
+            "bedrock-agentcore:ListAgentRuntimeEndpoints"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "eu-north-1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "AgentRuntimeListInRegion"
+        },
+        {
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::rl-artifacts-111122223333-eu-north-1/agent/*",
+          "Sid": "AgentZipRead"
+        },
+        {
+          "Action": "ssm:GetParameter",
+          "Effect": "Allow",
+          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/gateway-url",
+          "Sid": "AgentGatewayUrlRead"
+        },
+        {
+          "Action": [
+            "logs:DescribeMetricFilters",
+            "logs:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/bedrock-agentcore/runtimes/rl_agent-*",
+          "Sid": "AgentRuntimeLogGroupRead"
+        },
+        {
+          "Action": "logs:DescribeLogGroups",
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:*",
+          "Sid": "DescribeLogGroupsInAccount"
+        },
+        {
+          "Action": [
+            "cloudwatch:DescribeAlarms",
+            "cloudwatch:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:cloudwatch:eu-north-1:111122223333:alarm:rl_agent-*",
+          "Sid": "AgentAlarmRead"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "managed_policies": {},
+  "managed_policy_arns": [],
+  "max_session_duration": 3600,
+  "path": "/rl/ci/",
+  "trust_policy": {
+    "Statement": [
+      {
+        "Action": "sts:AssumeRoleWithWebIdentity",
+        "Condition": {
+          "StringEquals": {
+            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+            "token.actions.githubusercontent.com:job_workflow_ref": [
+              "pdobesh/project47/.github/workflows/terraform.yml@refs/heads/main",
+              "pdobesh/project47/.github/workflows/release.yml@refs/heads/main"
+            ],
+            "token.actions.githubusercontent.com:sub": [
+              "repo:pdobesh@354404008/project47@1499406547:ref:refs/heads/main"
+            ]
+          }
+        },
+        "Effect": "Allow",
+        "Principal": {
+          "Federated": "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
+        },
+        "Sid": "Main"
+      },
+      {
+        "Action": "sts:AssumeRoleWithWebIdentity",
+        "Condition": {
+          "StringEquals": {
+            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+            "token.actions.githubusercontent.com:sub": [
+              "repo:pdobesh@354404008/project47@1499406547:pull_request"
+            ],
+            "token.actions.githubusercontent.com:workflow": [
+              "terraform"
+            ]
+          }
+        },
+        "Effect": "Allow",
+        "Principal": {
+          "Federated": "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
+        },
+        "Sid": "PullRequest"
+      }
+    ],
+    "Version": "2012-10-17"
+  }
+}

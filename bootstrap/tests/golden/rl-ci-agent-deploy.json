@@ -1,0 +1,292 @@
+{
+  "exclusive_inline": [
+    "rl-ci-agent-deploy"
+  ],
+  "inline_policies": {
+    "rl-ci-agent-deploy": {
+      "Statement": [
+        {
+          "Action": "s3:ListBucket",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            },
+            "StringLike": {
+              "s3:prefix": [
+                "project47/infra-agent/*"
+              ]
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1",
+          "Sid": "AgentStateList"
+        },
+        {
+          "Action": [
+            "s3:GetObject",
+            "s3:DeleteObject"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/plans/*",
+          "Sid": "PlanFilesDownloadAndDelete"
+        },
+        {
+          "Action": "iam:PassRole",
+          "Condition": {
+            "StringEquals": {
+              "iam:PassedToService": "bedrock-agentcore.amazonaws.com"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:iam::111122223333:role/rl/rl-agent",
+          "Sid": "PassAgentRole"
+        },
+        {
+          "Effect": "Deny",
+          "NotAction": [
+            "iam:GetRole",
+            "iam:GetRolePolicy",
+            "iam:ListRolePolicies",
+            "iam:ListAttachedRolePolicies",
+            "iam:ListRoleTags",
+            "iam:GetOpenIDConnectProvider",
+            "iam:ListOpenIDConnectProviderTags"
+          ],
+          "Resource": [
+            "arn:aws:iam::111122223333:role/rl/ci/*",
+            "arn:aws:iam::111122223333:policy/rl/rl-agent-stack",
+            "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com",
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/bootstrap/*",
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/project46/infra/*"
+          ],
+          "Sid": "DenyAllButReadsOnCiRolesProviderAndOtherStates"
+        },
+        {
+          "Action": "s3:BypassGovernanceRetention",
+          "Effect": "Deny",
+          "Resource": [
+            "arn:aws:s3:::tfstate-111122223333-eu-north-1/*",
+            "arn:aws:s3:::rl-artifacts-111122223333-eu-north-1/*"
+          ],
+          "Sid": "DenyGovernanceBypass"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "managed_policies": {
+    "rl-agent-stack": {
+      "Statement": [
+        {
+          "Action": [
+            "s3:GetObject",
+            "s3:PutObject"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra-agent/terraform.tfstate",
+          "Sid": "AgentStateReadWrite"
+        },
+        {
+          "Action": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:DeleteObject"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::tfstate-111122223333-eu-north-1/project47/infra-agent/terraform.tfstate.tflock",
+          "Sid": "AgentStateLockFile"
+        },
+        {
+          "Action": "bedrock-agentcore:CreateAgentRuntime",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestTag/Project": "aws-reliability-lab",
+              "aws:RequestedRegion": "eu-north-1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "AgentRuntimeCreateOnlyTagged"
+        },
+        {
+          "Action": "bedrock-agentcore:TagResource",
+          "Condition": {
+            "ForAllValues:StringEquals": {
+              "aws:TagKeys": [
+                "Project",
+                "Repo",
+                "ManagedBy"
+              ]
+            },
+            "StringEquals": {
+              "aws:RequestTag/Project": "aws-reliability-lab"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/${*}",
+          "Sid": "AgentRuntimeTagNew"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:CreateWorkloadIdentity",
+            "bedrock-agentcore:DeleteWorkloadIdentity"
+          ],
+          "Effect": "Allow",
+          "Resource": [
+            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default",
+            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl_agent-*"
+          ],
+          "Sid": "AgentRuntimeWorkloadIdentity"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:GetAgentRuntime",
+            "bedrock-agentcore:UpdateAgentRuntime",
+            "bedrock-agentcore:DeleteAgentRuntime",
+            "bedrock-agentcore:CreateAgentRuntimeEndpoint",
+            "bedrock-agentcore:GetAgentRuntimeEndpoint",
+            "bedrock-agentcore:UpdateAgentRuntimeEndpoint",
+            "bedrock-agentcore:DeleteAgentRuntimeEndpoint",
+            "bedrock-agentcore:TagResource",
+            "bedrock-agentcore:UntagResource",
+            "bedrock-agentcore:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-*",
+          "Sid": "AgentRuntimeManage"
+        },
+        {
+          "Action": [
+            "bedrock-agentcore:ListAgentRuntimes",
+            "bedrock-agentcore:ListAgentRuntimeVersions",
+            "bedrock-agentcore:ListAgentRuntimeEndpoints"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "eu-north-1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*",
+          "Sid": "AgentRuntimeListInRegion"
+        },
+        {
+          "Action": "iam:CreateServiceLinkedRole",
+          "Condition": {
+            "StringEquals": {
+              "iam:AWSServiceName": "runtime-identity.bedrock-agentcore.amazonaws.com"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:iam::111122223333:role/aws-service-role/runtime-identity.bedrock-agentcore.amazonaws.com/AWSServiceRoleForBedrockAgentCoreRuntimeIdentity",
+          "Sid": "AgentRuntimeIdentityServiceLinkedRole"
+        },
+        {
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion",
+            "s3:PutObject"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "111122223333"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::rl-artifacts-111122223333-eu-north-1/agent/*",
+          "Sid": "AgentZipReadWrite"
+        },
+        {
+          "Action": "ssm:GetParameter",
+          "Effect": "Allow",
+          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/gateway-url",
+          "Sid": "AgentGatewayUrlRead"
+        },
+        {
+          "Action": [
+            "logs:CreateLogGroup",
+            "logs:DeleteLogGroup",
+            "logs:PutRetentionPolicy",
+            "logs:PutMetricFilter",
+            "logs:DeleteMetricFilter",
+            "logs:DescribeMetricFilters",
+            "logs:TagResource",
+            "logs:UntagResource",
+            "logs:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/bedrock-agentcore/runtimes/rl_agent-*",
+          "Sid": "AgentRuntimeLogGroup"
+        },
+        {
+          "Action": "logs:DescribeLogGroups",
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:eu-north-1:111122223333:log-group:*",
+          "Sid": "DescribeLogGroupsInAccount"
+        },
+        {
+          "Action": [
+            "cloudwatch:PutMetricAlarm",
+            "cloudwatch:DeleteAlarms",
+            "cloudwatch:DescribeAlarms",
+            "cloudwatch:TagResource",
+            "cloudwatch:UntagResource",
+            "cloudwatch:ListTagsForResource"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:cloudwatch:eu-north-1:111122223333:alarm:rl_agent-*",
+          "Sid": "AgentAlarm"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "managed_policy_arns": [
+    "arn:aws:iam::111122223333:policy/rl/rl-agent-stack"
+  ],
+  "max_session_duration": 3600,
+  "path": "/rl/ci/",
+  "trust_policy": {
+    "Statement": [
+      {
+        "Action": "sts:AssumeRoleWithWebIdentity",
+        "Condition": {
+          "StringEquals": {
+            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+            "token.actions.githubusercontent.com:job_workflow_ref": [
+              "pdobesh/project47/.github/workflows/terraform.yml@refs/heads/main",
+              "pdobesh/project47/.github/workflows/release.yml@refs/heads/main"
+            ],
+            "token.actions.githubusercontent.com:ref": [
+              "refs/heads/main"
+            ],
+            "token.actions.githubusercontent.com:sub": [
+              "repo:pdobesh@354404008/project47@1499406547:environment:prod"
+            ]
+          }
+        },
+        "Effect": "Allow",
+        "Principal": {
+          "Federated": "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
+        },
+        "Sid": "ProdEnvironment"
+      }
+    ],
+    "Version": "2012-10-17"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AgentStateList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:${partition}:s3:::${state_bucket}",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        },
+        "StringLike": {
+          "s3:prefix": [
+            "project47/infra-agent/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "AgentStateLockFile",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:${partition}:s3:::${state_bucket}/${agent_state}.tflock",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "PlanFilesUpload",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:${partition}:s3:::${state_bucket}/${plans_prefix}/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "${account_id}"
+        }
+      }
+    },
+    {
+      "Sid": "DenyAllButReadsOnCiRolesProviderAndOtherStates",
+      "Effect": "Deny",
+      "NotAction": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListRoleTags",
+        "iam:GetOpenIDConnectProvider",
+        "iam:ListOpenIDConnectProviderTags"
+      ],
+      "Resource": [
+        "arn:${partition}:iam::${account_id}:role/rl/ci/*",
+        "arn:${partition}:iam::${account_id}:policy/rl/rl-agent-stack",
+        "arn:${partition}:iam::${account_id}:oidc-provider/token.actions.githubusercontent.com",
+        "arn:${partition}:s3:::${state_bucket}/${state_prefix}/bootstrap/*",
+        "arn:${partition}:s3:::${state_bucket}/${state_prefix}/infra/*"
+      ]
+    },
+    {
+      "Sid": "DenyGovernanceBypass",
+      "Effect": "Deny",
+      "Action": "s3:BypassGovernanceRetention",
+      "Resource": [
+        "arn:${partition}:s3:::${state_bucket}/*",
+        "arn:${partition}:s3:::${artifacts_bucket}/*"
+      ]
+    }
+  ]
+}

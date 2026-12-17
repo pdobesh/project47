@@ -36,6 +36,9 @@ This repository is **public**. Every commit on every branch is published and sta
 - Every IAM role is defined in `bootstrap/`, one inline policy per role in
   `bootstrap/policies/<role>.json.tftpl`, and a golden file in `bootstrap/tests/golden/<role>.json`.
   A change to a policy changes its golden file in the same pull request.
+- The one managed policy is `rl-agent-stack` (`bootstrap/policies/parts/agent-stack.json.tftpl`),
+  attached to `rl-apply` and `rl-ci-agent-deploy` only, because the inline limit of `rl-apply` is
+  used up (`bootstrap/policies/README.md`). No other managed policy.
 - No wildcard in an action, ever. `"Resource": "*"` only for the actions listed in
   `bootstrap/tests/roles.tftest.hcl`, each with a region condition.
 - When an apply fails on a missing permission: add exactly the denied action on the narrowest resource,

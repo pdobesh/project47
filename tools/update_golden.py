@@ -5,6 +5,9 @@ from its golden file, the test's error message carries the rendered roles as JSO
 This script takes them from there and writes one pretty-printed file per role, keys sorted, so that
 `git diff` shows the full policy change for review. Resource policies (bootstrap/observability.tf)
 come after "Rendered resource policies: " and go to tests/golden/resource-policies/<name>.json.
+Policy parts that no role carries yet come after "Rendered policy parts: " and go to
+tests/golden/parts/<name>.json, and managed policies after "Rendered managed policies: " to
+tests/golden/managed/<name>.json.
 
 Usage (from the repository root):
     python tools/update_golden.py            # write the files that differ
@@ -27,7 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MARKER = "Rendered: "
 # Marker -> the subdirectory of tests/golden/ its documents go to.
-MARKERS = {MARKER: "", "Rendered resource policies: ": "resource-policies"}
+MARKERS = {MARKER: "", "Rendered resource policies: ": "resource-policies", "Rendered policy parts: ": "parts",
+           "Rendered managed policies: ": "managed"}
 # The rendered JSON comes from test output, which a pull request controls: a role name is used as a
 # file name only if it looks like one of ours.
 ROLE_NAME = re.compile(r"rl-[a-z0-9-]{1,60}")
