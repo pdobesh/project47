@@ -1,0 +1,7 @@
+# SHA-256 of the Terraform release zips that tools/install_terraform.sh accepts.
+# Source: https://releases.hashicorp.com/terraform/1.17.0/terraform_1.17.0_SHA256SUMS, fetched 2026-12-14.
+# Its signature (terraform_1.17.0_SHA256SUMS.sig) was verified with HashiCorp's key
+# C874 011F 0AB4 0511 0D02  1055 3436 5D94 72D7 468F (signing subkey 374EC75B485913604A831CC7C820C6D5CD27AB87).
+# When .terraform-version changes, replace both lines the same way.
+c168cab7c637a8769fdb90089ddd19de701bc6ff8aca64dc2e2185fe46f59f67  terraform_1.17.0_linux_amd64.zip
+f32478134ffc6d710eec474bbd316652cdddc0f4e336973a3745e8d3a3309cdf  terraform_1.17.0_linux_arm64.zip
