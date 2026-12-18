@@ -105,6 +105,32 @@ text.
 - Rows 13 and 14 (IAM) and rows 7 to 12 and 23 are now seen live in `LOG_ONLY`. What the same rows give in
   `ENFORCE` (the policy denials stopping at the gateway) is the next run.
 
+## B6: the live matrix in ENFORCE (2026-12-18)
+
+After the owner's apply both gateways are in `ENFORCE`. The matrix as `rl-triage`, the same 15 rows as in
+`LOG_ONLY`: **15 of 15 as expected** (`results/gateway/matrix-2026-12-18-enforce.json`).
+
+- Rows 7 to 10 and 23 (a `source` or profile that no policy allows, and row 8 without `source`) are stopped at
+  the gateway: JSON-RPC error `-32002`, "Tool Execution Denied: Tool call not allowed due to policy enforcement",
+  with the engine's reason in brackets. The function is not called: a denied call's trace has no
+  `AgentCore.Gateway.InvokeTool.cases___get_evidence` span, which every allowed call has. The application log
+  has the same DENY and the caller as in `LOG_ONLY`.
+- Rows 11 and 12 (Cedar allows `case:c../live/x` and a bad pod name) still reach the function, which refuses
+  them (`bad_source`, `bad_pod`). The policy text is not narrower than in `LOG_ONLY`: the function's own check
+  is still needed for them.
+- **The spans hold the decision in `ENFORCE`.** Each denied call has a span `AgentCore.Policy.AuthorizeAction`
+  with `aws.agentcore.policy.authorization_decision = DENY` and `authorization_reason`, and its parent
+  `AgentCore.Gateway.InvokeTool` with status `ERROR`, `jsonrpc.error.code = -32002` and the decision `DENY`. The
+  allowed calls have `ALLOW` and the determining policy. This answers the open point of B5 (section 3): in
+  `LOG_ONLY` the span says `LOG_ONLY_ASYNC`, in `ENFORCE` it says `ALLOW` or `DENY`. No span names the caller;
+  the caller is in the application log only. Saved: row 7 with its two spans,
+  `results/gateway/policy-denial-2026-12-18-enforce.json`.
+- Metrics for the hour of the run, `Mode=ENFORCE`, `OperationName=AuthorizeAction`, the cases gateway:
+  `AllowDecisions` 8 (rows 1 to 6, 11, 12), `DenyDecisions` **4** for 5 denied calls. Most likely the
+  missing one is row 8, whose DENY comes from a policy evaluation error (`source` missing); not checked.
+- The IAM denial (rows 13 and 14, `rl-triage` on the live gateway) is refused before any policy runs, as in
+  `LOG_ONLY`.
+
 ## B7: what rl-agent and rl-triage cannot do (2026-12-18)
 
 `tools/identity_check.py` as `default` (`claude-ro`), against the deployed roles, with no write anywhere.

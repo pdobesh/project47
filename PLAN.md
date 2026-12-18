@@ -142,8 +142,14 @@ not brought over yet.
 
 Brief 6 after the handover (written here, not in `project46`):
 - B6: the default of `cases_policy_mode` is `ENFORCE` since `5fc75bc` (pull request #19; the plan as `rl-plan`
-  showed that one change). Open: the owner's apply of `infra/` (a read on 2026-12-18 still showed the cases
-  gateway in `LOG_ONLY`), then the matrix run again, one saved policy denial with its span.
+  showed that one change). The owner applied `infra/` on 2026-12-18 from a clean `main` (plan: 0 to add, 1 to
+  change, 0 to destroy; the cases gateway mode only); a read afterwards showed both gateways in `ENFORCE`.
+  **Live matrix in `ENFORCE` (owner asked), 2026-12-18: 15 of 15 rows as expected** as `rl-triage`
+  (`results/gateway/matrix-2026-12-18-enforce.json`): rows 7 to 10 and 23 are now stopped at the gateway
+  (`-32002 Tool Execution Denied`), the allowed rows and rows 11 to 14 are as in `LOG_ONLY`. The saved policy
+  denial with its two spans is `results/gateway/policy-denial-2026-12-18-enforce.json` (row 7); the IAM
+  denial is rows 13 and 14 of the same report. **B6 is done.** Not run: the rows of `rl-agent` (17 to 22, live
+  in Brief 7), `claude-ro` (15) and the apply role (16).
 - B7, identity proof (decision P2, brief step 15), 2026-12-18: `tools/identity_check.py` reads the deployed
   policies of `rl-agent` and `rl-triage` as `default` (read-only) and asks Access Analyzer
   `CheckAccessNotGranted` about six groups: SSM, Lambda, the state bucket, IAM, Step Functions, EC2. A control
