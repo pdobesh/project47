@@ -1,0 +1,50 @@
+{
+  "check": "Kill switch: the live tool function called directly, not through the gateway (Brief 6 B7, K1)",
+  "date": "2026-12-18",
+  "expect": "disabled",
+  "caller": "arn:aws:iam::<account>:user/tf-admin",
+  "function": "rl-tool-live",
+  "parameter": {
+    "name": "/rl/agent/enabled",
+    "value": "false",
+    "version": 2,
+    "last_modified": "2026-12-18T17:01:28.103000+01:00"
+  },
+  "calls": [
+    {
+      "tool": "get_runbook",
+      "arguments": {
+        "source": "live",
+        "alert": "NodeFilesystemAlmostFull"
+      },
+      "status": 200,
+      "function_error": null,
+      "answer": {
+        "error": "agent disabled",
+        "retryable": false
+      },
+      "ms": 3235,
+      "as_expected": true
+    },
+    {
+      "tool": "get_evidence",
+      "arguments": {
+        "source": "live",
+        "profile": "node_disk"
+      },
+      "status": 200,
+      "function_error": null,
+      "answer": {
+        "error": "agent disabled",
+        "retryable": false
+      },
+      "ms": 301,
+      "as_expected": true
+    }
+  ],
+  "waited_seconds": 2.0,
+  "summary": {
+    "calls": 2,
+    "as_expected": 2
+  }
+}
