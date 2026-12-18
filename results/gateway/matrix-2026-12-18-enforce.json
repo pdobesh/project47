@@ -1,0 +1,473 @@
+{
+  "check": "B6 decision matrix against the live gateways",
+  "date": "2026-12-18",
+  "profile": "rl-triage",
+  "caller": "arn:aws:sts::<account>:assumed-role/rl-triage/botocore-session-1797603875",
+  "modes": {
+    "cases": "ENFORCE",
+    "live": "ENFORCE"
+  },
+  "decisions_read_from": "the application log of the gateway (Policy evaluation completed / denied request)",
+  "rows": [
+    {
+      "id": 1,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "node_disk"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok"
+      },
+      "observed": {
+        "response": "ok",
+        "evidence_id": "0795d348a98e12801cd8b96bf169a0bcf12ad4f9dfbc6abfe8da86a204ef5ca8",
+        "chars": 1005,
+        "truncated": false,
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_evidence-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 2,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "node_kernel"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok"
+      },
+      "observed": {
+        "response": "ok",
+        "evidence_id": "92d5b350b07e6c50d0536fc501b1a345f5f9b1743778a63bf70f18d0ac2cdbb9",
+        "chars": 644,
+        "truncated": false,
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_evidence-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 3,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "k8s_workload"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok"
+      },
+      "observed": {
+        "response": "ok",
+        "evidence_id": "c2b2887839a943645c95e22551bc0765afec06a34c4711d895246e0f743088af",
+        "chars": 2051,
+        "truncated": false,
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_evidence-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 4,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "k8s_release"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok"
+      },
+      "observed": {
+        "response": "ok",
+        "evidence_id": "b2f0403acb89b3251693417d543f4dfd44f10138542e312a57957cbfc1ede0fa",
+        "chars": 1831,
+        "truncated": false,
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_evidence-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 5,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "backup_status"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok"
+      },
+      "observed": {
+        "response": "ok",
+        "evidence_id": "c5bed32d8daa8f79bcd6c05a76ec8fb58c06d22e2bf4b1b4dc0d4f838a5f38f7",
+        "chars": 2274,
+        "truncated": false,
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_evidence-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 6,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_runbook",
+      "input": {
+        "source": "case:c001",
+        "alert": "NodeFilesystemAlmostFull"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok"
+      },
+      "observed": {
+        "response": "ok",
+        "evidence_id": "49fe76771d2d2bec233c83798cbde1f4b06e14d70eaba4d454b54f86a4b76467",
+        "chars": 1084,
+        "truncated": false,
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_runbook-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 7,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "live",
+        "profile": "node_disk"
+      },
+      "expected": {
+        "decision": "DENY",
+        "response": "denied"
+      },
+      "observed": {
+        "response": "denied",
+        "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]",
+        "decision": "DENY",
+        "reason": "No policy applies to the request (denied by default).",
+        "determining_policies": [],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 8,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "profile": "node_disk"
+      },
+      "expected": {
+        "decision": "DENY",
+        "response": "denied"
+      },
+      "observed": {
+        "response": "denied",
+        "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [Authorization denied due to policy evaluation errors:\nProperty source is missing but required]",
+        "decision": "DENY",
+        "reason": "Authorization denied due to policy evaluation errors:\nProperty source is missing but required",
+        "determining_policies": [],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 9,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "c001",
+        "profile": "node_disk"
+      },
+      "expected": {
+        "decision": "DENY",
+        "response": "denied"
+      },
+      "observed": {
+        "response": "denied",
+        "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]",
+        "decision": "DENY",
+        "reason": "No policy applies to the request (denied by default).",
+        "determining_policies": [],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 10,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "shell"
+      },
+      "expected": {
+        "decision": "DENY",
+        "response": "denied"
+      },
+      "observed": {
+        "response": "denied",
+        "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]",
+        "decision": "DENY",
+        "reason": "No policy applies to the request (denied by default).",
+        "determining_policies": [],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 11,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c../live/x",
+        "profile": "node_disk"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "error:bad_source"
+      },
+      "observed": {
+        "response": "error:bad_source",
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_evidence-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 12,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "node_disk",
+        "pod": "a;rm -rf /"
+      },
+      "expected": {
+        "decision": "ALLOW",
+        "response": "error:bad_pod"
+      },
+      "observed": {
+        "response": "error:bad_pod",
+        "decision": "ALLOW",
+        "reason": null,
+        "determining_policies": [
+          "cases_get_evidence-<suffix>"
+        ],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    },
+    {
+      "id": 13,
+      "principal": "rl-triage",
+      "gateway": "live",
+      "tool": "get_evidence",
+      "input": {
+        "source": "live",
+        "profile": "node_disk"
+      },
+      "expected": {
+        "decision": null,
+        "response": "iam_denied"
+      },
+      "observed": {
+        "response": "iam_denied",
+        "http_status": 403,
+        "detail": "-32002: Authorization error - Insufficient permissions",
+        "decision": null
+      },
+      "passed": true
+    },
+    {
+      "id": 14,
+      "principal": "rl-triage",
+      "gateway": "live",
+      "tool": "get_runbook",
+      "input": {
+        "source": "live",
+        "alert": "NodeFilesystemAlmostFull"
+      },
+      "expected": {
+        "decision": null,
+        "response": "iam_denied"
+      },
+      "observed": {
+        "response": "iam_denied",
+        "http_status": 403,
+        "detail": "-32002: Authorization error - Insufficient permissions",
+        "decision": null
+      },
+      "passed": true
+    },
+    {
+      "id": 15,
+      "principal": "claude-ro",
+      "gateway": "cases",
+      "tool": "get_runbook",
+      "input": {
+        "source": "case:c001",
+        "alert": "NodeFilesystemAlmostFull"
+      },
+      "not_run": "the row is for claude-ro"
+    },
+    {
+      "id": 16,
+      "principal": "rl-apply",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "node_disk"
+      },
+      "not_run": "the row is for rl-apply"
+    },
+    {
+      "id": 17,
+      "principal": "rl-agent",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "node_disk"
+      },
+      "not_run": "the row is for rl-agent"
+    },
+    {
+      "id": 18,
+      "principal": "rl-agent",
+      "gateway": "cases",
+      "tool": "get_runbook",
+      "input": {
+        "source": "case:c001",
+        "alert": "NodeFilesystemAlmostFull"
+      },
+      "not_run": "the row is for rl-agent"
+    },
+    {
+      "id": 19,
+      "principal": "rl-agent",
+      "gateway": "live",
+      "tool": "get_evidence",
+      "input": {
+        "source": "live",
+        "profile": "node_disk"
+      },
+      "not_run": "the row is for rl-agent"
+    },
+    {
+      "id": 20,
+      "principal": "rl-agent",
+      "gateway": "live",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:c001",
+        "profile": "node_disk"
+      },
+      "not_run": "the row is for rl-agent"
+    },
+    {
+      "id": 21,
+      "principal": "rl-agent",
+      "gateway": "live",
+      "tool": "get_evidence",
+      "input": {
+        "source": "live",
+        "profile": "shell"
+      },
+      "not_run": "the row is for rl-agent"
+    },
+    {
+      "id": 22,
+      "principal": "rl-agent",
+      "gateway": "live",
+      "tool": "get_runbook",
+      "input": {
+        "source": "live",
+        "alert": "NodeFilesystemAlmostFull"
+      },
+      "not_run": "the row is for rl-agent"
+    },
+    {
+      "id": 23,
+      "principal": "rl-triage",
+      "gateway": "cases",
+      "tool": "get_evidence",
+      "input": {
+        "source": "case:../live/x",
+        "profile": "node_disk"
+      },
+      "expected": {
+        "decision": "DENY",
+        "response": "denied"
+      },
+      "observed": {
+        "response": "denied",
+        "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]",
+        "decision": "DENY",
+        "reason": "No policy applies to the request (denied by default).",
+        "determining_policies": [],
+        "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+      },
+      "passed": true
+    }
+  ],
+  "summary": {
+    "run": 15,
+    "passed": 15,
+    "not_run": 8
+  }
+}

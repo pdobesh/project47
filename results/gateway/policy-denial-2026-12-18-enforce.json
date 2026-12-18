@@ -1,0 +1,109 @@
+{
+  "check": "One policy denial on the cases gateway in ENFORCE with its spans (Brief 6 B6)",
+  "date": "2026-12-18",
+  "gateway": "cases",
+  "mode": "ENFORCE",
+  "row": {
+    "id": 7,
+    "principal": "rl-triage",
+    "tool": "get_evidence",
+    "input": {
+      "source": "live",
+      "profile": "node_disk"
+    },
+    "expected": {
+      "decision": "DENY",
+      "response": "denied"
+    },
+    "observed": {
+      "response": "denied",
+      "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]",
+      "decision": "DENY",
+      "reason": "No policy applies to the request (denied by default).",
+      "determining_policies": [],
+      "principal": "arn:aws:sts::<account>:assumed-role/rl-triage"
+    }
+  },
+  "spans_read_from": "aws/spans, the spans of the trace of row 7 (the first denied call of the run)",
+  "spans": [
+    {
+      "traceId": "6b2542403057fbbd28ca1e1822b767c1",
+      "spanId": "1983132ec7431642",
+      "name": "AgentCore.Gateway.InvokeTool",
+      "kind": "SERVER",
+      "status": {
+        "code": "ERROR"
+      },
+      "startTimeUnixNano": 1797603904920000000,
+      "endTimeUnixNano": 1797603905070000000,
+      "attributes": {
+        "aws.local.service": "rl-tools-cases-<suffix>",
+        "errorType": "user",
+        "aws.agentcore.gateway.api_invocations.type": "EUN1-Gateway:Consumption-based:API-Invocations",
+        "aws.agentcore.gateway.api_invocations": 1,
+        "error": true,
+        "jsonrpc.error.code": -32002,
+        "aws.local.environment": "bedrock-agentcore:default",
+        "aws.local.operation": "AgentCore.Gateway.InvokeTool",
+        "aws.operation.name": "InvokeGateway",
+        "aws.span.kind": "LOCAL_ROOT",
+        "http.method": "POST",
+        "tool.name": "cases___get_evidence",
+        "telemetry.extended": "true",
+        "aws.request.id": "<request-id>",
+        "aws.resource.type": "AWS::BedrockAgentCore::Gateway",
+        "aws.agentcore.gateway.policy.mode": "ENFORCE",
+        "latency_ms": 129,
+        "gateway.id": "rl-tools-cases-<suffix>",
+        "aws.agentcore.policy.authorization_decision": "DENY",
+        "url.path": "tools/call",
+        "gateway.name": "rl-tools-cases",
+        "aws.region": "eu-north-1",
+        "aws.xray.origin": "AWS::BedrockAgentCore::Gateway",
+        "aws.account.id": "<account>",
+        "aws.resource.arn": "arn:aws:bedrock-agentcore:eu-north-1:<account>:gateway/rl-tools-cases-<suffix>",
+        "PlatformType": "AWS::BedrockAgentCore"
+      }
+    },
+    {
+      "traceId": "6b2542403057fbbd28ca1e1822b767c1",
+      "spanId": "edd4c71ebef24b63",
+      "parentSpanId": "1983132ec7431642",
+      "name": "AgentCore.Policy.AuthorizeAction",
+      "kind": "CLIENT",
+      "status": {
+        "code": "OK"
+      },
+      "startTimeUnixNano": 1797603904996000000,
+      "endTimeUnixNano": 1797603905066000000,
+      "attributes": {
+        "aws.agentcore.policy.temporal.evaluation_invoked": false,
+        "aws.local.service": "rl-tools-cases-<suffix>",
+        "rpc.service": "rl_tools-<suffix>",
+        "aws.local.environment": "bedrock-agentcore:default",
+        "aws.remote.operation": "AuthorizeAction",
+        "aws.local.operation": "UnmappedOperation",
+        "aws.span.kind": "CLIENT",
+        "aws.agentcore.policy.authorization_reason": "No policy applies to the request (denied by default).",
+        "rpc.method": "AuthorizeAction",
+        "aws.agentcore.policy.mismatched_policies": [],
+        "http.response.status_code": 200,
+        "telemetry.extended": "true",
+        "aws.request.id": "<request-id>",
+        "rpc.system": "aws-api",
+        "aws.remote.service": "AWS::rl_tools-<suffix>",
+        "aws.resource.type": "AWS::BedrockAgentCore::Gateway",
+        "aws.agentcore.gateway.policy.mode": "ENFORCE",
+        "http.status_code": 200,
+        "component_owner": "POLICY",
+        "aws.agentcore.policy.authorization_decision": "DENY",
+        "aws.xray.origin": "AWS::BedrockAgentCore::Gateway",
+        "aws.resource.arn": "arn:aws:bedrock-agentcore:eu-north-1:<account>:gateway/rl-tools-cases-<suffix>",
+        "aws.agentcore.gateway.policy.arn": "arn:aws:bedrock-agentcore:eu-north-1:<account>:policy-engine/rl_tools-<suffix>",
+        "aws.agentcore.policy.target_resource.id": "rl-tools-cases-<suffix>",
+        "aws.agentcore.policy.determining_policies": [],
+        "PlatformType": "AWS::BedrockAgentCore"
+      }
+    }
+  ]
+}
