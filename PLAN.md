@@ -140,6 +140,22 @@ run with the corrected expectation (15 of 15). The cases gateway is still in `LO
 the owner's apply of `infra/` and the matrix run again follow in their own pull request. Brief 6 B7 and B8 are
 not brought over yet.
 
+Brief 6 after the handover (written here, not in `project46`):
+- B6: the default of `cases_policy_mode` is `ENFORCE` since `5fc75bc` (pull request #19; the plan as `rl-plan`
+  showed that one change). Open: the owner's apply of `infra/` (a read on 2026-12-18 still showed the cases
+  gateway in `LOG_ONLY`), then the matrix run again, one saved policy denial with its span.
+- B7, identity proof (decision P2, brief step 15), 2026-12-18: `tools/identity_check.py` reads the deployed
+  policies of `rl-agent` and `rl-triage` as `default` (read-only) and asks Access Analyzer
+  `CheckAccessNotGranted` about six groups: SSM, Lambda, the state bucket, IAM, Step Functions, EC2. A control
+  check (the model call each role has) must come back FAIL; a role that is not one inline policy named after it
+  with nothing attached fails. If Access Analyzer is refused, `SimulatePrincipalPolicy` with
+  `aws:RequestedRegion` runs instead and the report names it. Live: **16 of 16 as expected** with
+  `CheckAccessNotGranted` (`results/gateway/identity-2026-12-18.json`); a run with `--method simulate` gave the
+  same 16 of 16 and was not saved.
+- B7, kill switch: open. The owner runs `tools/kill_switch.py off`, both live tools are called and their two
+  `agent disabled` answers saved, then `on`.
+- B8: open.
+
 State move of D7, prepared in branch `claude/state-move` (merge it only when the owner starts the move,
 after Brief 6 is finished and brought over): `state_prefix` and the tag `Repo` become `project47`, the two
 `backend.hcl.example` keys follow, and the golden files change in the state statements of `rl-apply`
