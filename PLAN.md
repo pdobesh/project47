@@ -100,6 +100,25 @@ Steps 3 to 5 were done on 2026-12-18:
 - Release pull request 28 (`2026.12.18-2`, commit `a1ed777`) replaces pull request 22, which was closed.
   `release.json` passed the security gate before `release_pr.py` pushed it.
 
+Step 6 was done and step 7 failed on 2026-12-18:
+- Pull request 28 was merged as `23259dc` after Claude read its plan: 7 to add, 0 to change, 0 to destroy.
+  The plan on `main` (run 50341105863) showed the same, with the plan file stored under `project47/plans/`.
+- The owner approved the apply. It stopped at the first resource (`apply_started_at` 16:56:30 UTC):
+  `CreateAgentRuntime` is refused because `rl-ci-agent-deploy` is not authorized to perform
+  `bedrock-agentcore:CreateAgentRuntimeEndpoint` on `runtime/*`. The create call makes the `DEFAULT`
+  endpoint on the create-time placeholder, as `TagResource` does (`AgentRuntimeTagNew`), while
+  `AgentRuntimeManage` allows the action only on `runtime/rl_agent-*`.
+- Nothing was created. A read afterwards found no runtime, no log group and no alarm. The saved plan stays
+  in S3 (no lifecycle rule yet).
+- Fix, next permissions pull request: in `parts/agent-stack.json.tftpl`, one statement allowing
+  `CreateAgentRuntimeEndpoint` on `runtime/$${*}` (the literal placeholder, nothing wider), and its golden
+  file. Its merge to `main` touches `bootstrap/**`, so `terraform.yml` plans `infra-agent/` again (the same
+  7 to add) and its apply waits in `prod`. Do not approve that wait yet. First port the change to
+  `project48` and apply `bootstrap/` there (steps 1 and 2), then approve. `terraform.yml` has no
+  `workflow_dispatch`, and re-running the failed job would reuse the saved plan, which may be stale. Any
+  further `AccessDenied` goes through the same loop, one action at a time.
+- Brief 6 B7, kill switch: done by the owner on 2026-12-18 (`a6b1d8c`), so step 11 covers B5 only.
+
 | # | Step | Who | Needs | Done when |
 |---|---|---|---|---|
 | 1 | Commit the port in `C:\pokusy\project48-port`, rebase it onto `origin/main` (`7654cf8`), push, open its pull request, merge it with rebase after the checks and the security gate of `project48` | O commits and pushes; C runs the gate and reviews | — | merged in `project48` |
@@ -112,7 +131,7 @@ Steps 3 to 5 were done on 2026-12-18:
 | 8 | Operator identity (proposal S2): a new role `rl-operator` in `bootstrap/` (trust: the owner's IAM user, 3600 s) with the part `parts/rl-operator-agent.json.tftpl` of A0 and K2, written here, ported to `project48`, applied there. D8 changes from "take over" to "create": `project43-rl-operator` and `project44-rl-operator` stay for the drills. The owner adds the profile to `~/.aws/config` | C writes, O applies | 2 (can run beside 3–7) | `sts get-caller-identity` with the profile shows the role |
 | 9 | B1 end: `tools/triage.py --info` on `live` (release and prompt hash of `release.json`); `--endpoint DEFAULT` is denied (T7) | O | 7, 8 | outputs given to C, recorded here |
 | 10 | B3: `tools/triage.py --selfcheck` → `results/gateway/matrix-<date>-rl-agent.json`; row 19 may end in `no_target` | O | 9 | six rows as expected |
-| 11 | B5 and Brief 6 B7 kill switch: `tools/killswitch_test.py` → `results/killswitch/` | O | 9 | record committed by C |
+| 11 | B5 kill switch: `tools/killswitch_test.py` → `results/killswitch/` (Brief 6 B7 kill switch done, `a6b1d8c`) | O | 9 | record committed by C |
 | 12 | B2 rollback: C changes one word of the prompt (pull request) → O approves `publish` → release pull request (version 2) → O approves the apply → pull request `live_version = "2"` → apply → `--info` shows the new hash → pull request `live_version = "1"` → merge, O runs `tools/rollback_test.py` and approves the apply | C pull requests, O approvals and the test | 9 | `results/rollback/<UTC>.json` |
 | 13 | Node for live runs (proposal S3): the live tool and the `SendCommand` condition of `rl-tool-live` move from `Project = aws-reliability-lab` to a dedicated tag (for example `RlLiveTarget = true`) that the `project43` and `project44` nodes carry during a lab session. Check first that the document `rl-evidence` runs on those nodes | C designs, O decides and applies (`infra/` here, `bootstrap/` through `project48`, the node tag in `project43`/`project44`) | 2 | a live call returns evidence, not `no_target` |
 | 14 | B4: `tools/drill.py --with-agent` (C writes it here; it calls the drill of `project43`/`project44` with their operator profile, then `triage.py`), then two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each) | C writes, O runs | 11, 13 | six folders under `results/agent/` |
