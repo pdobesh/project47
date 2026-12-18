@@ -158,8 +158,16 @@ Brief 6 after the handover (written here, not in `project46`):
   `aws:RequestedRegion` runs instead and the report names it. Live: **16 of 16 as expected** with
   `CheckAccessNotGranted` (`results/gateway/identity-2026-12-18.json`); a run with `--method simulate` gave the
   same 16 of 16 and was not saved.
-- B7, kill switch: open. The owner runs `tools/kill_switch.py off`, both live tools are called and their two
-  `agent disabled` answers saved, then `on`.
+- B7, kill switch: no lab identity can reach the live tools today (only `rl-agent` may call the live gateway,
+  and it has no runtime until Brief 7), so the owner decided on 2026-12-18 to call the function directly.
+  `tools/killswitch_probe.py` invokes `rl-tool-live` with the tool name in the client context where the
+  gateway puts it; it reads `/rl/agent/enabled` first, calls nothing if the value is not the expected one,
+  and waits out the function's 10-second cache. It does not show the gateway, IAM or Cedar: that is the
+  Brief 7 test `tools/killswitch_test.py`, through the runtime. Owner steps, one after another:
+  `tools/kill_switch.py off` (as `rl-apply`); `tools/killswitch_probe.py --expect disabled --profile
+  tf-admin --save` (both tools must answer `agent disabled`); `tools/kill_switch.py on`;
+  `tools/killswitch_probe.py --expect enabled --profile tf-admin --save` (`get_runbook` answers with an
+  evidence ID; `get_evidence` is not called, it would send a command to the lab node). Open: the run.
 - B8: open.
 
 State move of D7, prepared in branch `claude/state-move` (merge it only when the owner starts the move,
