@@ -1,0 +1,13 @@
+{
+  "git_sha": "a1ed777c1c952f8922e27e121203e457a72ff59f",
+  "model_id": "amazon.nova-lite-v1:0",
+  "policy_hash": "0b1db9e533b3997d3ab517a888f629d9cc1cf02a1471071c9c276928c537ebab",
+  "prompt_hash": "fa204a1d7cae6339691846065d1116cb76fc798dbfec452b26ab364bccbde724",
+  "published_by_run": "50310283467",
+  "s3_key": "agent/agent.zip",
+  "s3_version_id": "YsuFFxJ2bdeiEwFZItlO3BlnOmJdrs1A",
+  "tool_manifest_hash": "474d5112d666374d38c876fdce64dd08804386b68992763a6abb42a4d7733cbc",
+  "version": "2026.12.18-2",
+  "zip_sha256": "0e542c7b51cc7f18afe49c6b77aad3f1bf920c522bf80df7b2a44a8bfefa3f7e",
+  "zip_sha256_base64": "DlQse1HMfxiv5Jxrd6rT8b+SDFIr+A33sqRKi/76P34="
+}
