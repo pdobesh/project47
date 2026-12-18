@@ -21,6 +21,93 @@ on the Free plan.
 
 ---
 
+## Status on 2026-12-18 and the steps to the end
+
+Checked read-only on 2026-12-18 evening: `git`, `gh`, AWS as `claude-ro`. This section is the
+working list; the progress notes further down keep the history.
+
+### Verified state
+
+| Item | State | Evidence |
+|---|---|---|
+| `main` | `a56efff` (pull request 24). Session A is done except A6's move of `agent/local.py` onto the Strands core and `responses/turn<k>.json` (A7). Brief 6 B6 and the B7 identity proof are done. | `git log origin/main` |
+| Roles | `rl-agent`, `rl-ci-agent-plan`, `rl-ci-agent-deploy` exist. The managed policy `rl-agent-stack` is still at `v1` (2026-12-17), attached to `rl-apply` and `rl-ci-agent-deploy`. | `iam list-roles`, `list-attached-role-policies` |
+| Permissions of pull request 23 (`s3:GetObjectTagging`) and of A6 (`/rl/agent/cases-gateway-url`) | merged here, **not applied**: neither is in `rl-plan`, `rl-ci-agent-plan` or `rl-agent-stack`. | `iam get-role-policy`, `get-policy-version` |
+| Parameters | `/rl/agent/enabled` = `true`, `/rl/agent/gateway-url`. **No** `/rl/agent/cases-gateway-url`: `infra/` was not applied after pull request 21. | `ssm describe-parameters` |
+| Gateways | `rl-tools-cases` and `rl-tools-live` `READY`, both policy engines in `ENFORCE`. | `get-gateway` |
+| Zip | `agent/agent.zip`, one version, 2026-12-18 11:41 UTC, 52 MB, published by release run 50137894802 (commit `4715a07`, before `selfcheck`). | `s3api list-object-versions` |
+| Release run 50310283467 (commit `a1ed777`, with `selfcheck`) | `package` passed; `publish` **waits for approval in `prod`**. | `gh run view` |
+| Release pull request 22 (`2026.12.18-1`, the zip of `4715a07`) | open; its plan failed on `s3:GetObjectTagging` (403). | plan comment |
+| `terraform.yml` on `main` | red. The plan of `a1ed777` stops at `ssm:GetParameter` on `/rl/agent/cases-gateway-url` (AccessDenied for `rl-ci-agent-plan`); after that it would stop at `file(agent/release.json)`, which is expected until a release pull request is merged. | run 50310283332 |
+| Runtime | none: `list-agent-runtimes` is empty. | |
+| `rl-operator` | **does not exist.** Brief 3 created `project43-rl-operator` and Brief 4 `project44-rl-operator`, each in its own state; D8 assumed the name `rl-operator`. The owner tools default to the profile `rl-operator`. | `iam list-roles`, `project43/infra/bootstrap/operator.tf` |
+| Node for live runs | Nodes of `project43` and `project44` run, tagged `Project = project43` and `project44`. The live tool sends to `Project = aws-reliability-lab` (`gateway/functions/live/handler.py`), so today it answers `no_target` (risk 36). | `ec2 describe-instances` |
+| Not written yet | `tools/drill.py --with-agent`, `tools/cost_report.py`, `runbooks/agent-degraded.md`, `docs/adr/0006-strands-on-runtime.md`; `reference-agentcore.md` is not in the repository. | file tree |
+
+### Shared state with `project48` (Brief 8)
+
+`project48` uses the same three state keys: `project47/bootstrap`, `project47/infra` and
+`project47/infra-agent` (its `backend.hcl.example` files). Into `project47/bootstrap` it applied
+`rl-approval-flow`, `rl-approval-fn`, `rl-proposal-fn` and `rl-approver` on 2026-12-18 (tag `Repo =
+project47`). Its `bootstrap/` is this one at `016726a` plus Brief 8: four roles and changes to
+`rl-plan`, `rl-apply`, `rl-gateway-live` and `rl-gateway-cases`. Its `infra/` and `infra-agent/` are
+older copies of this repository's: its `infra/` still has `cases_policy_mode = "LOG_ONLY"` and no
+cases URL parameter.
+
+Proposal S1 (owner decides):
+- `bootstrap/` is applied **only from `project48`**. A permissions change for Brief 7 is written and
+  tested here with its golden files, merged here, ported to `project48` in its own pull request and
+  applied there. `bootstrap/` of this repository is never applied: its plan destroys the 16 Brief 8
+  resources.
+- `infra/` and `infra-agent/` are applied **only from this repository** (`infra/` with `apply.py`,
+  `infra-agent/` through the pipeline). `project48` applies neither: its `infra/` would set the cases
+  gateway back to `LOG_ONLY` and delete the cases URL parameter.
+- The teardown of the CI roles at the end of Brief 7 is a bootstrap pull request in `project48`.
+- Not chosen: bringing the Brief 8 roles here (two repositories would keep diverging copies of roles
+  that are still changing), and splitting the state by role (`rl-plan`, `rl-apply` and
+  `rl-gateway-live` carry statements of both briefs, so no clean split exists).
+- Guard (Claude, own pull requests): `tools/apply.py bootstrap` here refuses and names `project48`;
+  `apply.py infra` and `infra-agent` in `project48` refuse and name this repository.
+
+Pending port: `C:\pokusy\project48-port`, branch `claude/port-p47-permissions`, base `5299b72`
+(= `project48` `origin/main`), 11 files, **uncommitted** (Claude's commit there was refused). It
+carries `799e8c8` (`s3:GetObjectTagging` for the plan and apply roles) and the bootstrap part of
+`a1ed777` (the cases URL parameter for `rl-apply`, `rl-plan` and both agent parts). Its read-only
+plan: 0 to add, 4 to change (`rl-agent-stack`, `rl-apply`, `rl-ci-agent-plan`, `rl-plan`), 0 to
+destroy. `project48` pull request 14 also changes `rl-apply` (template and golden file): merge one,
+then rebase the other.
+
+### Steps to the end, in order
+
+**O** = owner only (CLAUDE.md), **C** = Claude.
+
+| # | Step | Who | Needs | Done when |
+|---|---|---|---|---|
+| 1 | Commit and push the port in `C:\pokusy\project48-port`, open its pull request, merge it with rebase after the checks and the security gate of `project48` | O commits and pushes; C reviews | — | merged in `project48` |
+| 2 | Apply `bootstrap/` from a clean `project48` `main` with `tools/apply.py bootstrap` (`tf-admin`). The plan must change 4 roles or policies (5 with `project48` pull request 14) and destroy nothing | O | 1 | C reads both statements in `rl-ci-agent-plan` and `rl-agent-stack` as `claude-ro` |
+| 3 | Apply `infra/` from a clean `main` here: `apply.py infra --plan-only` (1 to add: `/rl/agent/cases-gateway-url`), then `apply.py infra` | O | 2 | C reads the parameter |
+| 4 | Approve `publish` of release run 50310283467 in `prod` | O | 2 | a second zip version in S3; C checks the `publish` log (role, claims, masked account) |
+| 5 | Close pull request 22 (zip without `selfcheck`); `tools/release_pr.py 50310283467` opens the new release pull request with the owner's `gh` token (P4) | C, with the owner's OK | 4 | release pull request open, its plan green |
+| 6 | Read the plan comment: runtime `rl_agent`, endpoint `live`, log group, three metric filters, the alarm, nothing else; merge | O reads, C merges | 5 | merged |
+| 7 | Approve `apply (infra-agent)` of the merge commit in `prod`. An `AccessDenied` stops the step: one action, here, then ported (steps 1–2). A Free plan or SCP refusal of `CreateAgentRuntime` stops Brief 7 and is reported as it is (risk 3) | O | 6 | runtime `READY`, `live` → version 1; `terraform.yml` on `main` green |
+| 8 | Operator identity (proposal S2): a new role `rl-operator` in `bootstrap/` (trust: the owner's IAM user, 3600 s) with the part `parts/rl-operator-agent.json.tftpl` of A0 and K2, written here, ported to `project48`, applied there. D8 changes from "take over" to "create": `project43-rl-operator` and `project44-rl-operator` stay for the drills. The owner adds the profile to `~/.aws/config` | C writes, O applies | 2 (can run beside 3–7) | `sts get-caller-identity` with the profile shows the role |
+| 9 | B1 end: `tools/triage.py --info` on `live` (release and prompt hash of `release.json`); `--endpoint DEFAULT` is denied (T7) | O | 7, 8 | outputs given to C, recorded here |
+| 10 | B3: `tools/triage.py --selfcheck` → `results/gateway/matrix-<date>-rl-agent.json`; row 19 may end in `no_target` | O | 9 | six rows as expected |
+| 11 | B5 and Brief 6 B7 kill switch: `tools/killswitch_test.py` → `results/killswitch/` | O | 9 | record committed by C |
+| 12 | B2 rollback: C changes one word of the prompt (pull request) → O approves `publish` → release pull request (version 2) → O approves the apply → pull request `live_version = "2"` → apply → `--info` shows the new hash → pull request `live_version = "1"` → merge, O runs `tools/rollback_test.py` and approves the apply | C pull requests, O approvals and the test | 9 | `results/rollback/<UTC>.json` |
+| 13 | Node for live runs (proposal S3): the live tool and the `SendCommand` condition of `rl-tool-live` move from `Project = aws-reliability-lab` to a dedicated tag (for example `RlLiveTarget = true`) that the `project43` and `project44` nodes carry during a lab session. Check first that the document `rl-evidence` runs on those nodes | C designs, O decides and applies (`infra/` here, `bootstrap/` through `project48`, the node tag in `project43`/`project44`) | 2 | a live call returns evidence, not `no_target` |
+| 14 | B4: `tools/drill.py --with-agent` (C writes it here; it calls the drill of `project43`/`project44` with their operator profile, then `triage.py`), then two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each) | C writes, O runs | 11, 13 | six folders under `results/agent/` |
+| 15 | B6 SHOULD: canary run and searches (O2), metric filter and alarm check (O3), runbook, six more runs, ADR 0006; A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
+| 16 | B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py` (C writes); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
+| 17 | End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator`'s agent part by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
+
+Small open items: archive `project46`; deny `killswitch_test.py`, `rollback_test.py`,
+`stop_sessions.py` and `kill_switch.py` in `.claude/settings.json` and name them owner-only in
+`CLAUDE.md` (the owner edits both); a lifecycle rule for `project47/plans/`; narrow the `main` trust
+of `rl-ci-agent-plan` to `terraform.yml`; check the credit and the Bedrock budget e-mail.
+
+---
+
 ## 0. Where things stand *(checked 2026-12-14, updated 2026-12-16)*
 
 | Fact | Consequence for this plan |
@@ -282,7 +369,7 @@ The AI never does these.
 - [ ] Briefs 3 and 4 finished: the node starts with `tools/session.py`, `tools/drill.py` raises the three alerts, and the node tag matches the target of the live tool (section 2).
 - [ ] Take over `rl-operator` (D8): `import` here and `removed` in the platform repository, in one session.
 - [x] Apply the permissions pull request locally: `python tools/apply.py bootstrap` (as `tf-admin`). It creates `rl-ci-agent-plan` and `rl-ci-agent-deploy` and changes `rl-apply`, `rl-plan`, `rl-agent` and `rl-operator`. Then `tools/apply.py infra` for the parameter `/rl/agent/gateway-url`. *(Done 2026-12-17: both roles exist, the parameter exists, and the plan of `bootstrap/` shows no changes.)*
-- [ ] Approve the first `release.yml` run (publish of the first zip); Claude opens the release pull request.
+- [x] Approve the first `release.yml` run (publish of the first zip); Claude opens the release pull request. *(Run 50137894802 published on 2026-12-18; release pull request 22. Superseded by run 50310283467, see "Status on 2026-12-18".)*
 - [x] Choose the platform version (`V1` or `V2`) from the reference; Claude writes it into `infra-agent/agent.auto.tfvars` in a pull request. *(Owner chose `V1` on 2026-12-17.)*
 - [ ] Check the credit left (Billing → Credits) and that the Bedrock budget still sends e-mail.
 
