@@ -167,7 +167,14 @@ Brief 6 after the handover (written here, not in `project46`):
   `tools/kill_switch.py off` (as `rl-apply`); `tools/killswitch_probe.py --expect disabled --profile
   tf-admin --save` (both tools must answer `agent disabled`); `tools/kill_switch.py on`;
   `tools/killswitch_probe.py --expect enabled --profile tf-admin --save` (`get_runbook` answers with an
-  evidence ID; `get_evidence` is not called, it would send a command to the lab node). Open: the run.
+  evidence ID; `get_evidence` is not called, it would send a command to the lab node).
+  **Run by the owner on 2026-12-18, as listed: done.** Switched off (parameter version 2), both tools answered
+  `{"error": "agent disabled", "retryable": false}` (`results/gateway/killswitch-2026-12-18-disabled.json`, 2 of 2);
+  switched on (version 3) `get_runbook` answered with an evidence ID (`killswitch-2026-12-18-enabled.json`, 1 of 1).
+  The parameter was `true` again at 17:01:51 local and was read as `true` afterwards. The time from `off` to the
+  first refusal is not measured: the probe waited out the 10-second cache, as designed. The measured time through
+  the runtime is the Brief 7 test.
+- B7 is done as far as Brief 6 goes (identity proof 16 of 16, kill switch refused and restored).
 - B8: open.
 
 State move of D7, prepared in branch `claude/state-move` (merge it only when the owner starts the move,

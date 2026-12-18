@@ -147,3 +147,22 @@ After the owner's apply both gateways are in `ENFORCE`. The matrix as `rl-triage
 - Both APIs answer `claude-ro` (`ReadOnlyAccess`), so the check needs no new permission.
 - What it does not show: anything about resource policies that might name these roles (the gateway and Lambda
   resource policies are checked by their own golden files), and the SCP, which can only take permissions away.
+
+## B7: the kill switch on the live tool function (2026-12-18)
+
+Run by the owner with `tools/killswitch_probe.py`, which calls the function `rl-tool-live` directly (no lab
+identity can reach the live gateway before Brief 7), with the owner's admin profile.
+
+- `off`: the parameter `/rl/agent/enabled` became `false` (version 2). After waiting out the function's
+  10-second cache (2 s were left), `get_runbook` and `get_evidence` both answered
+  `{"error": "agent disabled", "retryable": false}`, status 200, no function error
+  (`results/gateway/killswitch-2026-12-18-disabled.json`). `get_runbook` was called first: 3235 ms, a cold
+  start; `get_evidence` took 301 ms. The function does not look at the tool name or the arguments before the
+  switch, as the handler says.
+- `on`: the parameter became `true` (version 3). `get_runbook` answered with an evidence ID, not truncated,
+  1084 characters, 719 ms (`killswitch-2026-12-18-enabled.json`). `get_evidence` was not called: it would send a
+  command to the lab node.
+- A read afterwards as `claude-ro` showed the parameter `true`, version 3.
+- What this does not show: the gateway, IAM or Cedar on the path, and how fast `off` reaches a run in progress.
+  The probe waits for the cache to expire, so the up-to-10-second delay of decision K1 is not measured here; the
+  Brief 7 test `tools/killswitch_test.py` measures it through the runtime.
