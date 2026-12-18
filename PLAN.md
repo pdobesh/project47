@@ -84,6 +84,12 @@ pull request 14 is applied in AWS was not checked.
 
 **O** = owner only (CLAUDE.md), **C** = Claude.
 
+Progress: steps 1 and 2 done on 2026-12-18. The port is `project48` pull request 15 (`87c8ade`), and
+the owner applied `bootstrap/` from `project48` `main`. Read afterwards as `claude-ro`: `rl-plan`,
+`rl-ci-agent-plan` and `rl-agent-stack` (now `v2`, 16:14 UTC) carry `s3:GetObjectTagging` and the cases
+URL parameter, and all 17 `rl-*` roles still exist. `apply.py` needs the branch `main` itself, not a detached
+`origin/main`. `project48` has no `.venv`, and its `apply.py` runs with `py.exe -3.12`.
+
 | # | Step | Who | Needs | Done when |
 |---|---|---|---|---|
 | 1 | Commit the port in `C:\pokusy\project48-port`, rebase it onto `origin/main` (`7654cf8`), push, open its pull request, merge it with rebase after the checks and the security gate of `project48` | O commits and pushes; C runs the gate and reviews | — | merged in `project48` |
