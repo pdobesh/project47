@@ -104,3 +104,20 @@ text.
   now expects and gets `denied` with a DENY in the log; every other row is as in the first run.
 - Rows 13 and 14 (IAM) and rows 7 to 12 and 23 are now seen live in `LOG_ONLY`. What the same rows give in
   `ENFORCE` (the policy denials stopping at the gateway) is the next run.
+
+## B7: what rl-agent and rl-triage cannot do (2026-12-18)
+
+`tools/identity_check.py` as `default` (`claude-ro`), against the deployed roles, with no write anywhere.
+
+- Each role has exactly one inline policy, named after the role, and no attached policy, as its golden file says.
+- Access Analyzer `CheckAccessNotGranted` gave PASS for every group on both roles: SSM (send command, start
+  session, read or write a parameter, so neither role can switch the kill switch), Lambda (invoke, update code),
+  the Terraform state bucket (read, write, delete, list), IAM (pass role, create role, change a role policy,
+  create a key), Step Functions (start an execution) and EC2 (run, stop, terminate, change an instance).
+- The control check, the model call each role is given, came back FAIL on both roles, as it must: the checker
+  does find a granted action.
+- `iam:SimulatePrincipalPolicy` with `aws:RequestedRegion = eu-north-1` gave the same 16 of 16 (`implicitDeny`
+  for every action of the six groups, `allowed` for the model call).
+- Both APIs answer `claude-ro` (`ReadOnlyAccess`), so the check needs no new permission.
+- What it does not show: anything about resource policies that might name these roles (the gateway and Lambda
+  resource policies are checked by their own golden files), and the SCP, which can only take permissions away.

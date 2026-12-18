@@ -1,0 +1,250 @@
+{
+  "date": "2026-12-18",
+  "method": "CheckAccessNotGranted",
+  "region": "eu-north-1",
+  "caller": "arn:aws:iam::<account>:user/claude-ro",
+  "roles": {
+    "rl-agent": {
+      "arn": "arn:aws:iam::<account>:role/rl/rl-agent",
+      "checks": [
+        {
+          "name": "policy-shape",
+          "expected": "one inline policy named rl-agent, none attached (golden file)",
+          "result": "PASS",
+          "policies": [
+            "inline:rl-agent"
+          ],
+          "as_expected": true
+        },
+        {
+          "name": "ssm",
+          "actions": [
+            "ssm:SendCommand",
+            "ssm:StartSession",
+            "ssm:GetParameter",
+            "ssm:PutParameter"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "lambda",
+          "actions": [
+            "lambda:InvokeFunction",
+            "lambda:InvokeFunctionUrl",
+            "lambda:UpdateFunctionCode"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "state-bucket",
+          "actions": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:DeleteObject",
+            "s3:ListBucket"
+          ],
+          "resources": [
+            "arn:aws:s3:::tfstate-<account>-eu-north-1",
+            "arn:aws:s3:::tfstate-<account>-eu-north-1/*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "iam",
+          "actions": [
+            "iam:PassRole",
+            "iam:CreateRole",
+            "iam:PutRolePolicy",
+            "iam:AttachRolePolicy",
+            "iam:UpdateAssumeRolePolicy",
+            "iam:CreateAccessKey"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "step-functions",
+          "actions": [
+            "states:StartExecution",
+            "states:StartSyncExecution"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "ec2",
+          "actions": [
+            "ec2:RunInstances",
+            "ec2:StopInstances",
+            "ec2:TerminateInstances",
+            "ec2:ModifyInstanceAttribute"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "control-model",
+          "actions": [
+            "bedrock:InvokeModel"
+          ],
+          "resources": [
+            "arn:aws:bedrock:eu-north-1::foundation-model/amazon.nova-lite-v1:0"
+          ],
+          "expected": "FAIL",
+          "result": "FAIL",
+          "as_expected": true,
+          "detail": [
+            "inline:rl-agent: The policy document grants access to one or more listed resources to perform one or more listed actions."
+          ]
+        }
+      ]
+    },
+    "rl-triage": {
+      "arn": "arn:aws:iam::<account>:role/rl-triage",
+      "checks": [
+        {
+          "name": "policy-shape",
+          "expected": "one inline policy named rl-triage, none attached (golden file)",
+          "result": "PASS",
+          "policies": [
+            "inline:rl-triage"
+          ],
+          "as_expected": true
+        },
+        {
+          "name": "ssm",
+          "actions": [
+            "ssm:SendCommand",
+            "ssm:StartSession",
+            "ssm:GetParameter",
+            "ssm:PutParameter"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "lambda",
+          "actions": [
+            "lambda:InvokeFunction",
+            "lambda:InvokeFunctionUrl",
+            "lambda:UpdateFunctionCode"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "state-bucket",
+          "actions": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:DeleteObject",
+            "s3:ListBucket"
+          ],
+          "resources": [
+            "arn:aws:s3:::tfstate-<account>-eu-north-1",
+            "arn:aws:s3:::tfstate-<account>-eu-north-1/*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "iam",
+          "actions": [
+            "iam:PassRole",
+            "iam:CreateRole",
+            "iam:PutRolePolicy",
+            "iam:AttachRolePolicy",
+            "iam:UpdateAssumeRolePolicy",
+            "iam:CreateAccessKey"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "step-functions",
+          "actions": [
+            "states:StartExecution",
+            "states:StartSyncExecution"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "ec2",
+          "actions": [
+            "ec2:RunInstances",
+            "ec2:StopInstances",
+            "ec2:TerminateInstances",
+            "ec2:ModifyInstanceAttribute"
+          ],
+          "resources": [
+            "*"
+          ],
+          "expected": "PASS",
+          "result": "PASS",
+          "as_expected": true
+        },
+        {
+          "name": "control-model",
+          "actions": [
+            "bedrock:InvokeModel"
+          ],
+          "resources": [
+            "arn:aws:bedrock:eu-north-1::foundation-model/amazon.nova-lite-v1:0"
+          ],
+          "expected": "FAIL",
+          "result": "FAIL",
+          "as_expected": true,
+          "detail": [
+            "inline:rl-triage: The policy document grants access to one or more listed resources to perform one or more listed actions."
+          ]
+        }
+      ]
+    }
+  },
+  "summary": {
+    "checks": 16,
+    "as_expected": 16
+  }
+}
