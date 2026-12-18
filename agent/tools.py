@@ -156,9 +156,9 @@ class GatewayTools:
             connection = self._portal.wrap_async_context_manager(mcp_client.connect(self.endpoint, self.profile, kind=self.kind))
             self._client = stack.enter_context(connection)
             names = sorted(tool.name for tool in self._portal.call(self._client.list_tools).tools)
-            expected = mcp_client.expected_tools(target=self.kind)
-            if names != expected:
-                raise GatewayError(f"the gateway serves {names}, expected {expected}")
+            problem = mcp_client.tool_list_problem(names, target=self.kind)
+            if problem:
+                raise GatewayError(f"the gateway serves {problem}")
             self._stack = stack.pop_all()
         return self
 

@@ -54,7 +54,27 @@ def test_a_run_through_the_gateway_sends_the_code_s_source_under_the_target_pref
         "get_evidence", {"source": "case:c011", "profile": "node_disk"})["evidence_id"]}
 
 
-@pytest.mark.parametrize("served", [[], SERVED[:1], SERVED + ["cases___delete_namespace"], ["live___get_evidence", SERVED[1]]])
+def test_the_brief_8_proposal_tool_on_the_gateway_does_not_stop_the_run(monkeypatch):
+    client = GatewayClient(tools_served=SERVED + ["proposal___submit_proposal"])
+    use_client(monkeypatch, client)
+    model = Scripted([response(evidence_use("node_disk")), response(report())])
+    with tools.GatewayTools(URL, "rl-triage") as gateway:
+        trace = agent.run_tool_mode(model, CASE, gateway=gateway)
+    assert trace.outcome.violation is None
+    assert [name for name, _ in client.calls] == ["cases___get_evidence"]
+
+
+@pytest.mark.parametrize(
+    "served",
+    [
+        [],
+        SERVED[:1],
+        SERVED + ["cases___delete_namespace"],
+        ["live___get_evidence", SERVED[1]],
+        SERVED + ["proposal___submit_proposal", "proposal___apply_patch"],
+        SERVED[:1] + ["proposal___submit_proposal"],
+    ],
+)
 def test_another_tool_list_stops_before_any_call(monkeypatch, served):
     client = GatewayClient(tools_served=served)
     use_client(monkeypatch, client)
