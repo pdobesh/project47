@@ -4,8 +4,9 @@
     python -m agent.mcp_client --expect-denied --profile default [--endpoint URL] [--save]
 
 --smoke lists the tools of the cases gateway and calls get_runbook once. It passes when the gateway
-serves exactly the tools of gateway/tools.schema.json, each as cases___<tool> (decision T4), and the
-call returns {text, evidence_id, truncated} with evidence_id equal to the sha256 of text (S2).
+serves exactly the tools of gateway/tools.schema.json, each as cases___<tool> (decision T4), plus at
+most the one tool of OPTIONAL_TOOLS, and the call returns {text, evidence_id, truncated} with
+evidence_id equal to the sha256 of text (S2).
 
 --expect-denied opens the same connection with another identity and passes only when IAM refuses it
 (HTTP 401 or 403). Saved, it is the first IAM denial of results/gateway/ (PLAN.md, A6).
@@ -97,6 +98,22 @@ def expected_tools(schema_path: Path = TOOLS_SCHEMA, target: str = TARGET) -> li
     """The names a gateway serves: <target>___<tool> for every tool of the schema file."""
     tools = json.loads(schema_path.read_text(encoding="utf-8"))["tools"]
     return sorted(f"{target}___{tool['name']}" for tool in tools)
+
+
+# Brief 8 (project48, Phase 4) adds the target `proposal` to both gateways, and its Cedar permits show
+# its one tool to rl-triage on the cases gateway and to rl-agent on the live one. The agent does not
+# call it, and the model is never offered it: the model's tools come from gateway/tools.schema.json,
+# not from the gateway's list. The list check accepts this one name besides the gateway's own tools,
+# and nothing else.
+OPTIONAL_TOOLS = ("proposal___submit_proposal",)
+
+
+def tool_list_problem(names: list[str], target: str = TARGET) -> str | None:
+    """None if names are exactly the gateway's own tools, with or without OPTIONAL_TOOLS; else why not."""
+    expected = expected_tools(target=target)
+    if len(names) == len(set(names)) and set(expected) <= set(names) <= set(expected) | set(OPTIONAL_TOOLS):
+        return None
+    return f"tools {sorted(names)}, expected {expected} and at most {list(OPTIONAL_TOOLS)}"
 
 
 def mask(text: str) -> str:
@@ -269,8 +286,9 @@ async def smoke(endpoint: str, profile: str, caller: str) -> dict:
         listed = await client.list_tools()
         names = sorted(tool.name for tool in listed.tools)
         report["tools"] = names
-        if names != expected_tools():
-            raise CheckFailed(f"tools {names}, expected {expected_tools()}")
+        problem = tool_list_problem(names)
+        if problem:
+            raise CheckFailed(problem)
         result = await client.call_tool(SMOKE_TOOL, dict(SMOKE_ARGUMENTS))
     report["call"] = {"tool": SMOKE_TOOL, "arguments": dict(SMOKE_ARGUMENTS)}
     report["result"] = check_body(result_body(result))
