@@ -90,6 +90,16 @@ the owner applied `bootstrap/` from `project48` `main`. Read afterwards as `clau
 URL parameter, and all 17 `rl-*` roles still exist. `apply.py` needs the branch `main` itself, not a detached
 `origin/main`. `project48` has no `.venv`, and its `apply.py` runs with `py.exe -3.12`.
 
+Steps 3 to 5 were done on 2026-12-18:
+- The owner applied `infra/` from `C:\pokusy\project47-apply`, the checkout of `main`, using the venv of
+  `C:\pokusy\project47`, because the Lambda build needs PyYAML. `/rl/agent/cases-gateway-url` exists and
+  both gateways are still in `ENFORCE`.
+- The owner approved `publish` of run 50310283467, which uploaded zip version 2 at 16:23 UTC. Its log shows
+  the role `rl-ci-agent-deploy`, the claims `environment:prod` and `release.yml@refs/heads/main`, and the
+  account masked; the account ID does not occur in the log.
+- Release pull request 28 (`2026.12.18-2`, commit `a1ed777`) replaces pull request 22, which was closed.
+  `release.json` passed the security gate before `release_pr.py` pushed it.
+
 | # | Step | Who | Needs | Done when |
 |---|---|---|---|---|
 | 1 | Commit the port in `C:\pokusy\project48-port`, rebase it onto `origin/main` (`7654cf8`), push, open its pull request, merge it with rebase after the checks and the security gate of `project48` | O commits and pushes; C runs the gate and reviews | — | merged in `project48` |
