@@ -41,6 +41,7 @@
       "Effect": "Allow",
       "Action": [
         "s3:GetObject",
+        "s3:GetObjectTagging",
         "s3:GetObjectVersion"
       ],
       "Resource": "arn:${partition}:s3:::${artifacts_bucket}/agent/*",
