@@ -23,7 +23,7 @@ on the Free plan.
 
 ## Status on 2026-12-18 and the steps to the end
 
-Checked read-only on 2026-12-18 evening: `git`, `gh`, AWS as `claude-ro`. This section is the
+Checked read-only on 2026-12-18, last at 15:30 UTC: `git`, `gh`, AWS as `claude-ro`. This section is the
 working list; the progress notes further down keep the history.
 
 ### Verified state
@@ -70,12 +70,15 @@ Proposal S1 (owner decides):
   `apply.py infra` and `infra-agent` in `project48` refuse and name this repository.
 
 Pending port: `C:\pokusy\project48-port`, branch `claude/port-p47-permissions`, base `5299b72`
-(= `project48` `origin/main`), 11 files, **uncommitted** (Claude's commit there was refused). It
+(one commit behind `project48` `origin/main` `7654cf8`), 11 files, **uncommitted** (Claude's commit
+there was refused). It
 carries `799e8c8` (`s3:GetObjectTagging` for the plan and apply roles) and the bootstrap part of
 `a1ed777` (the cases URL parameter for `rl-apply`, `rl-plan` and both agent parts). Its read-only
 plan: 0 to add, 4 to change (`rl-agent-stack`, `rl-apply`, `rl-ci-agent-plan`, `rl-plan`), 0 to
-destroy. `project48` pull request 14 also changes `rl-apply` (template and golden file): merge one,
-then rebase the other.
+destroy. `project48` pull request 14 (`states:ListStateMachineVersions` for the apply role) was merged
+on 2026-12-18 14:55 UTC as `7654cf8`. It touches the same two `rl-apply` files, but the port's diff
+applies to `7654cf8` without a conflict (`git apply --check`, 2026-12-18 15:35 UTC). Whether
+pull request 14 is applied in AWS was not checked.
 
 ### Steps to the end, in order
 
@@ -83,8 +86,8 @@ then rebase the other.
 
 | # | Step | Who | Needs | Done when |
 |---|---|---|---|---|
-| 1 | Commit and push the port in `C:\pokusy\project48-port`, open its pull request, merge it with rebase after the checks and the security gate of `project48` | O commits and pushes; C reviews | — | merged in `project48` |
-| 2 | Apply `bootstrap/` from a clean `project48` `main` with `tools/apply.py bootstrap` (`tf-admin`). The plan must change 4 roles or policies (5 with `project48` pull request 14) and destroy nothing | O | 1 | C reads both statements in `rl-ci-agent-plan` and `rl-agent-stack` as `claude-ro` |
+| 1 | Commit the port in `C:\pokusy\project48-port`, rebase it onto `origin/main` (`7654cf8`), push, open its pull request, merge it with rebase after the checks and the security gate of `project48` | O commits and pushes; C runs the gate and reviews | — | merged in `project48` |
+| 2 | Apply `bootstrap/` from a clean `project48` `main` with `tools/apply.py bootstrap` (`tf-admin`). The plan changes the 4 roles or policies of the port, plus `rl-apply` again if pull request 14 is not applied yet, and destroys nothing | O | 1 | C reads both statements in `rl-ci-agent-plan` and `rl-agent-stack` as `claude-ro` |
 | 3 | Apply `infra/` from a clean `main` here: `apply.py infra --plan-only` (1 to add: `/rl/agent/cases-gateway-url`), then `apply.py infra` | O | 2 | C reads the parameter |
 | 4 | Approve `publish` of release run 50310283467 in `prod` | O | 2 | a second zip version in S3; C checks the `publish` log (role, claims, masked account) |
 | 5 | Close pull request 22 (zip without `selfcheck`); `tools/release_pr.py 50310283467` opens the new release pull request with the owner's `gh` token (P4) | C, with the owner's OK | 4 | release pull request open, its plan green |
