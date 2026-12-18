@@ -175,7 +175,13 @@ Brief 6 after the handover (written here, not in `project46`):
   first refusal is not measured: the probe waited out the 10-second cache, as designed. The measured time through
   the runtime is the Brief 7 test.
 - B7 is done as far as Brief 6 goes (identity proof 16 of 16, kill switch refused and restored).
-- B8: open.
+- B8, documents (2026-12-18): `docs/adr/0005-tool-gateway-and-policy.md`; the README section "What the decision
+  matrix shows" with the 23-row table, its live column and the footer sentence; `docs/agentcore-coverage.md`;
+  `docs/understanding-check.md` (the five answers of the brief); the tagging exception (gateway targets and
+  policies take no tags) in the README and the ADR. Not done: the optional cost per 1,000 tool calls with its
+  date, and the SHOULD step (log method, path and User-Agent on 4xx and 5xx), which applies only to a tree with
+  `app/`. The brief had no copy here: what `agentcore-coverage.md` and the understanding check should contain
+  was taken from the project46 plan (sections 11 and 13), so the owner should read them against the brief.
 
 State move of D7, prepared in branch `claude/state-move` (merge it only when the owner starts the move,
 after Brief 6 is finished and brought over): `state_prefix` and the tag `Repo` become `project47`, the two

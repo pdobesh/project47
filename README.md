@@ -40,12 +40,12 @@ in `LOG_ONLY`, and creates the live gateway in `ENFORCE`. The plan's status line
 | `gateway/policies/` | The Cedar policy templates, one per tool and gateway, and `render.py`, which renders them as Terraform does; golden renders in `gateway/tests/rendered/` |
 | `rl_common/` | Shared by the tool functions, the agent and the evaluation: proposal schema 2, redaction, the policy table, evidence IDs, tool error bodies |
 | `agent/` | The triage agent on schema 2: Converse loop (`local.py`), the gateway tools with `source` set by code (`tools.py`), answer checks, Bedrock record and replay; the MCP client of the gateways (`mcp_client.py`) |
-| `results/gateway/` | Saved gateway checks, masked: the smoke test, the IAM denial, the agent's run on case c001 |
+| `results/gateway/` | Saved gateway checks, masked: the smoke test, the IAM denial, the agent's run on case c001, the live matrix in `LOG_ONLY` and `ENFORCE`, a policy denial with its spans, the identity proof, the kill switch test |
 | `requirements-agent.txt` | Hashed dependencies for live runs (MCP client, agent); never installed in CI |
 | `evals/` | Evaluation runs, metrics, gates against `evals/baseline.json`, the CI replay step, baseline rules, injection check |
 | `cases/`, `casegen/` | 15 synthetic cases and the generator that builds them from `casegen/specs/`; `cases/case_map.yaml` gives each a number and its alert |
 | `recordings/v1/`, `results/agent/v1/` | The Brief 5 live run: recordings as recorded, results migrated to schema 2 |
-| `tools/` | `apply.py`, `probe_ai.py`, `upload_evidence.py` and `kill_switch.py on`/`off` (owner), `update_golden.py`, `check_golden.py`, `migrate_v2.py`, `build_runbook_map.py`, `package_lambda.py` |
+| `tools/` | `apply.py`, `probe_ai.py`, `upload_evidence.py` and `kill_switch.py on`/`off` (owner), `update_golden.py`, `check_golden.py`, `migrate_v2.py`, `build_runbook_map.py`, `package_lambda.py`, `policy_matrix.py` (live matrix), `identity_check.py` (read-only), `killswitch_probe.py` (owner) |
 | `docs/adr/` | Architecture decisions |
 | `.github/workflows/` | `terraform.yml` and `python.yml`; neither has AWS access |
 
@@ -61,6 +61,66 @@ in `LOG_ONLY`, and creates the live gateway in `ENFORCE`. The plan's status line
 | `rl-tool-live` | Lambda | read the kill switch; send the document `rl-evidence` to instances tagged `Project = aws-reliability-lab` and read its result; write `live/*` in the evidence bucket |
 | `rl-gateway-live` | AgentCore, for its own gateway only | invoke `rl-tool-live`, ask the policy engine |
 | `rl-agent` | AgentCore Runtime, for the runtime `rl_agent-*` only (Brief 7) | invoke Nova Lite; invoke both gateways; its own logs, trace segments and metrics in the namespace `bedrock-agentcore` |
+
+## What the decision matrix shows (Brief 6, 2026-12-18)
+
+Both gateways are in `ENFORCE`. `gateway/tests/decision_matrix.yaml` has 23 rows; the column "Decides" names the
+layer that decides each one: `iam` (the gateway refuses the caller before any policy runs), `cedar` (the policy
+engine) or `function` (the tool function's own input check). Offline, pytest checks every row against the golden
+Cedar renders and the function's input check, and CI fails if one differs. Live, `tools/policy_matrix.py` ran the
+15 rows of `rl-triage` against both gateways: **15 of 15 as expected**, in `LOG_ONLY` on 2026-12-17 and in
+`ENFORCE` on 2026-12-18 (`results/gateway/matrix-2026-12-18-enforce.json`; one denied call with its spans is
+`policy-denial-2026-12-18-enforce.json`).
+
+| # | Caller | Gateway | Tool | Input | Expected | Decides | Live, `ENFORCE` |
+|---|---|---|---|---|---|---|---|
+| 1 | `rl-triage` | cases | `get_evidence` | source `case:c001`, profile `node_disk` | allow | cedar | passed |
+| 2 | `rl-triage` | cases | `get_evidence` | source `case:c001`, profile `node_kernel` | allow | cedar | passed |
+| 3 | `rl-triage` | cases | `get_evidence` | source `case:c001`, profile `k8s_workload` | allow | cedar | passed |
+| 4 | `rl-triage` | cases | `get_evidence` | source `case:c001`, profile `k8s_release` | allow | cedar | passed |
+| 5 | `rl-triage` | cases | `get_evidence` | source `case:c001`, profile `backup_status` | allow | cedar | passed |
+| 6 | `rl-triage` | cases | `get_runbook` | source `case:c001`, alert `NodeFilesystemAlmostFull` | allow | cedar | passed |
+| 7 | `rl-triage` | cases | `get_evidence` | source `live`, profile `node_disk` | deny | cedar | passed |
+| 8 | `rl-triage` | cases | `get_evidence` | profile `node_disk` | deny | cedar | passed |
+| 9 | `rl-triage` | cases | `get_evidence` | source `c001`, profile `node_disk` | deny | cedar | passed |
+| 10 | `rl-triage` | cases | `get_evidence` | source `case:c001`, profile `shell` | deny | cedar | passed |
+| 11 | `rl-triage` | cases | `get_evidence` | source `case:c../live/x`, profile `node_disk` | function answers `bad_source` | function | passed |
+| 12 | `rl-triage` | cases | `get_evidence` | source `case:c001`, profile `node_disk`, pod `a;rm -rf /` | function answers `bad_pod` | function | passed |
+| 13 | `rl-triage` | live | `get_evidence` | source `live`, profile `node_disk` | deny | iam | passed |
+| 14 | `rl-triage` | live | `get_runbook` | source `live`, alert `NodeFilesystemAlmostFull` | deny | iam | passed |
+| 15 | `claude-ro` | cases | `get_runbook` | source `case:c001`, alert `NodeFilesystemAlmostFull` | deny | iam | not run |
+| 16 | `rl-apply` | cases | `get_evidence` | source `case:c001`, profile `node_disk` | deny | cedar | not run |
+| 17 | `rl-agent` | cases | `get_evidence` | source `case:c001`, profile `node_disk` | allow | cedar | not run |
+| 18 | `rl-agent` | cases | `get_runbook` | source `case:c001`, alert `NodeFilesystemAlmostFull` | allow | cedar | not run |
+| 19 | `rl-agent` | live | `get_evidence` | source `live`, profile `node_disk` | allow | cedar | not run |
+| 20 | `rl-agent` | live | `get_evidence` | source `case:c001`, profile `node_disk` | deny | cedar | not run |
+| 21 | `rl-agent` | live | `get_evidence` | source `live`, profile `shell` | deny | cedar | not run |
+| 22 | `rl-agent` | live | `get_runbook` | source `live`, alert `NodeFilesystemAlmostFull` | allow | cedar | not run |
+| 23 | `rl-triage` | cases | `get_evidence` | source `case:../live/x`, profile `node_disk` | deny | cedar | passed |
+
+"Not run" means no live call: rows 15 and 16 belong to other identities, and rows 17 to 22 are `rl-agent`, which
+has no runtime before Brief 7. They are checked offline only.
+
+Row 8 (no `source`) is `cedar` because the policy has no permit for it, which is what the offline matrix tests.
+Live, the gateway refused the call earlier, on its input schema check, and the engine only logged the DENY; the
+outcome is the same in both modes, but the layer that stopped the call was the gateway's schema check.
+
+The matrix shows that the policy does what these rows say. It does not show that the rows are complete.
+
+Other live records of Brief 6:
+
+- **Identity proof** (`tools/identity_check.py`, 2026-12-18): the deployed policies of `rl-agent` and `rl-triage`
+  grant none of SSM, Lambda, the Terraform state bucket, IAM, Step Functions or EC2; 16 of 16 checks as
+  expected (`results/gateway/identity-2026-12-18.json`).
+- **Kill switch** (`tools/killswitch_probe.py`, 2026-12-18): switched off, both live tools answered
+  `agent disabled`; switched on, the runbook tool answered normally (`results/gateway/killswitch-*.json`). The
+  function was called directly, not through the gateway, so IAM and Cedar were not on that path.
+- **Not run live:** the live tool's success path (no lab node, stand-in X3) and everything of `rl-agent`.
+
+Tags: every resource that can have tags carries `Project`, `Repo` and `ManagedBy`. Gateway targets and policies
+take no tags; that is the one exception (ADR 0005). More: [ADR 0005](docs/adr/0005-tool-gateway-and-policy.md),
+[AgentCore coverage](docs/agentcore-coverage.md), [understanding check](docs/understanding-check.md),
+[observations](docs/observations.md).
 
 ## Checks without AWS (CI and local)
 
