@@ -8,6 +8,10 @@ data "aws_ssm_parameter" "gateway_url" {
   name = var.gateway_url_parameter
 }
 
+data "aws_ssm_parameter" "cases_gateway_url" {
+  name = var.cases_gateway_url_parameter
+}
+
 locals {
   account_id = data.aws_caller_identity.current.account_id
 
@@ -40,11 +44,12 @@ module "agent_runtime" {
   }
 
   environment = {
-    gateway_url = nonsensitive(data.aws_ssm_parameter.gateway_url.value) # a URL, not a secret
-    model_id    = local.release.model_id
-    region      = var.region
-    release     = local.release.version
-    prompt_hash = local.release.prompt_hash
+    gateway_url       = nonsensitive(data.aws_ssm_parameter.gateway_url.value)       # a URL, not a secret
+    cases_gateway_url = nonsensitive(data.aws_ssm_parameter.cases_gateway_url.value) # selfcheck only
+    model_id          = local.release.model_id
+    region            = var.region
+    release           = local.release.version
+    prompt_hash       = local.release.prompt_hash
   }
 
   tags = local.tags

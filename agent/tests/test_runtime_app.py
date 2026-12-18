@@ -29,7 +29,7 @@ def test_info_returns_the_release_data_from_the_environment(monkeypatch):
     }
 
 
-@pytest.mark.parametrize("payload", [{"mode": "selfcheck"}, {}, {"mode": None}, "info", None])
+@pytest.mark.parametrize("payload", [{}, {"mode": None}, {"mode": "SelfCheck"}, "info", None])
 def test_every_other_request_is_bad_mode(payload):
     assert runtime_app.invoke(payload) == {"error": "bad_mode", "retryable": False}
 

@@ -8,10 +8,12 @@ locals {
 
   environment_variables = {
     RL_GATEWAY_URL = var.environment.gateway_url
-    RL_MODEL_ID    = var.environment.model_id
-    RL_REGION      = var.environment.region
-    RL_RELEASE     = var.environment.release
-    RL_PROMPT_HASH = var.environment.prompt_hash
+    # Read by the selfcheck mode only (decision A8): rows 17 and 18 call the cases gateway as rl-agent.
+    RL_CASES_GATEWAY_URL = var.environment.cases_gateway_url
+    RL_MODEL_ID          = var.environment.model_id
+    RL_REGION            = var.environment.region
+    RL_RELEASE           = var.environment.release
+    RL_PROMPT_HASH       = var.environment.prompt_hash
     # Spans go to aws/spans, where Brief 6 already reads the gateway spans (decision O1).
     UNIFIED_TRACES_DESTINATION_ENABLED = "false"
   }

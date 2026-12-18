@@ -42,3 +42,9 @@ variable "gateway_url_parameter" {
   type        = string
   default     = "/rl/agent/gateway-url"
 }
+
+variable "cases_gateway_url_parameter" {
+  description = "SSM parameter that infra/ writes with the URL of the cases gateway. Only the selfcheck mode of the runtime uses it (decision A8)."
+  type        = string
+  default     = "/rl/agent/cases-gateway-url"
+}

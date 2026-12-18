@@ -55,7 +55,10 @@
       "Sid": "AgentGatewayUrlRead",
       "Effect": "Allow",
       "Action": "ssm:GetParameter",
-      "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/gateway-url"
+      "Resource": [
+        "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/gateway-url",
+        "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/cases-gateway-url"
+      ]
     },
     {
       "Sid": "AgentRuntimeLogGroupRead",

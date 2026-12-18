@@ -84,6 +84,46 @@ run "gateway_url_parameter_publishes_the_live_gateway_endpoint" {
   }
 }
 
+# The cases gateway's URL is for selfcheck rows 17 and 18 only (decision A8).
+run "cases_gateway_url_parameter_publishes_the_cases_gateway_endpoint" {
+  command = plan
+
+  override_resource {
+    target          = module.cases_gateway.aws_bedrockagentcore_gateway.this
+    override_during = plan
+    values = {
+      gateway_arn = "arn:aws:bedrock-agentcore:eu-north-1:111122223333:gateway/rl-tools-cases-abcdefghij"
+      gateway_url = "https://rl-tools-cases-abcdefghij.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+    }
+  }
+
+  assert {
+    condition = (
+      aws_ssm_parameter.cases_gateway_url.name == "/rl/agent/cases-gateway-url"
+      && aws_ssm_parameter.cases_gateway_url.type == "String"
+      && aws_ssm_parameter.cases_gateway_url.insecure_value == "https://rl-tools-cases-abcdefghij.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+      && aws_ssm_parameter.cases_gateway_url.tags == tomap({ Project = "aws-reliability-lab", Repo = "project47", ManagedBy = "terraform-infra" })
+    )
+    error_message = "/rl/agent/cases-gateway-url is a String parameter holding the cases gateway's URL, with the three tags of the lab."
+  }
+
+  assert {
+    condition = contains(flatten([
+      for s in jsondecode(file("../bootstrap/tests/golden/rl-apply.json")).inline_policies["rl-apply"].Statement :
+      flatten([s.Resource]) if contains(flatten([s.Action]), "ssm:PutParameter")
+    ]), "arn:aws:ssm:eu-north-1:111122223333:parameter${aws_ssm_parameter.cases_gateway_url.name}")
+    error_message = "rl-apply may manage exactly this parameter."
+  }
+
+  assert {
+    condition = contains(flatten([
+      for s in jsondecode(file("../bootstrap/tests/golden/rl-plan.json")).inline_policies["rl-plan"].Statement :
+      flatten([s.Resource]) if contains(flatten([s.Action]), "ssm:GetParameter")
+    ]), "arn:aws:ssm:eu-north-1:111122223333:parameter${aws_ssm_parameter.cases_gateway_url.name}")
+    error_message = "rl-plan may read exactly this parameter."
+  }
+}
+
 run "evidence_document_is_a_linux_command_with_checked_parameters" {
   command = plan
 
