@@ -10,7 +10,9 @@ Requests (decision A8):
   Runtime (decision A3). The code sets `source = "live"` in every tool call. The response carries the
   record of the run (decision A7): outcome with the raw and the checked proposal, counters, the
   evidence IDs and the tool calls as sent. Evidence texts are not in it: the live tool stored them.
-- {"mode": "selfcheck"} is Phase A6, later: it answers bad_mode until then.
+- {"mode": "selfcheck"}: rows 17 to 22 of the Brief 6 decision matrix, called as the role of the Runtime
+  (agent.selfcheck). No model call. It needs both gateway URLs, RL_GATEWAY_URL and RL_CASES_GATEWAY_URL;
+  only this mode reads the second one.
 Any other request gets {"error": "bad_mode", "retryable": false}; a bad alert name gets
 {"error": "bad_alert", "retryable": false}; a missing or wrong environment variable gets
 {"error": "config", "retryable": false}.
@@ -88,6 +90,17 @@ def triage(alert: object, env: Mapping[str, str]) -> dict:
     return {**info(env), "mode": "triage", "alert": alert, "triage": record, "tool_calls": runner.calls}
 
 
+def selfcheck(env: Mapping[str, str]) -> dict:
+    """The matrix rows of rl-agent (decision A8). A missing or wrong gateway URL is the caller's: config."""
+    from agent import selfcheck as matrix_rows
+
+    try:
+        document = matrix_rows.run(env)
+    except ValueError:  # the endpoint check: the message may name a variable, not a value
+        return dict(CONFIG)
+    return {**info(env), "mode": "selfcheck", **document}
+
+
 @app.entrypoint
 def invoke(payload: dict) -> dict:
     mode = payload.get("mode") if isinstance(payload, dict) else None
@@ -95,6 +108,8 @@ def invoke(payload: dict) -> dict:
         return info(os.environ)
     if mode == "triage":
         return triage(payload.get("alert"), os.environ)
+    if mode == "selfcheck":
+        return selfcheck(os.environ)
     return dict(BAD_MODE)
 
 

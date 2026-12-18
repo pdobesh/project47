@@ -60,7 +60,7 @@ ENTRY = "runtime_app.py"
 # The agent modules the Runtime needs. A telemetry filter (O2) is added with Session B.
 AGENT_MODULES = (
     "__init__.py", "answer.py", "core.py", "limits.py", "mcp_client.py", "model.py", "output.py",
-    "prompts.py", "strands_tools.py", "tools.py",
+    "prompts.py", "selfcheck.py", "strands_tools.py", "tools.py",
 )  # fmt: skip
 # Data files next to the code: the system prompt (A9) and the tool manifest (A6). Both are hashed
 # into release.json; the manifest is the gateway's own schema file, so a new gateway tool shows up as

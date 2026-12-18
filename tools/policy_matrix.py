@@ -43,9 +43,9 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))  # run as a script: python tools/policy_matrix.py
 
 from agent import mcp_client  # noqa: E402
+from agent.selfcheck import classify  # noqa: E402 - the same words in the Runtime's selfcheck (decision A8)
 from gateway.policies import render  # noqa: E402
 from gateway.tests import matrix  # noqa: E402
-from rl_common.errors import is_error  # noqa: E402
 
 REGION = "eu-north-1"
 READ_PROFILE = "default"  # claude-ro: reads the gateways and their logs
@@ -114,21 +114,6 @@ def plan_rows(rows: list[dict], principal: str | None, modes: dict[str, str]) ->
 
 
 # --- one call -----------------------------------------------------------------------------------
-
-
-def classify(result: Any) -> dict:
-    """What the caller got from a finished tool call."""
-    texts = [block.text for block in result.content if getattr(block, "type", None) == "text"]
-    if getattr(result, "is_error", False):
-        return {"response": "denied", "detail": mcp_client.mask(" ".join(texts))[:300]}
-    try:
-        body = mcp_client.result_body(result)
-        if is_error(body):
-            return {"response": f"error:{body['error']}"}
-        checked = mcp_client.check_body(body)
-    except mcp_client.CheckFailed as exc:
-        return {"response": "malformed", "detail": mcp_client.mask(str(exc))[:300]}
-    return {"response": "ok", "evidence_id": checked["evidence_id"], "chars": checked["chars"], "truncated": checked["truncated"]}
 
 
 def classify_exception(exc: BaseException) -> dict:

@@ -44,6 +44,14 @@ mock_provider "aws" {
   }
 }
 
+# The other parameter holds the cases gateway's URL (read by selfcheck only, decision A8).
+override_data {
+  target = data.aws_ssm_parameter.cases_gateway_url
+  values = {
+    value = "https://rl-tools-cases-f6e5d4c3b2.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+  }
+}
+
 variables {
   release_file     = "tests/fixtures/release.json"
   platform_version = "V1"
@@ -80,9 +88,9 @@ run "runtime_follows_the_decisions" {
 
   assert {
     condition = jsonencode(sort(keys(output.settings.environment_variables))) == jsonencode(sort([
-      "RL_GATEWAY_URL", "RL_MODEL_ID", "RL_REGION", "RL_RELEASE", "RL_PROMPT_HASH", "UNIFIED_TRACES_DESTINATION_ENABLED",
+      "RL_GATEWAY_URL", "RL_CASES_GATEWAY_URL", "RL_MODEL_ID", "RL_REGION", "RL_RELEASE", "RL_PROMPT_HASH", "UNIFIED_TRACES_DESTINATION_ENABLED",
     ]))
-    error_message = "The environment is exactly the six variables of decisions T2 and O1."
+    error_message = "The environment is exactly the seven variables of decisions T2, A8 and O1."
   }
 
   assert {
@@ -92,9 +100,10 @@ run "runtime_follows_the_decisions" {
       output.settings.environment_variables.RL_RELEASE == "2026.12.17-1" &&
       output.settings.environment_variables.RL_PROMPT_HASH == "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11" &&
       output.settings.environment_variables.UNIFIED_TRACES_DESTINATION_ENABLED == "false" &&
-      startswith(output.settings.environment_variables.RL_GATEWAY_URL, "https://rl-tools-live-")
+      startswith(output.settings.environment_variables.RL_GATEWAY_URL, "https://rl-tools-live-") &&
+      startswith(output.settings.environment_variables.RL_CASES_GATEWAY_URL, "https://rl-tools-cases-")
     )
-    error_message = "Release data comes from release.json, the gateway URL from the live gateway, and spans go to aws/spans (decision O1)."
+    error_message = "Release data comes from release.json, the gateway URL from the live gateway, the cases URL (selfcheck only) from the cases gateway, and spans go to aws/spans (decision O1)."
   }
 
   assert {

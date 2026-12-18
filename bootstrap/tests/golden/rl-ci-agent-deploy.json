@@ -214,7 +214,10 @@
         {
           "Action": "ssm:GetParameter",
           "Effect": "Allow",
-          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/gateway-url",
+          "Resource": [
+            "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/gateway-url",
+            "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/cases-gateway-url"
+          ],
           "Sid": "AgentGatewayUrlRead"
         },
         {

@@ -61,3 +61,16 @@ resource "aws_ssm_parameter" "gateway_url" {
   insecure_value = module.live_gateway.gateway_url # not a secret; shown in plans and tests
   tags           = local.tags
 }
+
+# The cases gateway's MCP endpoint, for one reader only: the `selfcheck` mode of the agent runtime
+# (PLAN.md decision A8, rows 17 and 18 of the decision matrix call this gateway as rl-agent). The agent's
+# triage run never uses it; runtime_app.py takes it from RL_CASES_GATEWAY_URL for selfcheck and for
+# nothing else. Same permissions as the live URL.
+resource "aws_ssm_parameter" "cases_gateway_url" {
+  name           = "/rl/agent/cases-gateway-url"
+  description    = "MCP endpoint of the cases gateway rl-tools-cases, for the selfcheck mode of the agent runtime (project47, decision A8)."
+  type           = "String"
+  tier           = "Standard"
+  insecure_value = module.cases_gateway.gateway_url # not a secret; shown in plans and tests
+  tags           = local.tags
+}

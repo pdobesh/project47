@@ -59,18 +59,24 @@ variable "live_version" {
 }
 
 variable "environment" {
-  description = "Environment of the runtime (decision T2): release data and the live gateway URL. Environment variables are limited to 4 KB in total."
+  description = "Environment of the runtime (decision T2): release data and the two gateway URLs. Environment variables are limited to 4 KB in total."
   type = object({
-    gateway_url = string
-    model_id    = string
-    region      = string
-    release     = string
-    prompt_hash = string
+    gateway_url       = string
+    cases_gateway_url = string
+    model_id          = string
+    region            = string
+    release           = string
+    prompt_hash       = string
   })
 
   validation {
     condition     = can(regex("^https://rl-tools-live-[a-z0-9]{10}\\.gateway\\.bedrock-agentcore\\.eu-north-1\\.amazonaws\\.com/mcp$", var.environment.gateway_url))
     error_message = "RL_GATEWAY_URL must be the live gateway in eu-north-1."
+  }
+
+  validation {
+    condition     = can(regex("^https://rl-tools-cases-[a-z0-9]{10}\\.gateway\\.bedrock-agentcore\\.eu-north-1\\.amazonaws\\.com/mcp$", var.environment.cases_gateway_url))
+    error_message = "RL_CASES_GATEWAY_URL must be the cases gateway in eu-north-1 (selfcheck only)."
   }
 
   validation {

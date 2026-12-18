@@ -38,11 +38,12 @@ variables {
     sha256_base64 = "0YRxC0tVANOAc+p+MlUEdGF8CH+DaLcGaF0xP5Gc1GQ="
   }
   environment = {
-    gateway_url = "https://rl-tools-live-a1b2c3d4e5.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
-    model_id    = "amazon.nova-lite-v1:0"
-    region      = "eu-north-1"
-    release     = "1.0.0+abc1234"
-    prompt_hash = "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11"
+    gateway_url       = "https://rl-tools-live-a1b2c3d4e5.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+    cases_gateway_url = "https://rl-tools-cases-f6e5d4c3b2.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+    model_id          = "amazon.nova-lite-v1:0"
+    region            = "eu-north-1"
+    release           = "1.0.0+abc1234"
+    prompt_hash       = "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11"
   }
   tags = {
     Project   = "aws-reliability-lab"
@@ -90,11 +91,29 @@ run "the_cases_gateway_is_not_the_live_gateway" {
 
   variables {
     environment = {
-      gateway_url = "https://rl-tools-cases-a1b2c3d4e5.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
-      model_id    = "amazon.nova-lite-v1:0"
-      region      = "eu-north-1"
-      release     = "1.0.0+abc1234"
-      prompt_hash = "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11"
+      gateway_url       = "https://rl-tools-cases-a1b2c3d4e5.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+      cases_gateway_url = "https://rl-tools-cases-f6e5d4c3b2.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+      model_id          = "amazon.nova-lite-v1:0"
+      region            = "eu-north-1"
+      release           = "1.0.0+abc1234"
+      prompt_hash       = "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11"
+    }
+  }
+
+  expect_failures = [var.environment]
+}
+
+run "the_live_gateway_is_not_the_cases_gateway" {
+  command = plan
+
+  variables {
+    environment = {
+      gateway_url       = "https://rl-tools-live-a1b2c3d4e5.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+      cases_gateway_url = "https://rl-tools-live-a1b2c3d4e5.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp"
+      model_id          = "amazon.nova-lite-v1:0"
+      region            = "eu-north-1"
+      release           = "1.0.0+abc1234"
+      prompt_hash       = "194713ad972b9125a463802fa203cc68e814e7b681bece09a1975df5efd0fa11"
     }
   }
 
