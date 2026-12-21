@@ -39,6 +39,11 @@ output "settings" {
       name              = aws_cloudwatch_log_group.runtime.name
       retention_in_days = aws_cloudwatch_log_group.runtime.retention_in_days
     }
+    default_log_group = {
+      name              = aws_cloudwatch_log_group.default_endpoint.name
+      retention_in_days = aws_cloudwatch_log_group.default_endpoint.retention_in_days
+      tags              = aws_cloudwatch_log_group.default_endpoint.tags
+    }
     metric_filters = {
       for key, filter in aws_cloudwatch_log_metric_filter.this : key => {
         name      = filter.name

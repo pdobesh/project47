@@ -19,6 +19,17 @@ resource "aws_cloudwatch_log_group" "runtime" {
   tags              = var.tags
 }
 
+# CreateAgentRuntime also makes the DEFAULT endpoint, and the service creates its log group at once, with
+# no retention (first apply, 2026-12-21). Nothing invokes DEFAULT (rl-operator-agent may not), but such
+# a group would keep whatever lands in it forever and outlive a destroy. Terraform takes it over through
+# the import block in infra-agent/main.tf and gives it the retention and tags of the live group. It cannot
+# be created first: its name holds the runtime ID.
+resource "aws_cloudwatch_log_group" "default_endpoint" {
+  name              = "/aws/bedrock-agentcore/runtimes/${aws_bedrockagentcore_agent_runtime.this.agent_runtime_id}-DEFAULT"
+  retention_in_days = var.log_retention_days
+  tags              = var.tags
+}
+
 resource "aws_cloudwatch_log_metric_filter" "this" {
   for_each = local.metrics
 
