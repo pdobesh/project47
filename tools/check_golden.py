@@ -60,7 +60,8 @@ ENGINE_PLACEHOLDER = f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/*"
 # The same for a new runtime: CreateAgentRuntime checks CreateAgentRuntimeEndpoint (DEFAULT) on it.
 RUNTIME_PLACEHOLDER = f"arn:aws:bedrock-agentcore:{R}:{A}:runtime/*"
 # The runtime's workload identity, which CreateAgentRuntime creates and then tags with the runtime's tags.
-WORKLOAD_IDENTITY = f"arn:aws:bedrock-agentcore:{R}:{A}:workload-identity-directory/default/workload-identity"
+WORKLOAD_IDENTITY_DIRECTORY = f"arn:aws:bedrock-agentcore:{R}:{A}:workload-identity-directory/default"
+WORKLOAD_IDENTITY = f"{WORKLOAD_IDENTITY_DIRECTORY}/workload-identity"
 
 # (role, action, resource, context, expected decision)
 CASES = [
@@ -194,6 +195,12 @@ CASES = [
     ("rl-ci-agent-deploy", "bedrock-agentcore:TagResource", f"{WORKLOAD_IDENTITY}/rl-tools-cases-a1b2c3d4e5", LAB_TAGS, "implicitDeny"),
     ("rl-ci-agent-deploy", "bedrock-agentcore:UntagResource", f"{WORKLOAD_IDENTITY}/rl_agent-a1b2c3d4e5", [], "implicitDeny"),
     ("rl-ci-agent-plan", "bedrock-agentcore:TagResource", f"{WORKLOAD_IDENTITY}/rl_agent-a1b2c3d4e5", LAB_TAGS, "implicitDeny"),
+    # IAM checks the same TagResource on the directory as well, as it does for CreateWorkloadIdentity.
+    ("rl-ci-agent-deploy", "bedrock-agentcore:TagResource", WORKLOAD_IDENTITY_DIRECTORY, LAB_TAGS, "allowed"),
+    ("rl-apply", "bedrock-agentcore:TagResource", WORKLOAD_IDENTITY_DIRECTORY, LAB_TAGS, "allowed"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:TagResource", WORKLOAD_IDENTITY_DIRECTORY, tag_request("other", "Project"), "implicitDeny"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:UntagResource", WORKLOAD_IDENTITY_DIRECTORY, [], "implicitDeny"),
+    ("rl-ci-agent-plan", "bedrock-agentcore:TagResource", WORKLOAD_IDENTITY_DIRECTORY, LAB_TAGS, "implicitDeny"),
     ("rl-ci-agent-deploy", "bedrock-agentcore:UpdateGateway", f"{GW}/rl-tools-live-a1b2c3", [], "implicitDeny"),
     ("rl-ci-agent-deploy", "bedrock-agentcore:UpdatePolicy", f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/rl_tools-a1b2c3/policy/p1", [], "implicitDeny"),
     ("rl-ci-agent-deploy", "iam:PassRole", f"arn:aws:iam::{A}:role/rl/rl-agent", ctx(**{"iam:PassedToService": "bedrock-agentcore.amazonaws.com"}), "allowed"),

@@ -81,7 +81,10 @@
       "Sid": "AgentRuntimeWorkloadIdentityTag",
       "Effect": "Allow",
       "Action": "bedrock-agentcore:TagResource",
-      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:workload-identity-directory/default/workload-identity/${agent_runtime}-*",
+      "Resource": [
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:workload-identity-directory/default",
+        "arn:${partition}:bedrock-agentcore:${region}:${account_id}:workload-identity-directory/default/workload-identity/${agent_runtime}-*"
+      ],
       "Condition": {
         "StringEquals": {
           "aws:RequestTag/Project": "${project_tag}"

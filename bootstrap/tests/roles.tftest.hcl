@@ -296,7 +296,8 @@ run "dangerous_actions_stay_where_they_belong" {
   # apply, Phase A5). The action needs both resources of the request: the directory and the identity,
   # which is named like the gateway ID. CreateAgentRuntime and DeleteAgentRuntime do the same for the
   # runtime's identity (PLAN.md, A0). CreateAgentRuntime then tags the runtime's identity with the
-  # runtime's tags (second infra-agent apply, run 50783685597): TagResource on rl_agent-* only, with
+  # runtime's tags (second infra-agent apply, run 50783685597), and IAM checks that TagResource on
+  # the directory too (third apply, run 50800436826): the same two resources as the create, with
   # Project = aws-reliability-lab and the lab's three tag keys. Nothing else may touch workload identities.
   assert {
     condition = alltrue(flatten([
@@ -321,6 +322,7 @@ run "dangerous_actions_stay_where_they_belong" {
             contains(["rl-apply", "rl-ci-agent-deploy"], role)
             && toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:TagResource"])
             && toset(flatten([s.Resource])) == toset([
+              "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default",
               "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl_agent-*",
             ])
             && try(s.Condition.StringEquals["aws:RequestTag/Project"], "") == "aws-reliability-lab"
@@ -331,7 +333,7 @@ run "dangerous_actions_stay_where_they_belong" {
         ]
       ]
     ]))
-    error_message = "Only rl-apply (gateways and runtime) and rl-ci-agent-deploy (runtime) may touch workload identities, in the default directory, for identities named rl-tools-* or rl_agent-*; tagging only rl_agent-*, with the lab's tags."
+    error_message = "Only rl-apply (gateways and runtime) and rl-ci-agent-deploy (runtime) may touch workload identities, in the default directory, for identities named rl-tools-* or rl_agent-*; tagging only rl_agent-* and its directory, with the lab's tags."
   }
 
   # Only the live tool may ever send an SSM command.
