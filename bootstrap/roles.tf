@@ -17,8 +17,10 @@
 #   - agent-stack (rl-apply and rl-ci-agent-deploy) is the one customer managed policy of this module,
 #     rl-agent-stack, attached to both. IAM counts all inline policies of a role against one limit of
 #     10,240 characters, and rl-apply with the agent statements inline would pass it (PLAN.md, A0).
-# The part rl-operator-agent belongs to no role here yet: Brief 3 owns rl-operator until the takeover
-# of PLAN.md decision D8.
+#   - rl-operator-agent is the whole policy of rl-operator, the owner's identity for calling the agent
+#     (PLAN.md, decisions K2 and S2). The role is new here: the operator roles of Briefs 3 and 4
+#     (project43-rl-operator, project44-rl-operator) stay with the drills, so D8 creates instead of
+#     taking over.
 
 data "aws_caller_identity" "current" {}
 
@@ -183,6 +185,14 @@ locals {
       path        = "/"
       description = "Evaluation identity: one model, and the cases gateway only."
       trust       = local.trust_readers
+    }
+    # The owner's admin identity only, never the reader that Claude uses: a call spends money and
+    # reaches the node through the live gateway (K2).
+    "rl-operator" = {
+      path        = "/"
+      description = "Brief 7 operator: invoke the agent's endpoint live, stop its sessions, set the kill switch. Nothing else."
+      trust       = local.trust_admins
+      parts       = ["rl-operator-agent"]
     }
     "rl-tool-cases" = {
       path        = "/rl/"

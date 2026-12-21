@@ -213,14 +213,19 @@ CASES = [
     ("rl-ci-agent-deploy", "s3:DeleteObject", f"{STATE}/project47/plans/0123abc-42-1.tfplan", OWN, "allowed"),
     ("rl-ci-agent-deploy", "s3:BypassGovernanceRetention", f"{ZIP}/agent.zip", OWN, "explicitDeny"),
     ("rl-ci-agent-deploy", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "implicitDeny"),
-    # The operator part (applied after the takeover of rl-operator): live only, never DEFAULT.
-    ("rl-operator-agent", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5", [], "allowed"),
-    ("rl-operator-agent", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
-    ("rl-operator-agent", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/DEFAULT", [], "implicitDeny"),
-    ("rl-operator-agent", "bedrock-agentcore:StopRuntimeSession", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
-    ("rl-operator-agent", "bedrock-agentcore:UpdateAgentRuntimeEndpoint", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "implicitDeny"),
-    ("rl-operator-agent", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "allowed"),
-    ("rl-operator-agent", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/gateway-url", [], "implicitDeny"),
+    # The operator (PLAN.md, K2 and S2): live only, never DEFAULT; the kill switch, nothing else.
+    ("rl-operator", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5", [], "allowed"),
+    ("rl-operator", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
+    ("rl-operator", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/DEFAULT", [], "implicitDeny"),
+    ("rl-operator", "bedrock-agentcore:InvokeAgentRuntime", f"arn:aws:bedrock-agentcore:{R}:{A}:runtime/other_agent-a1b2c3d4e5", [], "implicitDeny"),
+    ("rl-operator", "bedrock-agentcore:StopRuntimeSession", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
+    ("rl-operator", "bedrock-agentcore:UpdateAgentRuntimeEndpoint", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "implicitDeny"),
+    ("rl-operator", "ssm:GetParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "allowed"),
+    ("rl-operator", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "allowed"),
+    ("rl-operator", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/gateway-url", [], "implicitDeny"),
+    ("rl-operator", "bedrock:InvokeModel", f"arn:aws:bedrock:{R}::foundation-model/amazon.nova-lite-v1:0", [], "implicitDeny"),
+    ("rl-triage", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "implicitDeny"),
+    ("rl-plan", "bedrock-agentcore:InvokeAgentRuntime", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "implicitDeny"),
 ]
 
 
@@ -309,7 +314,7 @@ def main() -> int:
     session = boto3.Session(profile_name=args.profile, region_name=R)
     documents = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(GOLDEN.glob("*.json"))}
     policies = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((GOLDEN / "resource-policies").glob("*.json"))}
-    # Policy parts that no role carries yet (rl-operator-agent): validated and simulated on their own.
+    # Policy parts that no role carries yet (none since rl-operator exists): validated and simulated on their own.
     parts = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((GOLDEN / "parts").glob("*.json"))}
     # The managed policy (rl-agent-stack) is validated once on its own; the roles carry it for simulation.
     parts.update({p.stem: json.loads(p.read_text(encoding="utf-8"))["policy"] for p in sorted((GOLDEN / "managed").glob("*.json"))})

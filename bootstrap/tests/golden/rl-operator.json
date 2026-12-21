@@ -1,0 +1,52 @@
+{
+  "exclusive_inline": [
+    "rl-operator"
+  ],
+  "inline_policies": {
+    "rl-operator": {
+      "Statement": [
+        {
+          "Action": [
+            "bedrock-agentcore:InvokeAgentRuntime",
+            "bedrock-agentcore:StopRuntimeSession"
+          ],
+          "Effect": "Allow",
+          "Resource": [
+            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-??????????",
+            "arn:aws:bedrock-agentcore:eu-north-1:111122223333:runtime/rl_agent-??????????/runtime-endpoint/live"
+          ],
+          "Sid": "InvokeLiveEndpointOnly"
+        },
+        {
+          "Action": [
+            "ssm:GetParameter",
+            "ssm:PutParameter"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/agent/enabled",
+          "Sid": "KillSwitch"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "managed_policies": {},
+  "managed_policy_arns": [],
+  "max_session_duration": 3600,
+  "path": "/",
+  "trust_policy": {
+    "Statement": [
+      {
+        "Action": "sts:AssumeRole",
+        "Effect": "Allow",
+        "Principal": {
+          "AWS": [
+            "arn:aws:iam::111122223333:user/admin"
+          ]
+        },
+        "Sid": "OwnerAdminIdentities"
+      }
+    ],
+    "Version": "2012-10-17"
+  }
+}
