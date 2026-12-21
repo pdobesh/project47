@@ -404,6 +404,24 @@
           "Sid": "AgentRuntimeWorkloadIdentity"
         },
         {
+          "Action": "bedrock-agentcore:TagResource",
+          "Condition": {
+            "ForAllValues:StringEquals": {
+              "aws:TagKeys": [
+                "Project",
+                "Repo",
+                "ManagedBy"
+              ]
+            },
+            "StringEquals": {
+              "aws:RequestTag/Project": "aws-reliability-lab"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl_agent-*",
+          "Sid": "AgentRuntimeWorkloadIdentityTag"
+        },
+        {
           "Action": [
             "bedrock-agentcore:GetAgentRuntime",
             "bedrock-agentcore:UpdateAgentRuntime",

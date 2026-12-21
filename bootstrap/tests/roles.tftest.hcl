@@ -295,7 +295,9 @@ run "dangerous_actions_stay_where_they_belong" {
   # CreateGateway creates the gateway's workload identity with the caller's credentials (first infra
   # apply, Phase A5). The action needs both resources of the request: the directory and the identity,
   # which is named like the gateway ID. CreateAgentRuntime and DeleteAgentRuntime do the same for the
-  # runtime's identity (PLAN.md, A0). Nothing else may touch workload identities.
+  # runtime's identity (PLAN.md, A0). CreateAgentRuntime then tags the runtime's identity with the
+  # runtime's tags (second infra-agent apply, run 50783685597): TagResource on rl_agent-* only, with
+  # Project = aws-reliability-lab and the lab's three tag keys. Nothing else may touch workload identities.
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
@@ -315,13 +317,21 @@ run "dangerous_actions_stay_where_they_belong" {
               "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default",
               "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl_agent-*",
             ])
+            ) || (
+            contains(["rl-apply", "rl-ci-agent-deploy"], role)
+            && toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:TagResource"])
+            && toset(flatten([s.Resource])) == toset([
+              "arn:aws:bedrock-agentcore:eu-north-1:111122223333:workload-identity-directory/default/workload-identity/rl_agent-*",
+            ])
+            && try(s.Condition.StringEquals["aws:RequestTag/Project"], "") == "aws-reliability-lab"
+            && length(setsubtract(toset(try(s.Condition["ForAllValues:StringEquals"]["aws:TagKeys"], ["(missing)"])), ["Project", "Repo", "ManagedBy"])) == 0
           )
           if anytrue([for a in flatten([try(s.Action, [])]) : strcontains(a, "WorkloadIdentity")])
           || anytrue([for r in flatten([s.Resource]) : strcontains(r, ":workload-identity-directory/")])
         ]
       ]
     ]))
-    error_message = "Only rl-apply (gateways and runtime) and rl-ci-agent-deploy (runtime) may touch workload identities, in the default directory, for identities named rl-tools-* or rl_agent-*."
+    error_message = "Only rl-apply (gateways and runtime) and rl-ci-agent-deploy (runtime) may touch workload identities, in the default directory, for identities named rl-tools-* or rl_agent-*; tagging only rl_agent-*, with the lab's tags."
   }
 
   # Only the live tool may ever send an SSM command.
