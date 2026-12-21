@@ -78,6 +78,24 @@
       ]
     },
     {
+      "Sid": "AgentRuntimeWorkloadIdentityTag",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:TagResource",
+      "Resource": "arn:${partition}:bedrock-agentcore:${region}:${account_id}:workload-identity-directory/default/workload-identity/${agent_runtime}-*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "${project_tag}"
+        },
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Project",
+            "Repo",
+            "ManagedBy"
+          ]
+        }
+      }
+    },
+    {
       "Sid": "AgentRuntimeManage",
       "Effect": "Allow",
       "Action": [
