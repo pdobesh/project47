@@ -57,6 +57,8 @@ def tag_request(project: str, *keys: str) -> list[dict]:
 LAB_TAGS = tag_request("aws-reliability-lab", "Project", "Repo", "ManagedBy")
 # The create-time placeholder: a literal asterisk where the new engine's ID will be (Phase B3).
 ENGINE_PLACEHOLDER = f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/*"
+# The same for a new runtime: CreateAgentRuntime checks CreateAgentRuntimeEndpoint (DEFAULT) on it.
+RUNTIME_PLACEHOLDER = f"arn:aws:bedrock-agentcore:{R}:{A}:runtime/*"
 
 # (role, action, resource, context, expected decision)
 CASES = [
@@ -176,6 +178,13 @@ CASES = [
     ("rl-ci-agent-plan", "s3:PutObject", f"{ZIP}/agent.zip", OWN, "implicitDeny"),
     ("rl-ci-agent-deploy", "bedrock-agentcore:UpdateAgentRuntimeEndpoint", f"{RT}-a1b2c3d4e5/runtime-endpoint/live", [], "allowed"),
     ("rl-ci-agent-deploy", "bedrock-agentcore:CreateAgentRuntime", "*", TAGGED, "allowed"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:CreateAgentRuntimeEndpoint", RUNTIME_PLACEHOLDER, [], "allowed"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:UpdateAgentRuntimeEndpoint", RUNTIME_PLACEHOLDER, [], "implicitDeny"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:DeleteAgentRuntime", RUNTIME_PLACEHOLDER, [], "implicitDeny"),
+    ("rl-ci-agent-deploy", "bedrock-agentcore:CreateAgentRuntimeEndpoint", f"arn:aws:bedrock-agentcore:{R}:{A}:runtime/other_agent-a1b2c3d4e5", [], "implicitDeny"),
+    ("rl-apply", "bedrock-agentcore:CreateAgentRuntimeEndpoint", RUNTIME_PLACEHOLDER, [], "allowed"),
+    ("rl-ci-agent-plan", "bedrock-agentcore:CreateAgentRuntimeEndpoint", RUNTIME_PLACEHOLDER, [], "implicitDeny"),
+    ("rl-plan", "bedrock-agentcore:CreateAgentRuntimeEndpoint", RUNTIME_PLACEHOLDER, [], "implicitDeny"),
     ("rl-ci-agent-deploy", "bedrock-agentcore:UpdateGateway", f"{GW}/rl-tools-live-a1b2c3", [], "implicitDeny"),
     ("rl-ci-agent-deploy", "bedrock-agentcore:UpdatePolicy", f"arn:aws:bedrock-agentcore:{R}:{A}:policy-engine/rl_tools-a1b2c3/policy/p1", [], "implicitDeny"),
     ("rl-ci-agent-deploy", "iam:PassRole", f"arn:aws:iam::{A}:role/rl/rl-agent", ctx(**{"iam:PassedToService": "bedrock-agentcore.amazonaws.com"}), "allowed"),

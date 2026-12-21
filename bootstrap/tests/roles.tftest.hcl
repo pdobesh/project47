@@ -266,20 +266,30 @@ run "dangerous_actions_stay_where_they_belong" {
     error_message = "No statement may name every gateway, policy engine or runtime; write the create-time placeholder with IAM's literal asterisk $${*}."
   }
 
+  # CreateAgentRuntime also creates the DEFAULT endpoint, and IAM checks CreateAgentRuntimeEndpoint on
+  # the placeholder runtime/* before the runtime has an ID (first infra-agent apply, run 50341105863).
+  # That one action is allowed there without tag conditions, because it takes no tags; nothing else is.
   assert {
     condition = alltrue(flatten([
       for role, doc in output.role_documents : [
         for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
           for s in policy.Statement :
-          contains(["rl-apply", "rl-ci-agent-deploy"], role)
-          && toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:TagResource"])
-          && try(s.Condition.StringEquals["aws:RequestTag/Project"], "") == "aws-reliability-lab"
-          && length(setsubtract(toset(try(s.Condition["ForAllValues:StringEquals"]["aws:TagKeys"], ["(missing)"])), ["Project", "Repo", "ManagedBy"])) == 0
+          contains(["rl-apply", "rl-ci-agent-deploy"], role) && (
+            (
+              toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:TagResource"])
+              && try(s.Condition.StringEquals["aws:RequestTag/Project"], "") == "aws-reliability-lab"
+              && length(setsubtract(toset(try(s.Condition["ForAllValues:StringEquals"]["aws:TagKeys"], ["(missing)"])), ["Project", "Repo", "ManagedBy"])) == 0
+            )
+            || (
+              toset(flatten([try(s.Action, [])])) == toset(["bedrock-agentcore:CreateAgentRuntimeEndpoint"])
+              && alltrue([for r in flatten([s.Resource]) : endswith(r, ":runtime/$${*}")])
+            )
+          )
           if anytrue([for r in flatten([s.Resource]) : endswith(r, "/$${*}")])
         ]
       ]
     ]))
-    error_message = "On a create-time placeholder ARN only rl-apply and rl-ci-agent-deploy may tag, only with Project = aws-reliability-lab and only the lab's three tag keys."
+    error_message = "On a create-time placeholder ARN only rl-apply and rl-ci-agent-deploy may act: tag with Project = aws-reliability-lab and the lab's three tag keys, or create the DEFAULT endpoint of a new runtime."
   }
 
   # CreateGateway creates the gateway's workload identity with the caller's credentials (first infra
