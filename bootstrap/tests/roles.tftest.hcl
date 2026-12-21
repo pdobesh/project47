@@ -523,6 +523,29 @@ run "shared_parts_and_ci_roles" {
     error_message = "The agent part of rl-operator names the runtime, its endpoint live and the kill switch parameter, nothing else."
   }
 
+  # rl-operator holds exactly that part, in its one inline policy, and no managed policy.
+  assert {
+    condition = (
+      jsonencode(output.role_documents["rl-operator"].inline_policies["rl-operator"].Statement) == jsonencode(output.policy_parts["rl-operator-agent"])
+      && length(output.role_documents["rl-operator"].managed_policy_arns) == 0
+    )
+    error_message = "rl-operator's policy is the part rl-operator-agent and nothing else."
+  }
+
+  # Only the operator may call the runtime or stop its sessions. (rl-apply creates the kill switch
+  # parameter in infra/, so PutParameter on it is not the operator's alone.)
+  assert {
+    condition = alltrue(flatten([
+      for role, doc in output.role_documents : [
+        for name, policy in merge(doc.inline_policies, doc.managed_policies) : [
+          for s in policy.Statement : role == "rl-operator"
+          if s.Effect == "Allow" && length(setintersection(toset(flatten([try(s.Action, [])])), ["bedrock-agentcore:InvokeAgentRuntime", "bedrock-agentcore:StopRuntimeSession"])) > 0
+        ]
+      ]
+    ]))
+    error_message = "Only rl-operator may invoke the agent runtime or stop its sessions."
+  }
+
   # Neither CI role reaches the gateways, the policy engine, the tools or the Brief 6 state.
   assert {
     condition = alltrue(flatten([
@@ -591,7 +614,7 @@ run "trust_and_shape_of_every_role" {
   assert {
     condition = alltrue([
       for role, doc in output.role_documents :
-      doc.path == (contains(["rl-plan", "rl-apply", "rl-triage"], role) ? "/" : startswith(role, "rl-ci-") ? "/rl/ci/" : "/rl/")
+      doc.path == (contains(["rl-plan", "rl-apply", "rl-triage", "rl-operator"], role) ? "/" : startswith(role, "rl-ci-") ? "/rl/ci/" : "/rl/")
     ])
     error_message = "Service roles live under /rl/ (the only path rl-apply may pass), GitHub Actions roles under /rl/ci/, the owner's roles under /."
   }
@@ -604,6 +627,13 @@ run "trust_and_shape_of_every_role" {
   assert {
     condition     = jsonencode(output.role_documents["rl-apply"].trust_policy.Statement[0].Principal) == jsonencode({ AWS = ["arn:aws:iam::111122223333:user/admin"] })
     error_message = "rl-apply trusts exactly apply_principal_arns."
+  }
+
+  # The operator calls the agent, which spends money and reaches the node: the owner's admin identity,
+  # never the reader that Claude uses (K2).
+  assert {
+    condition     = jsonencode(output.role_documents["rl-operator"].trust_policy.Statement[0].Principal) == jsonencode({ AWS = ["arn:aws:iam::111122223333:user/admin"] })
+    error_message = "rl-operator trusts exactly apply_principal_arns, never the readers."
   }
 
   assert {
