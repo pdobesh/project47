@@ -52,6 +52,15 @@ override_data {
   }
 }
 
+# The DEFAULT endpoint's log group comes in through an import block, which a mock provider cannot serve.
+override_resource {
+  target          = module.agent_runtime.aws_cloudwatch_log_group.default_endpoint
+  override_during = plan
+  values = {
+    arn = "arn:aws:logs:eu-north-1:111122223333:log-group:/aws/bedrock-agentcore/runtimes/rl_agent-a1b2c3d4e5-DEFAULT"
+  }
+}
+
 variables {
   release_file     = "tests/fixtures/release.json"
   platform_version = "V1"
@@ -138,6 +147,15 @@ run "observability_follows_the_roles_patterns" {
   assert {
     condition     = startswith(output.settings.log_group.name, "/aws/bedrock-agentcore/runtimes/rl_agent-")
     error_message = "rl-apply is granted the log group by this prefix (bootstrap/policies/parts/agent-stack)."
+  }
+
+  assert {
+    condition = (
+      output.settings.default_log_group.name == "/aws/bedrock-agentcore/runtimes/rl_agent-a1b2c3d4e5-DEFAULT" &&
+      output.settings.default_log_group.retention_in_days == 14 &&
+      jsonencode(output.settings.default_log_group.tags) == jsonencode({ ManagedBy = "infra-agent", Project = "aws-reliability-lab", Repo = "project47" })
+    )
+    error_message = "The DEFAULT endpoint's log group, which the service creates, is taken over with the live group's retention and tags."
   }
 
   assert {

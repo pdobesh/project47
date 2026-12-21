@@ -28,6 +28,16 @@ locals {
   role_arn         = "arn:aws:iam::${local.account_id}:role/rl/rl-agent"
 }
 
+# The service created the DEFAULT endpoint's log group together with the runtime (see the module's
+# observability.tf); this takes it over. The ID is that of the runtime created on 2026-12-21. Once the
+# group is in state the block does nothing. Before an apply that makes a new runtime (after a destroy,
+# or a change of the name), remove the block, and expect the create of this group to fail because the
+# service has made it already: import it again with the new runtime ID.
+import {
+  to = module.agent_runtime.aws_cloudwatch_log_group.default_endpoint
+  id = "/aws/bedrock-agentcore/runtimes/rl_agent-JwXDrG2BM9-DEFAULT"
+}
+
 module "agent_runtime" {
   source = "../infra/modules/agent-runtime"
 
