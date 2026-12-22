@@ -6,6 +6,9 @@ traces and a named endpoint `live` that is pinned to one version and can be roll
 only reads and proposes. The plan and all decisions are in [PLAN.md](PLAN.md). Status: Session A
 (the agent as code, no apply) has started.
 
+<!-- cost_report:start (written by tools/cost_report.py, do not edit by hand) -->
+<!-- cost_report:end -->
+
 This tree started as a copy of [project46](https://github.com/pdobesh/project46) (Brief 6, tool
 gateway with policy) at `6a35da8`. Everything below this line is the README of Brief 6 as it was
 then, and it describes what this repository inherits.
