@@ -2,3 +2,9 @@
 {"at": "2026-12-22T15:25:24Z", "event": "stopped", "session_id": "rl-triage-20261222T152519Z-info-b8959e59290a41899ecc6383709ce656"}
 {"at": "2026-12-22T15:29:40Z", "endpoint": "live", "event": "started", "mode": "selfcheck", "run_id": "20261222T152940Z-selfcheck", "session_id": "rl-triage-20261222T152940Z-selfcheck-e4a813206709459b9781d4e584bb33dd"}
 {"at": "2026-12-22T15:29:57Z", "event": "stopped", "session_id": "rl-triage-20261222T152940Z-selfcheck-e4a813206709459b9781d4e584bb33dd"}
+{"at": "2026-12-22T16:57:47Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261222T165747Z-info", "session_id": "rl-triage-20261222T165747Z-info-f580bf6cf5eb45deb4dbfbc57658f0cc"}
+{"at": "2026-12-22T16:57:52Z", "event": "stopped", "session_id": "rl-triage-20261222T165747Z-info-f580bf6cf5eb45deb4dbfbc57658f0cc"}
+{"at": "2026-12-22T16:58:13Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261222T165813Z-info", "session_id": "rl-triage-20261222T165813Z-info-e2ae375218a8439982e482a5aa8b4061"}
+{"at": "2026-12-22T16:58:18Z", "event": "stopped", "session_id": "rl-triage-20261222T165813Z-info-e2ae375218a8439982e482a5aa8b4061"}
+{"at": "2026-12-22T16:58:28Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261222T165828Z-NodeFilesystemAlmostFull", "session_id": "rl-triage-20261222T165828Z-NodeFilesystemAlmostFull-1ada1c30c2d34c3a9533dc3a97ae0175"}
+{"at": "2026-12-22T16:58:35Z", "event": "stopped", "session_id": "rl-triage-20261222T165828Z-NodeFilesystemAlmostFull-1ada1c30c2d34c3a9533dc3a97ae0175"}

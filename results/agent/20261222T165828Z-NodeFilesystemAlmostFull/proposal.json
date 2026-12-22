@@ -1,0 +1,10 @@
+{
+  "detail": "ExceptionGroup",
+  "final": {
+    "action_class": "escalate",
+    "root_cause": "unknown"
+  },
+  "proposal": null,
+  "raw_proposal": null,
+  "violation": "gateway_error"
+}
