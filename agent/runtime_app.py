@@ -17,6 +17,10 @@ Any other request gets {"error": "bad_mode", "retryable": false}; a bad alert na
 {"error": "bad_alert", "retryable": false}; a missing or wrong environment variable gets
 {"error": "config", "retryable": false}.
 
+Telemetry (decisions O1 to O3): as __main__ this file installs the allow-list of agent.telemetry before
+the server starts. A triage run writes one JSON line for the metrics, and the spans are exported before
+the answer goes back, because the caller then stops the session.
+
 Nothing per run at import time (A10): importing this module creates the app object and nothing else,
 no AWS client, no MCP connection, no run ID, no timestamp and no random value. On platform version V2
 the state at the first passing health check is the snapshot every session starts from.
@@ -64,7 +68,7 @@ class LiveTarget:
 def triage(alert: object, env: Mapping[str, str]) -> dict:
     """One triage run. Every failure of the run itself ends as an escalate answer in the record; the
     request errors (alert, configuration) are the caller's and are returned as error bodies."""
-    from agent import answer, core, model, prompts, strands_tools, tools
+    from agent import answer, core, model, prompts, strands_tools, telemetry, tools
     from rl_common import schema
 
     if not isinstance(alert, str) or not re.match(schema.ALERT_PATTERN, alert):
@@ -87,6 +91,7 @@ def triage(alert: object, env: Mapping[str, str]) -> dict:
         record = result.as_dict()
     except Exception as error:  # noqa: BLE001 - the connection to the gateway failed: no run, still an escalate
         record = {"outcome": answer.escalate("gateway_error", type(error).__name__).as_dict()}
+    telemetry.log_run(record, runner.calls, env.get(RELEASE_VARIABLES["release"]))
     return {**info(env), "mode": "triage", "alert": alert, "triage": record, "tool_calls": runner.calls}
 
 
@@ -106,12 +111,18 @@ def invoke(payload: dict) -> dict:
     mode = payload.get("mode") if isinstance(payload, dict) else None
     if mode == "info":
         return info(os.environ)
-    if mode == "triage":
-        return triage(payload.get("alert"), os.environ)
-    if mode == "selfcheck":
-        return selfcheck(os.environ)
-    return dict(BAD_MODE)
+    if mode not in ("triage", "selfcheck"):
+        return dict(BAD_MODE)
+    from agent import telemetry
+
+    try:
+        return triage(payload.get("alert"), os.environ) if mode == "triage" else selfcheck(os.environ)
+    finally:
+        telemetry.flush()
 
 
 if __name__ == "__main__":
+    from agent import telemetry
+
+    telemetry.install()
     app.run()

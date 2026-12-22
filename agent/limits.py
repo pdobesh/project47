@@ -55,6 +55,7 @@ REASONS = {
     "policy": "the action class is not allowed for the root cause",
     "low_confidence": "confidence below 0.6",
 }
+ANSWER_REASONS = ("schema", "evidence_id", "policy", "low_confidence")  # the second group
 # Strands' stop reasons that mean a limit was reached, and the reason code each one becomes.
 STOP_REASONS = {
     "limit_turns": "limit_turns",

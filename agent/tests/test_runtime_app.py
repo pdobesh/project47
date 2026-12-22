@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -62,8 +63,10 @@ print("ok")
 # --- triage mode (decisions A3, A7, A8) -------------------------------------------------------------
 
 from agent import model as agent_model  # noqa: E402
+from agent import telemetry  # noqa: E402
 from agent import tools as agent_tools  # noqa: E402
 from agent.tests.fake_model import ScriptedModel, call, report  # noqa: E402
+from rl_common.errors import error_body  # noqa: E402
 from rl_common.evidence import prepare  # noqa: E402
 
 ENV = {
@@ -161,6 +164,61 @@ def test_a_gateway_that_cannot_be_reached_ends_as_escalate_with_the_type_only(mo
     outcome = out["triage"]["outcome"]
     assert outcome["violation"] == "gateway_error" and outcome["final"]["action_class"] == "escalate"
     assert "111122223333" not in repr(out) and "refused" not in repr(out)
+
+
+def run_line(capsys):
+    """The JSON line of the run (decision O3): exactly one line on stdout, five fields."""
+    (line,) = capsys.readouterr().out.splitlines()
+    fields = json.loads(line)
+    assert list(fields) == ["tokens_total", "tool_errors", "escalated", "limit", "agent_version"]
+    assert fields["agent_version"] == ENV["RL_RELEASE"] and type(fields["escalated"]) is bool
+    return fields["tokens_total"], fields["tool_errors"], fields["escalated"], fields["limit"]
+
+
+def test_a_run_writes_its_line_and_an_answer_that_fails_its_check_has_no_limit(monkeypatch, live, capsys):
+    use_model(monkeypatch, [call("get_evidence", {"profile": "node_disk"}), good_report(prepare(EVIDENCE).evidence_id)])
+    runtime_app.triage("NodeFilesystemAlmostFull", ENV)
+    assert run_line(capsys) == (240, 0, False, None)
+    use_model(monkeypatch, [good_report("0" * 64)])  # an evidence ID no tool returned
+    assert runtime_app.triage("NodeFilesystemAlmostFull", ENV)["triage"]["reason"] == "evidence_id"
+    assert run_line(capsys) == (120, 0, True, None)
+
+
+def test_the_line_counts_tool_errors_and_names_what_stopped_the_run(monkeypatch, live, capsys):
+    use_model(monkeypatch, [call("get_evidence", {"profile": "node_disk"})])
+    monkeypatch.setattr(FakeLive, "call", lambda self, tool, arguments: error_body("agent disabled"))
+    runtime_app.triage("NodeFilesystemAlmostFull", ENV)
+    assert run_line(capsys) == (120, 1, True, "agent_disabled")
+    use_model(monkeypatch, [call("get_evidence", {"profile": "node_disk"})])
+    monkeypatch.setattr(FakeLive, "call", lambda self, tool, arguments: {"neither": "a result nor an error"})
+    runtime_app.triage("NodeFilesystemAlmostFull", ENV)
+    assert run_line(capsys) == (120, 1, True, "gateway_error")
+
+
+def test_a_run_without_a_gateway_still_writes_its_line(monkeypatch, capsys):
+    monkeypatch.setattr(agent_tools, "GatewayTools", lambda endpoint, profile=None, kind="cases": FakeLive(endpoint, profile, kind, fail=True))
+    use_model(monkeypatch, [])
+    runtime_app.triage("NodeDiskFull", ENV)
+    assert run_line(capsys) == (0, 1, True, "gateway_error")
+
+
+def test_refused_requests_and_the_info_mode_write_no_line(monkeypatch, capsys):
+    runtime_app.triage("has space", ENV)
+    runtime_app.triage("NodeDiskFull", {})
+    runtime_app.invoke({"mode": "info"})
+    assert capsys.readouterr().out == ""
+
+
+def test_the_spans_are_flushed_before_the_answer_goes_back(monkeypatch):
+    events = []
+    monkeypatch.setattr(telemetry, "flush", lambda: events.append("flush"))
+    monkeypatch.setattr(runtime_app, "triage", lambda alert, env: events.append(alert) or {})
+    runtime_app.invoke({"mode": "triage", "alert": "NodeDiskFull"})
+    monkeypatch.setattr(runtime_app, "selfcheck", lambda env: pytest.fail("a bug"))
+    with pytest.raises(pytest.fail.Exception):
+        runtime_app.invoke({"mode": "selfcheck"})
+    runtime_app.invoke({"mode": "info"})
+    assert events == ["NodeDiskFull", "flush", "flush"]
 
 
 def test_the_prompt_hash_does_not_depend_on_line_endings(tmp_path):
