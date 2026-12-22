@@ -28,6 +28,8 @@ DEFAULT_PROFILE = "rl-operator"
 ENDPOINT = "live"
 RUNTIME_ID = re.compile(r"rl_agent-[A-Za-z0-9]{10}")
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,40}")
+# In a trace header: X-Ray writes `Root=1-<8>-<24 hex digits>;...`, W3C `00-<32 hex digits>-<span>-01`.
+TRACE_ID = re.compile(r"\b(?:1-([0-9a-f]{8})-([0-9a-f]{24})|([0-9a-f]{32}))\b")
 LEDGER = REPO / "results" / "agent" / "sessions.jsonl"
 # A run may take 90 s (agent.limits), then the last model call its own read timeout of 60 s, then the
 # export of the spans.
@@ -36,6 +38,13 @@ READ_TIMEOUT_S = 180
 
 class ToolError(Exception):
     """An expected failure; the message holds no secret."""
+
+
+class Answer(dict):
+    """The JSON body of an answer, and beside it the trace ID of the call: 32 hex digits as in `aws/spans`,
+    or None if the service sent none. To a caller that does not ask for the ID it is a plain dict."""
+
+    trace_id: str | None = None
 
 
 def utc_now() -> str:
@@ -69,7 +78,7 @@ def new_run_id(label: str, now: datetime | None = None) -> str:
     return f"{stamp}-{re.sub(r'[^A-Za-z0-9_.-]', '-', label)}"[:41]
 
 
-def invoke(client, arn: str, payload: dict, sid: str, endpoint: str = ENDPOINT) -> dict:
+def invoke(client, arn: str, payload: dict, sid: str, endpoint: str = ENDPOINT) -> Answer:
     """One call in the session `sid`. Returns the JSON body of the answer."""
     answer = client.invoke_agent_runtime(
         agentRuntimeArn=arn, qualifier=endpoint, runtimeSessionId=sid,
@@ -81,7 +90,11 @@ def invoke(client, arn: str, payload: dict, sid: str, endpoint: str = ENDPOINT) 
         raise ToolError("the runtime answered something that is not JSON") from error
     if not isinstance(decoded, dict):
         raise ToolError("the runtime answered something that is not a JSON object")
-    return decoded
+    result = Answer(decoded)
+    trace = TRACE_ID.search(f"{answer.get('traceId')} {answer.get('traceParent')}")
+    if trace:
+        result.trace_id = "".join(filter(None, trace.groups()))
+    return result
 
 
 def stop(client, arn: str, sid: str, endpoint: str = ENDPOINT) -> None:
