@@ -71,11 +71,16 @@ def test_cited_id_that_no_tool_returned_escalates():
     assert triage.outcome.raw_proposal["evidence_ids"] == ["0" * 64]  # kept for the record, not repaired
 
 
-def test_schema_2_pattern_is_checked_after_strands():
-    # A str passes the output model; schema 2 then rejects the commit, and nothing fixes it.
-    answer = good_report(root_cause="bad_release_config", action_class="propose_pr", runbook_step=None, revert_commit="HEAD~1")
-    triage, _, _ = run([call("read_evidence", {"name": "disk"}), report(**answer)])
-    assert_escalated(triage, "schema")
+def test_a_commit_outside_the_pattern_may_be_corrected_once():
+    """The pattern is part of the tool's schema, so a short hash is a malformed tool call: one repair turn (A5)."""
+    evidence, sha = call("read_evidence", {"name": "disk"}), "0123456789" * 4
+    answer = good_report(root_cause="bad_release_config", action_class="propose_pr", runbook_step=None)
+    short, full = report(**answer | {"revert_commit": sha[:7]}), report(**answer | {"revert_commit": sha})
+    triage, model, _ = run([evidence, short, full])
+    assert triage.reason is None and triage.outcome.proposal["revert_commit"] == sha
+    assert (triage.malformed_tool_calls, model.calls) == (1, 3)
+    triage, _, _ = run([evidence, short, short, full])
+    assert_escalated(triage, "structured_output")
 
 
 def test_action_not_allowed_for_the_cause_escalates():
