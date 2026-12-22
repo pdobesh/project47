@@ -174,6 +174,18 @@ def test_malformed_tool_call_repaired_by_the_model_is_counted():
     assert (triage.malformed_tool_calls, tools.executed, model.calls) == (1, ["disk"], 3)
 
 
+def test_refused_answer_is_counted_and_may_be_sent_once_more():
+    """What Nova Lite does: its first answer leaves a required field out (A5 wants that counted)."""
+    evidence, whole = call("read_evidence", {"name": "disk"}), report(**good_report())
+    part = report(**{k: v for k, v in good_report().items() if k != "revert_commit"})
+    triage, model, _ = run([evidence, part, whole])
+    assert triage.reason is None
+    assert (triage.malformed_tool_calls, model.calls) == (1, 3)
+    triage, model, _ = run([evidence, part, part, whole])
+    assert_escalated(triage, "structured_output")
+    assert (triage.malformed_tool_calls, model.calls) == (2, 3)
+
+
 def test_text_without_an_answer_ends_on_the_structured_output_attempts():
     """The plan expected the turn limit here. Strands forces report_triage after a text-only turn, so
     a model that only writes text ends after 2 failed attempts, in the 3rd turn."""

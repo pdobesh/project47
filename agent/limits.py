@@ -11,6 +11,8 @@ and stops the run with Agent.cancel(); a tool call it refuses never runs (cancel
     loop           the same tool with the same canonical JSON input, the third time
     malformed      input that does not match the tool's input schema: the first one gets one
                    repair turn (the model sees why), the second ends the run; every one is counted.
+                   An answer that Strands refuses is counted too; structured_output_attempts above
+                   says how often the model may send it.
                    Strands turns input that is not JSON into {}, which fails only on a required
                    field, so core.check_tools refuses tools without one
     unknown tool   a tool name the agent was not given
@@ -194,6 +196,8 @@ class Guard:
 
     def _after_tool(self, event) -> None:
         if event.tool_use.get("name") == self.output_tool:
+            if self.reason is None and event.result.get("status") == "error":
+                self.malformed_tool_calls += 1
             return
         for body in _bodies(event.result):
             if not isinstance(body, dict):
