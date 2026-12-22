@@ -266,17 +266,21 @@ def test_strands_limits_are_the_brief_values():
 
 
 def test_output_tool_matches_schema_2():
+    """The model sees every rule of schema 2, and that every field is required: what the tool does not say,
+    Nova Lite gets wrong, and that costs a turn or the answer."""
     from strands.tools.structured_output.structured_output_tool import StructuredOutputTool
 
+    assert set(output.MODEL_FIELDS) == set(schema.FIELDS) - {"schema_version", "alert"}
     spec = StructuredOutputTool(output.report_triage).tool_spec
     assert spec["name"] == "report_triage"
-    properties = spec["inputSchema"]["json"]["properties"]
-    assert tuple(properties) == output.MODEL_FIELDS
-    assert set(output.MODEL_FIELDS) == set(schema.FIELDS) - {"schema_version", "alert"}
-    assert properties["root_cause"]["enum"] == list(schema.ROOT_CAUSES)
-    assert properties["action_class"]["enum"] == list(schema.ACTION_CLASSES)
-    for name in output.MODEL_FIELDS:
-        assert properties[name]["description"] == schema.PROPOSAL_SCHEMA["properties"][name]["description"]
+    seen = spec["inputSchema"]["json"]
+    assert seen["required"] == list(output.MODEL_FIELDS) == list(output.report_triage.model_fields)
+    commit = seen["properties"].pop("revert_commit")
+    text, null = commit.pop("oneOf")  # the one field written differently, for Strands
+    assert null == {"type": "null"}
+    assert {**commit, **text, "type": ["string", "null"]} == schema.PROPOSAL_SCHEMA["properties"]["revert_commit"]
+    for name, field in seen["properties"].items():
+        assert field == schema.PROPOSAL_SCHEMA["properties"][name]
 
 
 def test_import_creates_no_client():

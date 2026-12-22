@@ -3,7 +3,7 @@
 report_triage is the Pydantic model handed to Strands as structured_output_model. Strands turns it
 into the output tool the model calls last and validates the call against it; the run's
 structured_output_attempts limit bounds how often the model may try again. Its fields are those of
-schema 2 that the model fills, with the enums, bounds and descriptions taken from
+schema 2 that the model fills, and the tool describes them in the words and with the rules of
 rl_common.schema, so the tool the model sees cannot drift from the schema. Strict mode: Pydantic
 converts nothing (no "0.9" into 0.9), so what passes is what the model sent.
 
@@ -31,23 +31,30 @@ _PROPERTIES = schema.PROPOSAL_SCHEMA["properties"]
 MODEL_FIELDS = tuple(f for f in schema.FIELDS if f not in answer.CODE_FIELDS)
 
 
-def _description(name: str) -> str:
-    return _PROPERTIES[name]["description"]
+def _describe_as_schema_2(tool: dict) -> None:
+    """Show the model the rules its answer is checked against, patterns included: Pydantic's own
+    description has none. Strands takes a field whose "type" allows null off the list of required
+    fields, and Nova Lite then leaves the field out; oneOf goes through unchanged."""
+    fields = {name: dict(_PROPERTIES[name]) for name in MODEL_FIELDS}
+    commit = fields["revert_commit"]
+    del commit["type"]
+    commit["oneOf"] = [{"type": "string", "pattern": commit.pop("pattern")}, {"type": "null"}]
+    tool["properties"] = fields
 
 
 class report_triage(BaseModel):  # noqa: N801 - the class name is the tool name the model sees
     """Report the result of the triage: the root cause, the evidence that supports it and the class
     of action. Call it exactly once, after reading the evidence."""
 
-    model_config = ConfigDict(extra="forbid", strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True, json_schema_extra=_describe_as_schema_2)
 
-    root_cause: Literal[schema.ROOT_CAUSES] = Field(description=_description("root_cause"))
-    confidence: float = Field(ge=0, le=1, description=_description("confidence"))
-    evidence_ids: list[str] = Field(description=_description("evidence_ids"))
-    action_class: Literal[schema.ACTION_CLASSES] = Field(description=_description("action_class"))
-    runbook_step: Literal[schema.RUNBOOK_STEPS] | None = Field(description=_description("runbook_step"))
-    revert_commit: str | None = Field(description=_description("revert_commit"))
-    summary: str = Field(max_length=schema.SUMMARY_MAX_CHARS, description=_description("summary"))
+    root_cause: Literal[schema.ROOT_CAUSES]
+    confidence: float = Field(ge=0, le=1)
+    evidence_ids: list[str]
+    action_class: Literal[schema.ACTION_CLASSES]
+    runbook_step: Literal[schema.RUNBOOK_STEPS] | None
+    revert_commit: str | None
+    summary: str = Field(max_length=schema.SUMMARY_MAX_CHARS)
 
 
 OUTPUT_TOOL = report_triage.__name__
