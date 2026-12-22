@@ -3,7 +3,9 @@ killswitch_test, with a fake AWS session. No network, no profile."""
 
 import io
 import json
+import sys
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 
@@ -134,6 +136,33 @@ def test_triage_records_the_run_and_stops_its_session(world, tmp_path):
         "evidence.json", "meta.json", "proposal.json"]
     text = "\n".join(lines) + "".join(p.read_text() for p in (tmp_path / "results").rglob("*.json"))
     assert ACCOUNT not in text
+
+
+def test_a_slow_answer_is_waited_for_and_never_asked_for_twice(monkeypatch):
+    """Every attempt is another model run, and a run may take longer than botocore's 60 s."""
+    from agent.limits import Limits
+    from agent.model import READ_TIMEOUT_S
+
+    seen = {}
+
+    class Session:
+        def __init__(self, **kwargs):
+            seen["session"] = kwargs
+
+        def client(self, name, **kwargs):
+            seen[name] = kwargs
+
+    # stand-ins, because python.yml has no boto3
+    monkeypatch.setitem(sys.modules, "boto3", SimpleNamespace(Session=Session))
+    monkeypatch.setitem(sys.modules, "botocore.config", SimpleNamespace(Config=lambda **kwargs: kwargs))
+    session = ac.session_with_profile("p")
+    session.client("sts", region_name=ac.REGION)
+    session.client("bedrock-agentcore", region_name=ac.REGION)
+    assert seen["session"] == {"profile_name": "p", "region_name": ac.REGION}
+    assert seen["sts"] == {"region_name": ac.REGION}
+    config = seen["bedrock-agentcore"]["config"]
+    assert config["retries"]["total_max_attempts"] == 1
+    assert config["read_timeout"] > Limits().wall_clock_s + READ_TIMEOUT_S
 
 
 def test_triage_info_prints_the_release_without_a_model_call(world, tmp_path):
