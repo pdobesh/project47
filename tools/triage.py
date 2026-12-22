@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Call the triage agent on the live endpoint, as the owner (PLAN.md step 12, decisions T7, T8, K1, K2).
 
-    python tools/triage.py --alert disk-full          # one triage run; writes results/agent/<run id>/
-    python tools/triage.py --info                     # release and prompt hash of the live version, no model call
-    python tools/triage.py --selfcheck                # rows 17 to 22 of the Brief 6 matrix as rl-agent
+    python tools/triage.py --alert NodeFilesystemAlmostFull   # one triage run; writes results/agent/<run id>/
+    python tools/triage.py --info                             # release data of the live version, no model call
+    python tools/triage.py --selfcheck                        # rows 17 to 22 of the Brief 6 matrix as rl-agent
+
+The alert is one of gateway/alert_rules.sample.yaml. For any other name, a drill's for example, the agent
+finds no runbook. A run on the fault of a drill: tools/drill.py.
 
 Owner only: profile `rl-operator` (never Claude, CLAUDE.md). Needs the runtime ID: --runtime-id or
 RL_RUNTIME_ID, from `terraform output runtime_id` in infra-agent/. Every call is one session
@@ -65,7 +68,7 @@ def main(argv: list[str] | None = None, session_factory=ac.session_with_profile,
          ledger: Path | None = None, out=print) -> int:
     top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     what = top.add_mutually_exclusive_group(required=True)
-    what.add_argument("--alert", help="alert name of the drill, for example disk-full")
+    what.add_argument("--alert", help="an alert with a runbook, for example NodeFilesystemAlmostFull")
     what.add_argument("--info", action="store_true", help="release data of the live version")
     what.add_argument("--selfcheck", action="store_true", help="matrix rows 17 to 22 as rl-agent")
     top.add_argument("--runtime-id", help="rl_agent-<10 characters> (or RL_RUNTIME_ID)")
@@ -89,7 +92,7 @@ def main(argv: list[str] | None = None, session_factory=ac.session_with_profile,
         except ToolError:
             raise
         except Exception as error:  # noqa: BLE001 - an AWS error is reported by its code, anything else is a bug
-            code = getattr(error, "response", {}).get("Error", {}).get("Code")
+            code = ac.aws_error(error)
             if not code:
                 raise
             out(f"AWS error: {code}")

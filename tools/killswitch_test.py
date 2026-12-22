@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Measure the kill switch on the real path (PLAN.md B5, decision K1).
 
-    python tools/killswitch_test.py [--alert disk-full] [--off-after 20] [--max-runs 8]
+    python tools/killswitch_test.py [--alert NodeFilesystemAlmostFull] [--off-after 20] [--max-runs 8]
 
-Owner only (profile `rl-operator`; the runs spend Bedrock tokens and need the node on). It starts triage
+Owner only (profile `rl-operator`; the runs spend Bedrock tokens, and no node has to be on). It starts triage
 runs back to back (tools/triage.py). After --off-after seconds a second thread switches the agent off
 (tools/agent_switch.py, parameter /rl/agent/enabled) and records when the write was read back. The
 test ends at the first run whose answer carries the reason `agent_disabled` (a tool answered `agent
@@ -63,7 +63,7 @@ def run_once(call, alert: str, n: int) -> dict:
 def main(argv=None, session_factory=ac.session_with_profile, results: Path | None = None, out=print,
          sleep=time.sleep, ledger: Path | None = None) -> int:
     top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    top.add_argument("--alert", default="disk-full")
+    top.add_argument("--alert", default="NodeFilesystemAlmostFull", help="an alert with a runbook")
     top.add_argument("--off-after", type=float, default=20, help="seconds after the first run starts")
     top.add_argument("--max-runs", type=int, default=8)
     top.add_argument("--runtime-id")
