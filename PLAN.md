@@ -39,7 +39,7 @@ working list; the progress notes further down keep the history.
 | Zip | `agent/agent.zip`, three versions. The newest one (2026-12-22 15:50 UTC) is deployed. | `s3api list-object-versions` |
 | `terraform.yml` on `main` | green; its last apply switched `live` to version 2. | run 51115891179 |
 | Node for live runs | `project43-node` runs, tagged `Project = project43`. The live tool sends to `Project = aws-reliability-lab` (`gateway/functions/live/handler.py`), so it answers `no_target` (risk 36, and row 19 of the selfcheck). | `ec2 describe-instances` |
-| Not written yet | `tools/drill.py --with-agent`, `tools/cost_report.py`, `runbooks/agent-degraded.md` (it needs the times of steps 11 and 12); `reference-agentcore.md` is not in the repository. | file tree |
+| Not written yet | `runbooks/agent-degraded.md` (it needs the times of steps 11 and 12); `reference-agentcore.md` is not in the repository. | file tree |
 
 ### The model has not run on the Runtime yet
 
@@ -180,13 +180,13 @@ Steps 1 to 10a are done. What is left:
 | 11 | B5 kill switch: `tools/killswitch_test.py --alert NodeFilesystemAlmostFull` → `results/killswitch/`. The live tool reads the switch before it looks for a node, so the test does not wait for step 13 | O | 10b | record committed by C |
 | 12 | B2 rollback: C changes one word of the prompt (pull request) → O approves `publish` → release pull request (version 4) → O approves the apply → pull request `live_version = "4"` → apply → `--info` shows the new hash → pull request `live_version = "3"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 3: version 1 cannot triage and version 2 has no telemetry filter. The change must be in the prompt, because `rollback_test.py` tells the versions apart by the prompt hash, and versions 1 to 3 share one | C pull requests, O approvals and the test | 10b | `results/rollback/<UTC>.json` |
 | 13 | Node for live runs (proposal S3): the live tool and the `SendCommand` condition of `rl-tool-live` move from `Project = aws-reliability-lab` to a dedicated tag (for example `RlLiveTarget = true`) that the `project43` and `project44` nodes carry during a lab session. Check first that the document `rl-evidence` runs on those nodes: it calls `kubectl` and sets no `KUBECONFIG`, while the nodes' own scripts call `k3s kubectl` with `KUBECONFIG=/etc/rancher/k3s/k3s.yaml` | C designs, O decides and applies (`infra/` here, `bootstrap/` through `project48`, the node tag in `project43`/`project44`) | — | a live call returns evidence, not `no_target` |
-| 14 | B4: `tools/drill.py --with-agent` (C writes it here; it calls the drill of `project43`/`project44` with their operator profile, then `triage.py`), then two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each). It must pass the alert name of the runbook, not the drill name: `disk-full` passes the input check, but `get_runbook` answers `not_found` | C writes, O runs | 11, 13 | six folders under `results/agent/` |
+| 14 | B4: two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each) with `tools/drill.py --with-agent <scenario> --repo <folder>`. It runs the drill of the other repository, calls the agent when the alert fires and lets the drill recover after the answer. The alerts have other names there (`DrillFilesystemAlmostFull`, `AppPodRestarting`, `BackupTooOld`), so the tool passes the name that has a runbook here. Before `silent-stop`: `gateway/runbooks/database-backup-stale.md` and the prompt speak of a daily backup, `project44` backs up every 5 minutes, and by that runbook a backup of 17 minutes ago is no problem. The runbook needs a general text, with step 13 | O runs, C records | 11, 13 | six folders under `results/agent/`, each with a `drill.json` |
 | 15 | B6 SHOULD: canary run and searches (O2; the code is step 10b), alarm check (O3), runbook, six more runs (ADR 0006 is written); A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
-| 16 | B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py` (C writes); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
+| 16 | B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py --validate`, then `--readme` (C runs it: it reads files only); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
 | 17 | End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator` by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
 
-Small open items: archive `project46`; deny `killswitch_test.py`, `rollback_test.py`,
-`stop_sessions.py` and `kill_switch.py` in `.claude/settings.json` and name them owner-only in
+Small open items: archive `project46`; deny `drill.py`, `killswitch_test.py`,
+`rollback_test.py`, `stop_sessions.py` and `kill_switch.py` in `.claude/settings.json` and name them owner-only in
 `CLAUDE.md` (the owner edits both); a lifecycle rule for `project47/plans/`; narrow the `main` trust
 of `rl-ci-agent-plan` to `terraform.yml`; check the credit and the Bedrock budget e-mail.
 
@@ -926,33 +926,43 @@ off (`rl-autostop` is the safety net, not the plan); `tools/cost_report.py`; REA
 }
 ```
 
-`results/agent/<run id>/meta.json` (times ISO 8601 UTC):
+`results/agent/<run id>/` has `evidence.json`, `proposal.json` and `meta.json` (`agent/record.py`; no evidence
+text). `meta.json`:
 
 ```json
 {
-  "run_id": "20261220T181204Z-disk-full-3f9a1c2e",
-  "entry_point": "runtime",
-  "endpoint": "live",
-  "runtime_version": "1",
+  "mode": "triage",
   "release": "2026.12.20-1",
   "prompt_hash": "…",
-  "alert": "disk-full",
-  "alert_at": "…",
-  "invoked_at": "…",
-  "proposal_at": "…",
-  "alert_to_proposal_seconds": 41,
-  "model_turns": 4,
+  "model_id": "amazon.nova-lite-v1:0",
+  "region": "eu-north-1",
+  "reason": null,
+  "stop_reason": "…",
+  "turns": 4,
   "tool_calls": 3,
-  "tokens_input": 9120,
-  "tokens_output": 310,
   "malformed_tool_calls": 0,
-  "ended_by_limit": null,
-  "escalated": false,
-  "trace_id": "…",
-  "session_id": "…",
-  "session_stopped": true
+  "usage": {"input": 9120, "output": 310, "total": 9430}
 }
 ```
+
+A live run also has `drill.json` (`tools/drill.py`). A run that does not count, because no answer came or the
+drill recovered first, has `error.json` instead: the same keys and the reason. Times are ISO 8601 UTC; the
+first two are null for `false-page`:
+
+```json
+{
+  "scenario": "disk-full",
+  "alert": "NodeFilesystemAlmostFull",
+  "node": "project43",
+  "fault_started_at": "…",
+  "alert_fired_at": "…",
+  "proposal_at": "…",
+  "trace_id": "…"
+}
+```
+
+`results/agent/sessions.jsonl` is the ledger: when each session started and stopped. Its `run_id` is the name
+of the folder.
 
 ---
 
@@ -981,7 +991,7 @@ memory for at most 15 minutes (`max_lifetime`), so even a forgotten session is c
 | Check | Proof |
 |---|---|
 | The local run and the Runtime run return the same contract; every output is schema-valid or an escalation | contract test in CI; every `proposal.json` of the live runs validated by `tools/cost_report.py --validate` |
-| Six live runs recorded with trace IDs, evidence and model responses | six directories under `results/agent/`, each with `meta.json`, `evidence.json`, `responses/` |
+| Six live runs recorded with trace IDs, evidence and model responses | six directories under `results/agent/`, each with `drill.json` (trace ID), `meta.json`, `evidence.json`, `responses/` |
 | README table "Agent, live" with the footer | generated from the run records by `tools/cost_report.py` |
 | Rollback time and kill switch time in the README | `results/rollback/*.json`, `results/killswitch/*.json` |
 | Decision matrix rows for `rl-agent` pass live | rows 17–22 from `selfcheck` (A8), saved next to the Brief 6 matrix results; row 19 may end in `no_target` without a node, which still shows that IAM and Cedar allowed it |
