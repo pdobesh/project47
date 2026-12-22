@@ -2,7 +2,7 @@
 
 Written 2026-12-18 at the end of Brief 6, from the Terraform in `infra/` and `infra-agent/` and from what the
 live checks showed. "Used" means created by Terraform in this repository and exercised in a record under
-`results/` or `docs/observations.md`. Brief 7 adds the runtime; that part is only code and Terraform so far.
+`results/` or `docs/observations.md`. The row of the runtime (Brief 7) is from 2026-12-22.
 
 | Part of AgentCore | In this lab | Where | Evidence |
 |---|---|---|---|
@@ -15,7 +15,7 @@ live checks showed. "Used" means created by Terraform in this repository and exe
 | **Observability** | **Used.** Application log and trace deliveries for both gateways; Transaction Search for the account (ADR 0003); the metrics `AllowDecisions` and `DenyDecisions`. | `infra/modules/tool-gateway/`, `bootstrap/observability.tf` | `docs/observations.md`, B5 and B6 |
 | Observability: the `LogOnly*` metrics of the documentation | Not seen. They are absent from the namespace `AWS/Bedrock-AgentCore`. | | `docs/observations.md`, B5 |
 | **Workload identity** | **Created, not used by us.** `CreateGateway` creates one per gateway with the caller's credentials, and `DeleteGateway` removes it. `rl-apply` has exactly the actions for that. | `bootstrap/` (the `rl-apply` policy) | permissions pull requests #12 and #13 of Brief 6 |
-| **Runtime** | **Brief 7, not applied.** `infra/modules/agent-runtime` and `infra-agent/` exist; no runtime is deployed, so nothing of `rl-agent` ran live. | `infra-agent/` | none yet |
+| **Runtime** | **Used (Brief 7).** The runtime `rl_agent` on platform version `V1`; the endpoint `live` is pinned to one version (ADR 0006). The information call, the self-check and one triage run answered; that run ended before the first model call. | `infra-agent/`, `infra/modules/agent-runtime` | `results/agent/`, `results/gateway/matrix-2026-12-22-rl-agent.json` |
 | Memory | Not used. | | |
 | Browser | Not used. | | |
 | Code Interpreter | Not used. | | |
