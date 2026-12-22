@@ -57,10 +57,10 @@ PYTHON_VERSION = "3.13"
 PLATFORM = "aarch64-manylinux2014"
 RUNTIME = "PYTHON_3_13"
 ENTRY = "runtime_app.py"
-# The agent modules the Runtime needs. A telemetry filter (O2) is added with Session B.
+# The agent modules the Runtime needs.
 AGENT_MODULES = (
     "__init__.py", "answer.py", "core.py", "limits.py", "mcp_client.py", "model.py", "output.py",
-    "prompts.py", "selfcheck.py", "strands_tools.py", "tools.py",
+    "prompts.py", "selfcheck.py", "strands_tools.py", "telemetry.py", "tools.py",
 )  # fmt: skip
 # Data files next to the code: the system prompt (A9) and the tool manifest (A6). Both are hashed
 # into release.json; the manifest is the gateway's own schema file, so a new gateway tool shows up as
@@ -275,7 +275,7 @@ def draft(data: bytes) -> dict:
 
 IMPORT_CHECK = """
 import os, sys, sysconfig
-import runtime_app, agent.core, agent.model, agent.output, agent.tools, agent.strands_tools, agent.prompts, rl_common.schema
+import runtime_app, agent.core, agent.model, agent.output, agent.tools, agent.strands_tools, agent.prompts, agent.telemetry, rl_common.schema
 for name in {packages!r}:
     __import__(name)
 root = os.path.realpath(os.getcwd()) + os.sep
