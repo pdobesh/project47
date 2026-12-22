@@ -23,36 +23,55 @@ on the Free plan.
 
 ## Status on 2026-12-22 and the steps to the end
 
-Checked read-only on 2026-12-22, after the owner's calls of 15:25 to 15:30 UTC: `git`, `gh`, AWS as
-`claude-ro`. This section is the working list; the progress notes further down keep the history.
+Checked read-only on 2026-12-22 at 17:50 UTC: `git`, `gh`, AWS as `claude-ro`. This section is the
+working list; the progress notes further down keep the history.
 
 ### Verified state
 
 | Item | State | Evidence |
 |---|---|---|
-| `main` | `131ea22` (pull request 34), no open pull request. Session A is done except A6's move of `agent/local.py` onto the Strands core and `responses/turn<k>.json` (A7). Steps 1 to 10 below are done. | `git log origin/main`, `gh pr list` |
-| Runtime | `rl_agent-JwXDrG2BM9` `READY`, version 1, created 2026-12-21 12:55 UTC. The endpoints `live` and `DEFAULT` are both on version 1. It runs release `2026.12.18-2` (commit `a1ed777`), which **cannot triage yet** (next section). | `get-agent-runtime`, `tools/triage.py --info` |
-| Logs and alarm | The log groups of `live` (three metric filters) and `DEFAULT` keep 14 days. The alarm `rl_agent-tokens-5m` is `OK`. | `describe-log-groups`, `describe-alarms` |
+| `main` | `aa2a212` (pull request 37). Session A is done except A6's move of `agent/local.py` onto the Strands core and `responses/turn<k>.json` (A7). Steps 1 to 10a below are done; step 10b is on the branch `agent-telemetry`. | `git log origin/main`, `gh pr list` |
+| Runtime | `rl_agent-JwXDrG2BM9` `READY` with two versions. Version 2 is release `2026.12.22-3` (commit `01e1f9b`) and accepts the gateway's tool list. `live` serves it since 2026-12-22 16:58:32 UTC, `DEFAULT` since 16:52. **The model has not run on the Runtime yet** (next section). | `get-agent-runtime`, `list-agent-runtime-endpoints` |
+| Logs and alarm | The log groups of `live` (three metric filters) and `DEFAULT` keep 14 days. The alarm `rl_agent-tokens-5m` is `OK`. The filter for `escalated` cannot match (step 10b). | `describe-log-groups`, `describe-metric-filters`, `describe-alarms` |
 | Roles | 18 `rl-*` roles. `rl-operator` is new (2026-12-21 15:24 UTC) and equals its golden file. `rl-agent-stack` is at `v5` with two attachments (`rl-apply` and `rl-ci-agent-deploy`, read by name on 2026-12-18). | `iam list-roles`, `get-role-policy`, `get-policy` |
 | Parameters | `/rl/agent/enabled` = `true`, `/rl/agent/gateway-url`, `/rl/agent/cases-gateway-url`. | `ssm describe-parameters` |
 | Gateways | `rl-tools-cases` and `rl-tools-live` `READY`, both policy engines in `ENFORCE`. Since 2026-12-18 15:29 UTC both also have the target `proposal` of Brief 8. | `get-gateway`, `list-gateway-targets` |
-| Zip | `agent/agent.zip`, two versions. The newer one (2026-12-18 16:23 UTC) is deployed. | `s3api list-object-versions` |
-| Release run 50334531169 (commit `01e1f9b`) | `package` passed; `publish` **waits for approval in `prod`** since 2026-12-18. Its zip artifact expires on 2027-01-01. The inputs of the zip on `main` are still those of this commit. | `gh run view`, `git diff` |
-| `terraform.yml` on `main` | green; no change to `infra-agent/`. | run 50995713828 |
+| Zip | `agent/agent.zip`, three versions. The newest one (2026-12-22 15:50 UTC) is deployed. | `s3api list-object-versions` |
+| `terraform.yml` on `main` | green; its last apply switched `live` to version 2. | run 51115891179 |
 | Node for live runs | `project43-node` runs, tagged `Project = project43`. The live tool sends to `Project = aws-reliability-lab` (`gateway/functions/live/handler.py`), so it answers `no_target` (risk 36, and row 19 of the selfcheck). | `ec2 describe-instances` |
 | Not written yet | `tools/drill.py --with-agent`, `tools/cost_report.py`, `runbooks/agent-degraded.md`, `docs/adr/0006-strands-on-runtime.md`; `reference-agentcore.md` is not in the repository. | file tree |
 
-### The deployed agent cannot triage yet
+### The model has not run on the Runtime yet
 
-Version 1 stops every triage run before the first model call. Its code requires that the live gateway
-serves exactly the agent's own two tools (`GatewayTools` in `agent/tools.py` at `a1ed777`). Since
-2026-12-18 the gateway also shows `rl-agent` the tool `proposal___submit_proposal` of Brief 8, so a run
-ends as `escalate` with the reason `gateway_error`. This follows from the code and from the gateway's
-targets; no triage run was made on the Runtime to observe it. `--info` and `--selfcheck` do not compare
-the tool list, so steps 9 and 10 pass on this version.
+The one triage run on the Runtime (2026-12-22 16:58:28 UTC) reached version 1, four seconds before `live`
+switched. It ended as `escalate` with the reason `gateway_error` before the first model call: version 1
+requires that the live gateway serves exactly the agent's own two tools, and since 2026-12-18 the gateway
+also shows the tool `proposal___submit_proposal` of Brief 8. Version 2 has the corrected check.
 
-`01e1f9b` corrected the check on `main` after the release was built. Step 10a releases it. Step 11 needs
-it: on version 1 no run reaches a tool, so the kill switch test would measure nothing.
+Version 2 must not run the model either. O2 and O3 were decided but never written as code; this list named
+only their check, in step 15. With the defaults of the AWS distribution a model run writes the system
+prompt, the evidence and the answer to CloudWatch. A local start through the real distribution showed it on
+2026-12-22: without the filter all seven kinds of canary strings get out, with it none. The owner decided
+the same day: the filter first. It becomes version 3 (step 10b).
+
+### What the first runs with the real model showed
+
+No record shows the Strands core with a real model before 2026-12-22. That day it made seven local runs
+with Nova Lite (`rl-triage`, cases gateway, about 66 000 tokens, less than one cent), all with the filter on.
+No line of the prompt, the evidence or the answer was in the output. `disk-01` ended right in 4 of 4 runs,
+`release-01` in 1 of 3.
+
+- **The answer tool says less than the check demands.** Strands builds `report_triage` from the Pydantic
+  model. It takes the nullable field `revert_commit` off the list of required fields, and the patterns of
+  schema 2 are missing. With this description the first answer left `revert_commit` out in 3 of 3 runs, and
+  the second attempt cost one more turn. On `release-01` the model then gave the short commit hash, which
+  ends the run as `escalate` with the reason `schema`.
+- **A corrected description is not proven yet.** With `revert_commit` on the list, 1 of 4 runs still left it
+  out. With the patterns too, the one run of `release-01` ended right. Comparing the descriptions takes a
+  series of about 30 runs (about two cents), which starts only when the owner asks. It belongs before the
+  release of version 3, because step 12 rolls back to that version.
+- **A refused answer is not counted.** `malformed_tool_calls` stays 0, because the guard leaves the answer
+  tool to Strands. A5 wants every such event counted.
 
 ### Shared state with `project48` (Brief 8)
 
@@ -121,18 +140,23 @@ Progress on 2026-12-22:
   ended in `AccessDeniedException` (T7), and the log group of `DEFAULT` has no event of that day.
 - Step 10: 6 of 6 rows as expected. Row 19 was allowed and ended in `no_target`
   (`results/gateway/matrix-2026-12-22-rl-agent.json`).
-- Both sessions are `stopped` in `results/agent/sessions.jsonl`.
+- Step 10a: the owner approved `publish` of run 50334531169 and both applies. Pull request 36 released
+  `2026.12.22-3` as version 2 and pull request 37 switched `live` to it. The triage run that belongs to this
+  step waits for the telemetry filter (step 10b).
+- The operator tools sent a slow request again: by default botocore waits 60 s for an answer and makes up to
+  three attempts, and each one is a model run. They now wait 180 s and send it once.
+- All sessions are `stopped` in `results/agent/sessions.jsonl`.
 
-Steps 1 to 10 are done. What is left:
+Steps 1 to 10a are done. What is left:
 
 | # | Step | Who | Needs | Done when |
 |---|---|---|---|---|
-| 10a | Release the tool-list fix: O approves `publish` of run 50334531169 → C opens the release pull request with `tools/release_pr.py` → merge, O approves the apply (version 2 exists, `live` stays on 1) → pull request `live_version = "2"` → merge, O approves the apply → O runs `--info`, then one `tools/triage.py --alert NodeFilesystemAlmostFull` | O approvals and calls, C pull requests | 10 | `live` → version 2, and the `reason` of the run is not `gateway_error` |
-| 11 | B5 kill switch: `tools/killswitch_test.py --alert NodeFilesystemAlmostFull` → `results/killswitch/`. The live tool reads the switch before it looks for a node, so the test does not wait for step 13 | O | 10a | record committed by C |
-| 12 | B2 rollback: C changes one word of the prompt (pull request) → O approves `publish` → release pull request (version 3) → O approves the apply → pull request `live_version = "3"` → apply → `--info` shows the new hash → pull request `live_version = "2"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 2, because version 1 cannot triage | C pull requests, O approvals and the test | 10a | `results/rollback/<UTC>.json` |
+| 10b | Telemetry filter (O1 to O3), then the first model run: pull request with `agent/telemetry.py` → merge, O approves `publish` → C opens the release pull request → merge, O approves the apply (version 3 exists, `live` stays on 2) → pull request `live_version = "3"`, together with the corrected filter for `escalated` (`{ $.escalated IS TRUE }`: the deployed pattern compares with the text `true` and matches no JSON boolean) → merge, O approves the apply → O runs one `tools/triage.py --alert NodeFilesystemAlmostFull` → C searches the Runtime log group, `aws/spans` and the gateway logs | O approvals and the call, C pull requests and searches | 10a | `live` → version 3, and the `reason` of the run is not `gateway_error`; no prompt, evidence or answer in logs and spans; the spans carry the release, the prompt hash and the session; the three metrics have data |
+| 11 | B5 kill switch: `tools/killswitch_test.py --alert NodeFilesystemAlmostFull` → `results/killswitch/`. The live tool reads the switch before it looks for a node, so the test does not wait for step 13 | O | 10b | record committed by C |
+| 12 | B2 rollback: C changes one word of the prompt (pull request) → O approves `publish` → release pull request (version 4) → O approves the apply → pull request `live_version = "4"` → apply → `--info` shows the new hash → pull request `live_version = "3"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 3: version 1 cannot triage and version 2 has no telemetry filter. The change must be in the prompt, because `rollback_test.py` tells the versions apart by the prompt hash, and versions 1 to 3 share one | C pull requests, O approvals and the test | 10b | `results/rollback/<UTC>.json` |
 | 13 | Node for live runs (proposal S3): the live tool and the `SendCommand` condition of `rl-tool-live` move from `Project = aws-reliability-lab` to a dedicated tag (for example `RlLiveTarget = true`) that the `project43` and `project44` nodes carry during a lab session. Check first that the document `rl-evidence` runs on those nodes | C designs, O decides and applies (`infra/` here, `bootstrap/` through `project48`, the node tag in `project43`/`project44`) | — | a live call returns evidence, not `no_target` |
 | 14 | B4: `tools/drill.py --with-agent` (C writes it here; it calls the drill of `project43`/`project44` with their operator profile, then `triage.py`), then two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each). It must pass the alert name of the runbook, not the drill name: `disk-full` passes the input check, but `get_runbook` answers `not_found` | C writes, O runs | 11, 13 | six folders under `results/agent/` |
-| 15 | B6 SHOULD: canary run and searches (O2), metric filter and alarm check (O3), runbook, six more runs, ADR 0006; A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
+| 15 | B6 SHOULD: canary run and searches (O2; the code is step 10b), alarm check (O3), runbook, six more runs, ADR 0006; A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
 | 16 | B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py` (C writes); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
 | 17 | End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator` by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
 
@@ -726,9 +750,23 @@ Differences from the decisions above:
     (a root cannot expect a failure inside a module); `release.json` needs `version`, `s3_key`,
     `s3_version_id`, `zip_sha256_base64`, `prompt_hash` and `model_id`.
 - **For O2 (telemetry).** When tool input is not JSON, Strands logs up to 200 characters of it at
-  WARNING (logger `strands.event_loop.streaming`). That is model output, so the Runtime must keep the
-  `strands` loggers out of its log stream, or raise their level above WARNING. The O2 canary test
-  covers it.
+  WARNING (logger `strands.event_loop.streaming`). That is model output. `agent/telemetry.py` withholds
+  the text, and the canary test covers it.
+
+O1 to O3 written on 2026-12-22 (`agent/telemetry.py`, branch `agent-telemetry`). The canary test
+`agent/tests/test_telemetry.py` starts the agent in a process of its own through the real
+auto-instrumentation, with the filter and, as the control, without it. Differences from the decisions:
+- **O1.** The finished spans are exported before the answer goes back, because the caller then stops the
+  session. The server span `POST /invocations` ends after the answer, so it is usually lost.
+- **O2, more than attributes.** Events, links and status texts are dropped. A span or tool name the code
+  does not know becomes `other`, because a model can ask for a tool that does not exist. OpenTelemetry logs
+  and metrics are not exported. A Python log message passes only if its logger and its template are on a
+  list; any other one leaves its file and line, and an exception its type.
+- **O2, the SDK.** Nothing public replaces the span processors, so the filter reaches into the SDK. If a
+  library update moves them, the agent does not start, and the test shows it before a release.
+- **O3.** `limit` is the reason code of whatever stopped the run before its answer was checked, for example
+  `gateway_error`, not only of a numeric limit. `tool_errors` counts the tool answers with an error, plus
+  one for a gateway that gave no usable answer.
 
 **A5. Tests with a fake model, no AWS.** A scripted model provider with these cases; each test
 asserts the reason code, a schema-valid `escalate` and that no model or tool call follows the limit:
