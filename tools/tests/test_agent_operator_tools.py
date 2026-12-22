@@ -165,6 +165,21 @@ def test_a_slow_answer_is_waited_for_and_never_asked_for_twice(monkeypatch):
     assert config["read_timeout"] > Limits().wall_clock_s + READ_TIMEOUT_S
 
 
+@pytest.mark.parametrize(("headers", "trace_id"), [
+    ({"traceId": "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1"}, "5759e988bd862e3fe1be46a994272793"),
+    ({"traceId": "1-5759e988-bd862e3fe1be46a994272793"}, "5759e988bd862e3fe1be46a994272793"),
+    ({"traceParent": "00-5759e988bd862e3fe1be46a994272793-53995c3f42cd8ad8-01"}, "5759e988bd862e3fe1be46a994272793"),
+    ({"traceId": "Parent=53995c3f42cd8ad8"}, None),
+    ({}, None),
+])
+def test_the_trace_id_of_a_call_comes_beside_the_same_answer(headers, trace_id):
+    body = {"mode": "info", "release": "2026.12.17-1"}
+    client = SimpleNamespace(invoke_agent_runtime=lambda **kw: {"response": io.BytesIO(json.dumps(body).encode()), **headers})
+    answer = ac.invoke(client, ARN, {"mode": "info"}, "s1")
+    assert answer.trace_id == trace_id
+    assert answer == body and json.dumps(answer) == json.dumps(body), "the other callers see what they saw before"
+
+
 def test_triage_info_prints_the_release_without_a_model_call(world, tmp_path):
     lines = []
     assert triage.main(["--info", "--runtime-id", RT_ID], world.session, tmp_path, tmp_path / "l", lines.append) == 0
