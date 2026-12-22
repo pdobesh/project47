@@ -1,0 +1,4 @@
+{"at": "2026-12-22T15:25:19Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261222T152519Z-info", "session_id": "rl-triage-20261222T152519Z-info-b8959e59290a41899ecc6383709ce656"}
+{"at": "2026-12-22T15:25:24Z", "event": "stopped", "session_id": "rl-triage-20261222T152519Z-info-b8959e59290a41899ecc6383709ce656"}
+{"at": "2026-12-22T15:29:40Z", "endpoint": "live", "event": "started", "mode": "selfcheck", "run_id": "20261222T152940Z-selfcheck", "session_id": "rl-triage-20261222T152940Z-selfcheck-e4a813206709459b9781d4e584bb33dd"}
+{"at": "2026-12-22T15:29:57Z", "event": "stopped", "session_id": "rl-triage-20261222T152940Z-selfcheck-e4a813206709459b9781d4e584bb33dd"}
