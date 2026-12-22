@@ -176,8 +176,7 @@ def ask(client, arn: str, payload: dict, run_id: str, ledger: Path | None) -> tu
     except ToolError as error:
         return None, str(error)
     except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - its text could name the account
-        response = getattr(error, "response", None)
-        code = response.get("Error", {}).get("Code") if isinstance(response, dict) else None
+        code = ac.aws_error(error)
         return None, f"AWS error: {code}" if code else type(error).__name__
     return answer, (None if "triage" in answer else f"no triage in the answer: {answer.get('error')}")
 

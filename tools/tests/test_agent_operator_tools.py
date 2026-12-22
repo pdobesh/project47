@@ -27,6 +27,12 @@ class ClientError(Exception):
         self.response = {"Error": {"Code": code}}
 
 
+def no_answer():
+    """A timeout as botocore raises it: `response` is there and None."""
+    error = type("ReadTimeoutError", (Exception,), {"response": None, "__module__": "botocore.exceptions"})
+    return error(f"Read timeout on endpoint URL: {ARN}")
+
+
 class FakeWorld:
     """The account as the tools see it: the kill switch, the runtime and the sessions."""
 
@@ -67,7 +73,7 @@ class FakeWorld:
             def invoke_agent_runtime(self, **kw):
                 world.calls.append(kw)
                 if world.invoke_error:
-                    raise ClientError(world.invoke_error)
+                    raise no_answer() if world.invoke_error == "timeout" else ClientError(world.invoke_error)
                 payload = json.loads(kw["payload"])
                 if payload["mode"] == "info":
                     body = {"mode": "info", "release": "2026.12.17-1",
@@ -81,7 +87,7 @@ class FakeWorld:
 
             def stop_runtime_session(self, **kw):
                 if world.stop_error:
-                    raise ClientError(world.stop_error)
+                    raise no_answer() if world.stop_error == "timeout" else ClientError(world.stop_error)
                 world.stopped.append(kw["runtimeSessionId"])
 
         return Runtime()
@@ -201,6 +207,26 @@ def test_triage_stops_nothing_it_did_not_start_and_warns_when_a_stop_fails(tmp_p
     ledger = tmp_path / "l.jsonl"
     triage.main(["--info", "--runtime-id", RT_ID], stuck.session, tmp_path, ledger, lambda *_: None)
     assert "not stopped" in capsys.readouterr().err and len(ac.ledger_open(ledger)) == 1
+
+
+def test_a_stop_that_times_out_keeps_the_answer_and_leaves_the_session_open(tmp_path, capsys):
+    stuck, ledger, lines = FakeWorld(stop_error="timeout"), tmp_path / "l.jsonl", []
+    argv = ["--alert", "NodeFilesystemAlmostFull", "--runtime-id", RT_ID, "--run-id", "run1"]
+    assert triage.main(argv, stuck.session, tmp_path, ledger, lines.append) == 0
+    assert (tmp_path / "agent" / "run1" / "proposal.json").exists(), "the answer is paid for"
+    assert "not stopped" in capsys.readouterr().err and [entry["run_id"] for entry in ac.ledger_open(ledger)] == ["run1"]
+
+
+def test_a_call_without_an_answer_is_named_without_the_account_and_its_session_stopped(tmp_path):
+    silent, lines = FakeWorld(invoke_error="timeout"), []
+    argv = ["--alert", "NodeFilesystemAlmostFull", "--runtime-id", RT_ID]
+    assert triage.main(argv, silent.session, tmp_path, tmp_path / "l", lines.append) == 2
+    assert lines == ["AWS error: ReadTimeoutError"] and silent.stopped
+
+
+def test_an_error_that_is_not_from_aws_has_no_aws_name():
+    assert ac.aws_error(ClientError("ThrottlingException")) == "ThrottlingException"
+    assert ac.aws_error(KeyError("x")) is None
 
 
 def test_stop_sessions_stops_the_open_ones_and_marks_them(world, tmp_path):

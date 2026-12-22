@@ -1,4 +1,4 @@
-"""What tools/triage.py, stop_sessions.py, rollback_test.py and killswitch_test.py share (PLAN.md decisions
+"""What tools/triage.py, drill.py, stop_sessions.py, rollback_test.py and killswitch_test.py share (PLAN.md,
 T7, T8 and K2): calling the agent runtime as `rl-operator`, one session per call, and the ledger of the
 sessions.
 
@@ -45,6 +45,14 @@ class Answer(dict):
     or None if the service sent none. To a caller that does not ask for the ID it is a plain dict."""
 
     trace_id: str | None = None
+
+
+def aws_error(error: BaseException) -> str | None:
+    """What to call an AWS error: its code, or its class name if no answer came. On a timeout or a dropped
+    connection botocore sets `response` to None. None for any other error: that is a bug, not AWS."""
+    response = getattr(error, "response", None)
+    code = response.get("Error", {}).get("Code") if isinstance(response, dict) else None
+    return code or (type(error).__name__ if type(error).__module__ == "botocore.exceptions" else None)
 
 
 def utc_now() -> str:
@@ -127,12 +135,12 @@ def ledger_open(path: Path | None = None) -> list[dict]:
 
 def stop_and_record(client, arn: str, sid: str, endpoint: str = ENDPOINT, path: Path | None = None) -> bool:
     """Stop a session and write the `stopped` line. A session the service no longer knows (it ended by
-    its idle timeout) counts as stopped. Returns False for any other error and leaves the session open."""
+    its idle timeout) counts as stopped. Returns False for any other error and leaves the session open. It
+    must not raise: triage.one_call stops in `finally`, and an error there would take the paid answer with it."""
     try:
         stop(client, arn, sid, endpoint)
     except Exception as error:  # noqa: BLE001 - botocore error classes differ; the code decides
-        code = getattr(error, "response", {}).get("Error", {}).get("Code", "")
-        if code not in ("ResourceNotFoundException", "ValidationException"):
+        if aws_error(error) not in ("ResourceNotFoundException", "ValidationException"):
             return False
     ledger_add({"event": "stopped", "session_id": sid, "at": utc_now()}, path)
     return True
