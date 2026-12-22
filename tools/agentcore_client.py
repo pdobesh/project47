@@ -29,6 +29,9 @@ ENDPOINT = "live"
 RUNTIME_ID = re.compile(r"rl_agent-[A-Za-z0-9]{10}")
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,40}")
 LEDGER = REPO / "results" / "agent" / "sessions.jsonl"
+# A run may take 90 s (agent.limits), then the last model call its own read timeout of 60 s, then the
+# export of the spans.
+READ_TIMEOUT_S = 180
 
 
 class ToolError(Exception):
@@ -123,6 +126,15 @@ def stop_and_record(client, arn: str, sid: str, endpoint: str = ENDPOINT, path: 
 
 
 def session_with_profile(profile: str):
+    """A session whose AgentCore client waits for a whole run and sends its request once. By default botocore
+    gives up on an answer after 60 s and makes up to three attempts, and each one is another model run."""
     import boto3
+    from botocore.config import Config
 
-    return boto3.Session(profile_name=profile, region_name=REGION)
+    class Session(boto3.Session):
+        def client(self, name, **kwargs):
+            if name == "bedrock-agentcore":
+                kwargs["config"] = Config(read_timeout=READ_TIMEOUT_S, retries={"total_max_attempts": 1, "mode": "standard"})
+            return super().client(name, **kwargs)
+
+    return Session(profile_name=profile, region_name=REGION)
