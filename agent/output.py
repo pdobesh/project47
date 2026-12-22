@@ -11,14 +11,15 @@ decide() makes the final call, fail closed, in this order:
     1. a limit or stop from agent.limits.Guard              -> escalate, its reason
     2. a Strands stop reason for a limit or a cancel         -> escalate, its reason
     3. no structured output                                  -> escalate, structured_output
-    4. agent.answer.finalize: fields set by the code, schema 2 (patterns and the "null unless"
+    4. agent.answer.finalize: fields set by the code, schema 2 (all patterns and the "null unless"
        rules), evidence IDs returned in this run, output policy P1
+The pattern of revert_commit is also checked by Strands, so the model may correct a short hash once.
 Nothing here edits an answer into a valid one.
 """
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -46,14 +47,15 @@ class report_triage(BaseModel):  # noqa: N801 - the class name is the tool name 
     """Report the result of the triage: the root cause, the evidence that supports it and the class
     of action. Call it exactly once, after reading the evidence."""
 
-    model_config = ConfigDict(extra="forbid", strict=True, json_schema_extra=_describe_as_schema_2)
+    model_config = ConfigDict(extra="forbid", strict=True, regex_engine="python-re",
+                              json_schema_extra=_describe_as_schema_2)
 
     root_cause: Literal[schema.ROOT_CAUSES]
     confidence: float = Field(ge=0, le=1)
     evidence_ids: list[str]
     action_class: Literal[schema.ACTION_CLASSES]
     runbook_step: Literal[schema.RUNBOOK_STEPS] | None
-    revert_commit: str | None
+    revert_commit: Annotated[str, Field(pattern=schema.COMMIT_PATTERN)] | None
     summary: str = Field(max_length=schema.SUMMARY_MAX_CHARS)
 
 
