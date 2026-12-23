@@ -1,0 +1,28 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "escalate",
+    "root_cause": "none"
+  },
+  "proposal": {
+    "action_class": "escalate",
+    "alert": "NodeFilesystemAlmostFull",
+    "confidence": 0.0,
+    "evidence_ids": [],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "schema_version": 2,
+    "summary": "Failed to collect evidence due to a 'no_target' error. Escalating to investigate the connectivity or target issue."
+  },
+  "raw_proposal": {
+    "action_class": "escalate",
+    "confidence": 0.0,
+    "evidence_ids": [],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "summary": "Failed to collect evidence due to a 'no_target' error. Escalating to investigate the connectivity or target issue."
+  },
+  "violation": null
+}
