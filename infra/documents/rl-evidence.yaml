@@ -1,13 +1,25 @@
 # Stand-in for the rl-evidence document of Brief 3 (PLAN.md, decision X1). The live tool function
-# sends it with SSM Run Command to the lab's tagged instances (decision L1). Replace this file with
-# Brief 3's document when it exists: the name, the two parameters and their rules stay.
+# sends it with SSM Run Command to the instances tagged RlLiveTarget = true (decision L1; the tag is
+# step 13 of PLAN.md): the k3s nodes of project43 and project44. Their own documents,
+# <project>-rl-evidence, take other profiles, so they do not replace this file.
 #
-# Read-only by design: every command only reads, and kubectl is used with get and describe only
-# (gateway/tests/test_evidence_document.py checks both). The two parameters reach the script only
-# through SSM's own checks: `profile` is one of allowedValues and `pod` matches allowedPattern, so
-# neither can carry a quote, a space or a shell character. The function checks both again first.
-# The pod detail comes from `kubectl describe`, never `-o yaml`: describe prints an environment
-# variable's name and value on one line, the shape the function's redaction recognises.
+# What it relies on there (infra/user_data.sh.tftpl and node/ of both repositories): the k3s install
+# script links /usr/local/bin/kubectl to k3s, and that kubectl finds /etc/rancher/k3s/k3s.yaml by
+# itself; the k3s node name is not the host name; project44 backs up from the systemd timer
+# rl-backup.timer, not from a CronJob. Its Description and TimersMonotonic name the interval, 5 minutes:
+# without it nobody can tell that a backup of 20 minutes ago is late.
+#
+# The function returns at most 4,000 characters. So df leaves out the mounts of the containers, and
+# the list of pods is left out when one pod is asked for. SSM returns no output of a command that
+# timed out, so du, which visits every file under /var/lib, has a shorter limit of its own.
+#
+# Read-only by design: every command only reads, kubectl is used with get and describe only, and
+# systemctl with show only (gateway/tests/test_evidence_document.py checks all three). The two
+# parameters reach the script only through SSM's own checks: `profile` is one of allowedValues and
+# `pod` matches allowedPattern, so neither can carry a quote, a space or a shell character. The
+# function checks both again first. The pod detail comes from `kubectl describe`, never `-o yaml`:
+# describe prints an environment variable's name and value on one line, the shape the function's
+# redaction recognises.
 schemaVersion: "2.2"
 description: "Read-only evidence of a lab node, one profile per run (project46 stand-in, decision X1)."
 parameters:
@@ -43,23 +55,26 @@ mainSteps:
           echo "profile ${profile} on ${node}"
           case "${profile}" in
             node_disk)
-              df -h 2>&1
-              df -i 2>&1
-              du -xsh /var/lib/* 2>/dev/null | sort -rh | head -n 15
+              df -h -x overlay -x tmpfs -x devtmpfs 2>&1
+              df -i -x overlay -x tmpfs -x devtmpfs 2>&1
+              sizes="$(timeout 8 du -xsh 2>/dev/null /var/lib/*)"
+              if [ $? -eq 124 ]; then echo "du stopped after 8 seconds: the sizes below are not complete"; fi
+              echo "${sizes}" | sort -rh | head -n 15
               if command -v lsof >/dev/null 2>&1; then lsof -nP +L1 2>/dev/null | head -n 20; else echo "lsof is not installed on this node"; fi
               ;;
             node_kernel)
               journalctl -k --since "-3h" --no-pager 2>&1 | tail -n 200
               ;;
             k8s_workload)
-              k get node "${node}" -o wide
-              k get pods --all-namespaces -o wide --field-selector "spec.nodeName=${node}"
+              k get nodes -o wide
               if [ -n "${pod}" ]; then
                 ns="$(k get pods --all-namespaces --field-selector "metadata.name=${pod}" --no-headers -o custom-columns=NS:.metadata.namespace | head -n 1)"
                 case "${ns}" in
                   ""|*" "*) echo "pod ${pod}: not found" ;;
                   *) k describe pod "${pod}" --namespace "${ns}" | tail -n 120 ;;
                 esac
+              else
+                k get pods --all-namespaces
               fi
               k get events --all-namespaces --sort-by=.lastTimestamp | tail -n 40
               ;;
@@ -69,7 +84,9 @@ mainSteps:
               echo "GitOps commits and diff: not available on this node (stand-in)"
               ;;
             backup_status)
-              k get cronjobs,jobs --all-namespaces | grep -i -e NAME -e backup
-              echo "Backup objects and job log: not available on this node (stand-in)"
+              systemctl show rl-backup.timer rl-backup.service --no-pager --property=Id,Description,LoadState,ActiveState,SubState,TimersMonotonic,LastTriggerUSec,Result,ExecMainStatus 2>&1
+              tail -n 10 /var/lib/rl-backup/runs.jsonl 2>&1
+              grep "^rl_backup_" /var/lib/node_exporter/textfile/rl_backup.prom 2>&1
+              date -u "+time now: %FT%TZ (%s)"
               ;;
           esac

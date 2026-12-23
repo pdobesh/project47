@@ -1,5 +1,5 @@
-"""The rl-evidence document stand-in (infra/documents/rl-evidence.yaml, decision X1) against the live
-function's own input rules, and its script against the read-only rule (Phase B2)."""
+"""The rl-evidence document (infra/documents/rl-evidence.yaml, decision X1) against the live function's
+own input rules, and its script against the read-only rule (Phase B2) and the lab nodes it runs on."""
 
 from __future__ import annotations
 
@@ -75,6 +75,42 @@ def test_kubectl_only_reads(script):
     assert 'kubectl "$@"' in definition and "kubectl" not in script.replace(definition, "")
 
 
+def test_systemctl_only_shows(script):
+    assert set(re.findall(r"systemctl\s+(\S+)", script)) == {"show"}
+
+
+def test_kubectl_is_never_asked_by_host_name(script):
+    # k3s runs with its own node name on the lab nodes (project43-node), so the host name finds nothing.
+    (line,) = [line.strip() for line in script.splitlines() if "${node}" in line]
+    assert line == 'echo "profile ${profile} on ${node}"'
+
+
+def test_one_pod_is_shown_without_the_list_that_would_push_it_out_of_the_cut(script):
+    detail, rest = script.split('if [ -n "${pod}" ]; then')[1].split("else\n", 1)
+    assert "k describe pod" in detail and rest.lstrip().startswith("k get pods --all-namespaces\n")
+
+
+def test_df_leaves_out_the_mounts_of_the_containers(script):
+    lines = [line.strip() for line in script.splitlines() if line.strip().startswith("df ")]
+    assert len(lines) == 2 and all("-x overlay -x tmpfs" in line for line in lines)
+
+
+def test_du_stops_before_the_document_times_out(document, script):
+    # SSM returns no output of a command that timed out, so a slow du would lose df and lsof as well.
+    (step,) = document["mainSteps"]
+    (limit,) = re.findall(r"timeout (\d+) du ", script)
+    assert script.count("du -") == 1 and int(limit) < int(step["inputs"]["timeoutSeconds"])
+    # A stopped du keeps what it has printed, without the directory it was in: the agent has to know that.
+    assert f'[ $? -eq 124 ]; then echo "du stopped after {limit} seconds: the sizes below are not complete"' in script
+
+
+def test_backup_status_reads_the_backup_timer_and_ends_without_an_error(script):
+    branch = script.split("backup_status)")[1].split(";;")[0].strip().splitlines()
+    assert "rl-backup.timer" in branch[0] and "LoadState" in branch[0]  # not-found: this node has no backup
+    assert "Description" in branch[0] and "TimersMonotonic" in branch[0]  # how often a backup is due
+    assert branch[-1].strip().startswith("date ")  # the exit code: a missing file is not a failed command
+
+
 def test_pod_detail_comes_from_describe_so_redaction_sees_each_env_name_with_its_value(script):
     assert "describe pod" in script
     assert not re.search(r"-o\s*(yaml|json)|--output", script)
@@ -91,7 +127,7 @@ def test_the_branches_are_the_only_case_on_profile(script):
 
 @pytest.mark.parametrize(
     "word",
-    ["rm ", "kill", "reboot", "shutdown", "systemctl ", "delete", "apply", "patch", "scale", "restart", "cordon", "drain",
+    ["rm ", "kill", "reboot", "shutdown", "delete", "apply", "patch", "scale", "restart", "cordon", "drain",
      "exec", "curl", "wget", "tee ", "chmod", "chown", "mv ", "cp ", "dd ", "truncate", "sudo"],
 )
 def test_the_script_has_no_command_that_writes_or_reaches_out(script, word):
