@@ -24,36 +24,48 @@ on the Free plan.
 ## Status on 2026-12-22 and the steps to the end
 
 Checked read-only on 2026-12-22 at 17:50 UTC: `git`, `gh`, AWS as `claude-ro`. The rows on `main`, the
-Runtime, the zip, `terraform.yml` and the node were checked again on 2026-12-23 at 08:16 UTC. This section
-is the working list; the progress notes further down keep the history.
+Runtime, the logs, `terraform.yml` and the node were checked again on 2026-12-23 after 14:00 UTC, the zip
+that morning. This section is the working list; the progress notes further down keep the history.
 
 ### Verified state
 
 | Item | State | Evidence |
 |---|---|---|
-| `main` | `6df9957` (pull requests 41 and 42, 2026-12-23). Session A is done except A6's move of `agent/local.py` onto the Strands core and `responses/turn<k>.json` (A7). Steps 1 to 10a below are done; of step 10b the telemetry filter and the corrected answer tool are deployed as version 3, and `live` still serves version 2. | `git log origin/main`, `gh pr list` |
-| Runtime | `rl_agent-JwXDrG2BM9` `READY` with three versions. Version 2 is release `2026.12.22-3` (commit `01e1f9b`) and accepts the gateway's tool list; `live` serves it since 2026-12-22 16:58:32 UTC. Version 3 is release `2026.12.23-6` (commit `f129237`) with the telemetry filter and the corrected answer tool; it is `READY` since 2026-12-23 08:15 UTC, and `DEFAULT` serves it. **The model has not run on the Runtime yet** (next section). | `get-agent-runtime`, `list-agent-runtime-endpoints` |
-| Logs and alarm | The log groups of `live` (three metric filters) and `DEFAULT` keep 14 days. The alarm `rl_agent-tokens-5m` is `OK`. The filter for `escalated` cannot match (step 10b). | `describe-log-groups`, `describe-metric-filters`, `describe-alarms` |
+| `main` | `ea94ec7` (pull request 43, 2026-12-23). Session A is done except A6's move of `agent/local.py` onto the Strands core and `responses/turn<k>.json` (A7). Steps 1 to 10b are done. | `git log origin/main`, `gh pr list` |
+| Runtime | `rl_agent-JwXDrG2BM9` `READY` with three versions. Version 2 is release `2026.12.22-3` (commit `01e1f9b`) and accepts the gateway's tool list. Version 3 is release `2026.12.23-6` (commit `f129237`) with the telemetry filter and the corrected answer tool; it is `READY` since 2026-12-23 08:15 UTC, and `live` serves it since 14:02 UTC. The model has run on it twice (next section). | `get-agent-runtime`, `list-agent-runtime-endpoints` |
+| Logs and alarm | The log groups of `live` (three metric filters) and `DEFAULT` keep 14 days. The alarm `rl_agent-tokens-5m` is `OK`. The filter for `escalated` is corrected, and all three metrics have data. | `describe-log-groups`, `describe-metric-filters`, `describe-alarms` |
 | Roles | 18 `rl-*` roles. `rl-operator` is new (2026-12-21 15:24 UTC) and equals its golden file. `rl-agent-stack` is at `v5` with two attachments (`rl-apply` and `rl-ci-agent-deploy`, read by name on 2026-12-18). | `iam list-roles`, `get-role-policy`, `get-policy` |
 | Parameters | `/rl/agent/enabled` = `true`, `/rl/agent/gateway-url`, `/rl/agent/cases-gateway-url`. | `ssm describe-parameters` |
 | Gateways | `rl-tools-cases` and `rl-tools-live` `READY`, both policy engines in `ENFORCE`. Since 2026-12-18 15:29 UTC both also have the target `proposal` of Brief 8. | `get-gateway`, `list-gateway-targets` |
 | Zip | `agent/agent.zip`, four versions. The newest one (2026-12-23 07:30 UTC) is deployed as version 3. | `s3api list-object-versions` |
-| `terraform.yml` on `main` | green; its last apply created version 3. | run 51278614709 |
-| Node for live runs | Started and stopped by the owner; a start creates a new node (the last one: `project43`, 2026-12-23 08:06 UTC). Each node carries the `Project` tag of its own repository. Until step 13 is applied, the live tool on AWS sends to `Project = aws-reliability-lab` and answers `no_target` (risk 36, and row 19 of the selfcheck). | `ec2 describe-instances` |
+| `terraform.yml` on `main` | green; its last apply moved `live` to version 3. | run 51325912903 |
+| Node for live runs | Started and stopped by the owner; a start creates a new node (the last one: `project43`, 2026-12-23 08:06 UTC). No node runs now. Each node carries the `Project` tag of its own repository. Until step 13 is applied, the live tool on AWS sends to `Project = aws-reliability-lab` and answers `no_target` (risk 36, and row 19 of the selfcheck). | `ec2 describe-instances` |
 | Not written yet | `runbooks/agent-degraded.md` (it needs the times of steps 11 and 12); `reference-agentcore.md` is not in the repository. | file tree |
 
-### The model has not run on the Runtime yet
+### The first model runs on the Runtime
 
-The one triage run on the Runtime (2026-12-22 16:58:28 UTC) reached version 1, four seconds before `live`
-switched. It ended as `escalate` with the reason `gateway_error` before the first model call: version 1
+On 2026-12-23 at 14:05 and 14:11 UTC the owner called the agent on version 3 with
+`NodeFilesystemAlmostFull`. Both runs went the same way: three turns, 6 134 tokens, two calls of
+`get_evidence` that ended as `no_target`, and the model's own proposal `escalate`. No limit or check stopped
+them. Each session was stopped after 20 to 23 seconds.
+
+A search of the Runtime log groups, `aws/spans` and the gateway and function logs found nothing of the
+system prompt, the runbooks or the answer. The spans carry the session, the release and the prompt hash; the
+run line and the three metrics are there (`tokens_total` 6 134, `tool_errors` 2, `escalated` 1 per run). AWS
+adds 14 attributes of its own to the agent's spans after the filter; they hold only metadata such as the model
+name and token counts. **Evidence text could not be tested, because no run had any.** That is the canary run
+of step 15, and the first runs of step 14 are searched too.
+
+Why the model did not run earlier: the triage run of 2026-12-22 16:58:28 UTC reached version 1, four seconds
+before `live` switched. It ended as `escalate` with the reason `gateway_error` before the first model call: version 1
 requires that the live gateway serves exactly the agent's own two tools, and since 2026-12-18 the gateway
 also shows the tool `proposal___submit_proposal` of Brief 8. Version 2 has the corrected check.
 
-Version 2 must not run the model either. O2 and O3 were decided but never written as code; this list named
-only their check, in step 15. With the defaults of the AWS distribution a model run writes the system
-prompt, the evidence and the answer to CloudWatch. A local start through the real distribution showed it on
-2026-12-22: without the filter all seven kinds of canary strings get out, with it none. The owner decided
-the same day: the filter first. It becomes version 3 (step 10b).
+Version 2 must not run the model. O2 and O3 were decided but never written as code; this list named only
+their check, in step 15. With the defaults of the AWS distribution a model run writes the system prompt, the
+evidence and the answer to CloudWatch. A local start through the real distribution showed it on 2026-12-22:
+without the filter all seven kinds of canary strings get out, with it none. The owner decided the same day:
+the filter first. It is in version 3.
 
 ### What the first runs with the real model showed
 
@@ -194,12 +206,14 @@ Progress on 2026-12-23:
   which allows no evidence text there. The owner decided that the live gateway leaves the message bodies out. It is
   part of step 13, before the first evidence of a real node: the log delivery in `infra/`, and the action
   `logs:UpdateDeliveryConfiguration` for `rl-apply` in `bootstrap/`. The cases gateway keeps them.
+- Pull request 43 (`live_version = "3"` and the metric filter `{ $.escalated IS TRUE }`) was merged as `ea94ec7`.
+  The owner approved the apply of run 51325912903; `live` serves version 3 since 14:02 UTC. The first two model
+  runs followed, and the search of the logs found no leak: step 10b is done.
 
-Steps 1 to 10a are done. What is left:
+Steps 1 to 10b are done. What is left:
 
 | # | Step | Who | Needs | Done when |
 |---|---|---|---|---|
-| 10b | Telemetry filter (O1 to O3), then the first model run: pull request with `agent/telemetry.py` → merge, O approves `publish` → C opens the release pull request → merge, O approves the apply (version 3 exists, `live` stays on 2) → pull request `live_version = "3"`, together with the corrected filter for `escalated` (`{ $.escalated IS TRUE }`: the deployed pattern compares with the text `true` and matches no JSON boolean; checked with `logs test-metric-filter` on 2026-12-22) → merge, O approves the apply → O runs one `tools/triage.py --alert NodeFilesystemAlmostFull` → C searches the Runtime log group, `aws/spans` and the gateway logs | O approvals and the call, C pull requests and searches | 10a | `live` → version 3, and the `reason` of the run is not `gateway_error`; no prompt, evidence or answer in logs and spans; the spans carry the release, the prompt hash and the session; the three metrics have data |
 | 11 | B5 kill switch: `tools/killswitch_test.py --alert NodeFilesystemAlmostFull` → `results/killswitch/`. The live tool reads the switch before it looks for a node, so the test does not wait for step 13 | O | 10b | record committed by C |
 | 12 | B2 rollback: C changes one word of the prompt and adds the missing mask to `agent/mcp_client.py` (pull request) → O approves `publish` → release pull request (version 4) → O approves the apply → pull request `live_version = "4"` → apply → `--info` shows the new hash → pull request `live_version = "3"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 3: version 1 cannot triage and version 2 has no telemetry filter. The change must be in the prompt, because `rollback_test.py` tells the versions apart by the prompt hash, and versions 1 to 3 share one. The mask works on the computer that writes the record, so the way back to version 3 does not take it away | C pull requests, O approvals and the test | 10b | `results/rollback/<UTC>.json` |
 | 13 | Node for live runs (proposal S3, decided by the owner on 2026-12-23): the live tool and the `SendCommand` condition of `rl-tool-live` use the tag `RlLiveTarget = true`. They leave `Project = aws-reliability-lab`, because Brief 8 sends a document that changes things to nodes with that tag. The nodes of `project43` and `project44` get the new tag. The document `rl-evidence` now fits these nodes: their k3s node name, the backup timer of `project44`, and an answer of at most 4,000 characters. The application log of the live gateway leaves out the message bodies, so no evidence text (O2). Order: the port of `bootstrap/` is merged in `project48` and applied there, then the pull request here is merged and `infra/` applied, then one line in `infra/main.tf` of `project43` and of `project44`, merged while no node runs: the merge starts an apply that stops a running node, and until the owner approves it, it holds back a stop and the nightly reaper | C pull requests, O approvals and applies | — | a live call returns evidence, not `no_target` |

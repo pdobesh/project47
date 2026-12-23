@@ -1,0 +1,17 @@
+{
+  "malformed_tool_calls": 0,
+  "mode": "triage",
+  "model_id": "amazon.nova-lite-v1:0",
+  "prompt_hash": "fa204a1d7cae6339691846065d1116cb76fc798dbfec452b26ab364bccbde724",
+  "reason": null,
+  "region": "eu-north-1",
+  "release": "2026.12.23-6",
+  "stop_reason": "tool_use",
+  "tool_calls": 2,
+  "turns": 3,
+  "usage": {
+    "input": 5873,
+    "output": 261,
+    "total": 6134
+  }
+}

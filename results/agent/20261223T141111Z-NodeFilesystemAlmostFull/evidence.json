@@ -1,0 +1,24 @@
+{
+  "alert": "NodeFilesystemAlmostFull",
+  "evidence_ids": [],
+  "tool_calls": [
+    {
+      "arguments": {
+        "profile": "node_disk",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "error": "no_target",
+      "tool": "get_evidence"
+    },
+    {
+      "arguments": {
+        "profile": "node_disk",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "error": "no_target",
+      "tool": "get_evidence"
+    }
+  ]
+}
