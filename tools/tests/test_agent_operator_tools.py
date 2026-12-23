@@ -256,6 +256,29 @@ def test_probe_stops_at_the_first_answer_with_the_old_hash():
     assert sleeps == [2, 2] and found["prompt_hashes_seen"] == ["c" * 64, "b" * 64]
 
 
+def test_a_failed_probe_is_counted_and_the_next_one_follows():
+    lines, steps = [], iter([{"prompt_hash": "c" * 64}, no_answer(), ClientError("ThrottlingException"),
+                             ac.ToolError("no JSON"), {"error": "starting"}, {"prompt_hash": "b" * 64}])
+    clock = iter(range(0, 1000, 7))
+
+    def probe():
+        step = next(steps)
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+    found = rollback_test.probe_until_old(probe, "b" * 64, 900, lambda s: None, out=lines.append,
+                                          now=lambda: datetime(2026, 12, 17, 9, 1, next(clock) % 60, tzinfo=timezone.utc))
+    assert (found["probes"], found["failed_probes"]) == (3, 3)
+    assert (found["previous_answer_at"], found["first_old_version_at"]) == ("2026-12-17T09:01:07Z", "2026-12-17T09:01:14Z")
+    assert "a probe failed: ReadTimeoutError" in lines and ACCOUNT not in "".join(lines)
+
+
+def test_a_bug_in_a_probe_is_not_taken_for_a_failed_request():
+    with pytest.raises(KeyError):
+        rollback_test.probe_until_old(lambda: {}["x"], "b" * 64, 60, lambda s: None)
+
+
 def test_probe_gives_up_after_the_timeout():
     ticks = iter(range(0, 1000, 5))
     with pytest.raises(rollback_test.Failure, match="did not answer"):
@@ -297,6 +320,33 @@ def test_rollback_record_measures_from_the_apply_step_and_from_the_merge(tmp_pat
     assert len(world.stopped) == 2, "every probe is its own session and is stopped"
 
 
+def test_the_times_of_the_apply_are_asked_for_again(tmp_path):
+    """The old version has answered and that moment does not come back: a failed `gh` call must not lose it."""
+    api, lines, sleeps, failures = fake_api(), [], [], ["TLS handshake timeout", "TLS handshake timeout"]
+
+    def flaky(path):
+        if "/actions/" in path and failures:
+            raise rollback_test.Failure(failures.pop())
+        return api(path)
+
+    argv = ["--pr", "23", "--from-version", "4", "--to-version", "3", "--old-prompt-hash", "b" * 64, "--runtime-id", RT_ID]
+    assert rollback_test.main(argv, flaky, FakeWorld(hashes=("c" * 64, "b" * 64)).session, tmp_path, sleeps.append,
+                              lines.append, tmp_path / "l") == 0
+    record = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert sleeps == [2, 15, 15] and record["failed_probes"] == 0 and record["seconds_since_previous_answer"] >= 0
+    assert any("first answer with the prompt hash bbbbbbbb" in line for line in lines), "printed at once"
+
+
+def test_the_answer_of_gh_is_read_as_utf_8():
+    seen = {}
+
+    def run(command, **kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(returncode=0, stdout='{"title": "č ”"}')
+
+    assert rollback_test.gh_api("x", run)["title"] == "č ”" and seen["encoding"] == "utf-8"
+
+
 def test_rollback_needs_a_merged_pr_and_a_started_apply(tmp_path):
     lines = []
     args = ["--pr", "23", "--from-version", "2", "--to-version", "1", "--old-prompt-hash", "b" * 64, "--runtime-id", RT_ID]
@@ -326,14 +376,83 @@ def test_killswitch_test_records_the_first_refused_run_and_switches_on_again(tmp
 
 
 def test_killswitch_test_switches_on_even_when_a_run_raises(tmp_path):
-    world = FakeWorld()
-    world.enabled = True
-    boom = FakeWorld(invoke_error="ThrottlingException")
-    boom.enabled = True
-    with pytest.raises(ClientError):
+    boom = FakeWorld()
+    boom.runtime = lambda: SimpleNamespace(invoke_agent_runtime=lambda **_: {}["bug"], stop_runtime_session=lambda **_: None)
+    with pytest.raises(KeyError):
         killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "0", "--max-runs", "2"], boom.session, tmp_path,
                              lambda *_: None, lambda s: None, tmp_path / "l")
     assert boom.enabled is True
+
+
+def kill_switch_run(world, tmp_path, *more):
+    """The test with an immediate `off`. Returns the exit code, the lines, the pauses and the record."""
+    lines, sleeps = [], []
+    code = killswitch_test.main(["--runtime-id", RT_ID, "--off-after", "0", *more], world.session, tmp_path,
+                                lines.append, sleeps.append, tmp_path / "l")
+    return code, lines, sleeps, json.loads(next(tmp_path.glob("*.json")).read_text())
+
+
+def test_the_confirming_run_waits_until_the_live_tool_has_forgotten_the_old_value(tmp_path):
+    code, _, sleeps, _ = kill_switch_run(FakeWorld(), tmp_path)
+    assert code == 0 and sleeps == [12], "the live tool keeps a value it has read for 10 s"
+
+
+def test_a_failed_call_is_a_run_with_that_reason_and_not_the_end_of_the_test(tmp_path):
+    code, _, _, record = kill_switch_run(FakeWorld(invoke_error="timeout"), tmp_path, "--max-runs", "2")
+    assert code == 1 and [run["reason"] for run in record["runs"]] == ["error:ReadTimeoutError"] * 2
+
+
+def flaky_switch(world, value, failures):
+    """The first `failures` writes of `value` get no answer."""
+    original, left = world.ssm, [None] * failures
+
+    def ssm():
+        client = original()
+        put = client.put_parameter
+
+        def put_parameter(**kw):
+            if kw["Value"] == value and left:
+                left.pop()
+                raise no_answer()
+            put(**kw)
+
+        client.put_parameter = put_parameter
+        return client
+
+    world.ssm = ssm
+    return world
+
+
+def test_switching_on_is_tried_again_after_a_lost_connection(tmp_path):
+    world = flaky_switch(FakeWorld(), "true", 2)
+    code, lines, sleeps, _ = kill_switch_run(world, tmp_path)
+    assert code == 0 and world.enabled and sleeps == [5, 5, 12] and "the agent is switched on again" in lines
+
+
+def test_an_agent_that_stays_off_is_said_out_loud(tmp_path):
+    world = flaky_switch(FakeWorld(), "true", 99)
+    code, lines, _, record = kill_switch_run(world, tmp_path)
+    assert code == 1 and not world.enabled and record["switch_on_code"] == 2
+    assert any("THE AGENT IS STILL OFF" in line for line in lines) and ACCOUNT not in "".join(lines)
+
+
+def test_a_second_ctrl_c_does_not_stop_the_switching_on():
+    world, presses = FakeWorld(), [KeyboardInterrupt()]
+    world.enabled = False
+    session, lines = flaky_switch(world, "true", 1).session(), []
+
+    def sleep(_):
+        if presses:
+            raise presses.pop()
+
+    assert killswitch_test.switch_on(session, lines.append, sleep) == 0 and world.enabled
+
+
+def test_without_off_there_is_nothing_to_measure_and_no_more_runs(tmp_path):
+    world = flaky_switch(FakeWorld(), "false", 99)
+    code, lines, _, record = kill_switch_run(world, tmp_path, "--max-runs", "500")
+    assert code == 1 and len(record["runs"]) < 500 and "confirmed_at" not in record["off"]
+    assert any("`off` failed" in line for line in lines) and world.enabled
 
 
 def test_killswitch_test_fails_when_nothing_is_refused(tmp_path):

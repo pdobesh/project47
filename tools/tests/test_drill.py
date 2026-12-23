@@ -66,6 +66,7 @@ class World:
 
     def __init__(self, during=lambda: None, body=None):
         self.during, self.body, self.payloads, self.sessions, self.stopped = during, body, [], [], []
+        self.enabled = "true"
 
     def __call__(self, profile):
         self.profile = profile
@@ -76,6 +77,12 @@ class World:
 
     def get_caller_identity(self):
         return {"Account": ACCOUNT}
+
+    def get_parameter(self, Name):
+        assert Name == "/rl/agent/enabled"
+        if isinstance(self.enabled, Exception):
+            raise self.enabled
+        return {"Parameter": {"Value": self.enabled}}
 
     def invoke_agent_runtime(self, **kw):
         self.payloads.append(json.loads(kw["payload"]))
@@ -303,6 +310,20 @@ def test_nothing_starts_while_a_drill_runs_or_when_that_cannot_be_seen(bench):
     assert bench.main("disk-full", run=missing) == 1 and "cannot look" in bench.lines[-1]
     assert bench.main(drill.FALSE_PAGE, pgrep=0) == 1, "a false page needs a healthy system"
     assert bench.started == [] and bench.files() == {}
+
+
+def test_nothing_starts_while_the_agent_is_switched_off(bench):
+    for enabled, reason in (("false", "switched off"), (AwsError(), "ThrottlingException")):
+        world = World()
+        world.enabled = enabled
+        assert bench.main("disk-full", world=world) == 1 and reason in bench.lines[-1]
+    assert bench.started == [] and bench.files() == {}
+
+
+@pytest.mark.parametrize("line", ["disk-full cleanup", "stopped early: disk-full cleanup", "cleanup ran"])
+def test_every_way_a_recovery_begins_is_seen(line):
+    assert re.match(drill.STEPS["cleanup"], line)
+    assert not re.match(drill.STEPS["cleanup"], "held 12 s before cleanup")
 
 
 @pytest.mark.parametrize(("command", "found"), [

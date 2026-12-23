@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """Measure the kill switch on the real path (PLAN.md B5, decision K1).
 
-    python tools/killswitch_test.py [--alert NodeFilesystemAlmostFull] [--off-after 20] [--max-runs 8]
+    python tools/killswitch_test.py --runtime-id rl_agent-<10 characters> [--off-after 20] [--max-runs 8]
 
 Owner only (profile `rl-operator`; the runs spend Bedrock tokens, and no node has to be on). It starts triage
 runs back to back (tools/triage.py). After --off-after seconds a second thread switches the agent off
 (tools/agent_switch.py, parameter /rl/agent/enabled) and records when the write was read back. The
 test ends at the first run whose answer carries the reason `agent_disabled` (a tool answered `agent
-disabled`). Then it switches on again and runs once more to confirm a normal answer. Switching on happens
-in `finally`: the test never leaves the agent off.
+disabled`). Then it switches on again, waits until the live tool has forgotten the old value, and runs once
+more to confirm a normal answer. Switching on happens in `finally`, with several attempts. If they all fail,
+the last lines say that the agent is still off.
 
 The resolution is one run length plus the live tool's cache of up to 10 seconds (K1): a run that started
 before the switch sees it at its next tool call. The record says so. `results/killswitch/<UTC>.json`
 holds times, run IDs and reasons, no account ID.
 
-Exit codes: 0 recorded and the agent answers normally after `on`, 1 no run was refused within --max-runs,
-or the confirming run was refused.
+A call that fails is a run with the reason `error:<code>`, so it does not take the times measured before it away.
+
+Exit codes: 0 recorded and the agent answers normally after `on`, 1 no run was refused within --max-runs, `off`
+or `on` failed, or the confirming run was refused or got no answer.
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ import kill_switch  # noqa: E402
 import triage  # noqa: E402
 
 PROFILE_NOTE = "resolution: one run length plus the live tool's cache of up to 10 s (K1)"
+ON_ATTEMPTS, ON_PAUSE_S = 5, 5
 
 
 def stamp(now=lambda: datetime.now(timezone.utc)) -> str:
@@ -56,8 +60,41 @@ def reason_of(response: dict) -> str | None:
 
 def run_once(call, alert: str, n: int) -> dict:
     started = stamp()
-    response = call({"mode": "triage", "alert": alert}, ac.new_run_id(f"killswitch-{n}"))
-    return {"run": n, "started_at": started, "ended_at": stamp(), "reason": reason_of(response)}
+    try:
+        reason = reason_of(call({"mode": "triage", "alert": alert}, ac.new_run_id(f"killswitch-{n}")))
+    except Exception as error:  # noqa: BLE001 - an AWS error is a result, anything else is a bug
+        code = str(error) if isinstance(error, ac.ToolError) else ac.aws_error(error)
+        if not code:
+            raise
+        reason = f"error:{code}"
+    return {"run": n, "started_at": started, "ended_at": stamp(), "reason": reason}
+
+
+def switch(action: str, session) -> int:
+    """kill_switch.switch without its output. It raises when the connection is lost; here that is code 2 too."""
+    try:
+        return kill_switch.switch(action, session, lambda *_: None)
+    except Exception as error:  # noqa: BLE001 - as above
+        if not ac.aws_error(error):
+            raise
+        return 2
+
+
+def switch_on(session, out, sleep) -> int:
+    """Switch the agent on, and say how that ended. A second Ctrl+C is one more reason to try again."""
+    code = 2
+    for attempt in range(ON_ATTEMPTS):
+        try:
+            if attempt:
+                sleep(ON_PAUSE_S)
+            code = switch("on", session)
+        except KeyboardInterrupt:
+            continue
+        if code == 0:
+            out("the agent is switched on again")
+            return 0
+    out(f"THE AGENT IS STILL OFF, `on` failed {ON_ATTEMPTS} times: run tools/agent_switch.py on, then status")
+    return code
 
 
 def main(argv=None, session_factory=ac.session_with_profile, results: Path | None = None, out=print,
@@ -77,7 +114,6 @@ def main(argv=None, session_factory=ac.session_with_profile, results: Path | Non
         return 1
     client = session.client("bedrock-agentcore", region_name=ac.REGION)
     call = lambda payload, run_id: triage.one_call(client, arn, payload, run_id, ledger=ledger)  # noqa: E731
-    quiet = lambda *_: None  # noqa: E731
 
     record: dict = {"alert": args.alert, "runs": [], "note": PROFILE_NOTE}
     off: dict = {}
@@ -88,8 +124,10 @@ def main(argv=None, session_factory=ac.session_with_profile, results: Path | Non
         if stop.wait(args.off_after):  # the runs ended first: never write `off` after the test is over
             return
         off["started_at"] = stamp()
-        off["code"] = kill_switch.switch("off", session, quiet)
-        off["confirmed_at"] = stamp()
+        code = switch("off", session)
+        if code == 0:
+            off["confirmed_at"] = stamp()
+        off["code"] = code
 
     thread = threading.Thread(target=switch_off, daemon=True)
     refused = None
@@ -102,10 +140,16 @@ def main(argv=None, session_factory=ac.session_with_profile, results: Path | Non
             if run["reason"] == "agent_disabled" and off.get("confirmed_at"):
                 refused = run
                 break
+            if off.get("code"):
+                out(f"`off` failed with code {off['code']}: there is nothing to measure")
+                break
     finally:
         stop.set()
-        thread.join(timeout=60)
-        record["switch_on_code"] = kill_switch.switch("on", session, quiet)
+        try:
+            thread.join(timeout=60)
+        finally:
+            record["switch_on_code"] = switch_on(session, out, sleep)
+    sleep(kill_switch.CACHE_SECONDS + 2)  # until then the live tool may still answer with the old value
     confirm = run_once(call, args.alert, len(record["runs"]) + 1)
     record["confirm_run"] = confirm
     record["off"] = off
@@ -122,6 +166,9 @@ def main(argv=None, session_factory=ac.session_with_profile, results: Path | Non
         return 1
     if confirm["reason"] == "agent_disabled" or record["switch_on_code"] != 0:
         out("the agent still refuses after `on`: check the parameter with tools/agent_switch.py status")
+        return 1
+    if str(confirm["reason"]).startswith("error:"):
+        out(f"the confirming run got no answer ({confirm['reason']}): the switch is on, call the agent once by hand")
         return 1
     out(f"off to first refused run: {record['off_confirmed_to_refusal_seconds']} s ({PROFILE_NOTE})")
     return 0
