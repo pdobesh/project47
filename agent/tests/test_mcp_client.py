@@ -344,6 +344,44 @@ def test_mask_leaves_longer_digit_runs_and_hashes_alone(text):
     assert mcp_client.mask(text) == text
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("instance i-0aaa1111bbbb2222c status Success", "instance <instance-id> status Success"),
+        ("`i-0aaa1111`, i-0bbb2222.", "`<instance-id>`, <instance-id>."),
+        ("assumed-role/lab-node/i-0aaa1111bbbb2222c is not authorized", "assumed-role/lab-node/<instance-id> is not authorized"),
+        ("profile node_disk on ip-10-0-1-23", "profile node_disk on <host-name>"),
+        ("on ip-10-0-1-23.eu-north-1.compute.internal.", "on <host-name>.eu-north-1.compute.internal."),
+        ("ip-172-31-255-4 kernel: Out of memory", "<host-name> kernel: Out of memory"),
+        ("/var/lib/kubelet/pods/11111111-2222-3333-4444-555555555555/volumes", "/var/lib/kubelet/pods/<request-id>/volumes"),
+    ],
+)
+def test_mask_hides_what_names_a_node(text, expected):
+    assert mcp_client.mask(text) == expected
+    assert mcp_client.mask(expected) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        evidence_id(RUNBOOK),
+        "f1292376d5c3bbbc783717d99685ec75fb00038f",  # a git SHA
+        "20261223T140557Z-NodeFilesystemAlmostFull",  # a run ID
+        "rl-triage-20261222T152519Z-info-b8959e59290a41899ecc6383709ce656",  # a session ID
+        "2026.12.23-6",  # a release
+        "amazon.nova-lite-v1:0",
+        "6.8.0-1018-aws",  # a kernel version
+        "project43-node",
+        "ami-0aaa1111bbbb2222c",
+        "i-0aaa1111b",  # neither 8 nor 17 digits
+        "zip-1-2-3-4",
+        "ip-10-0-1",
+    ],
+)
+def test_mask_leaves_what_a_record_is_used_for_alone(text):
+    assert mcp_client.mask(text) == text
+
+
 def test_save_writes_one_masked_file_per_kind_and_date(tmp_path):
     report = {"check": "A6 smoke test: x", "date": "2026-12-15", "passed": True}
     path = mcp_client.save(report, tmp_path)

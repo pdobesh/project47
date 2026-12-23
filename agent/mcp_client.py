@@ -75,6 +75,10 @@ _ACCOUNT = re.compile(r"(?<![0-9A-Za-z])\d{12}(?![0-9A-Za-z])")
 _GATEWAY_ID = re.compile(r"\b(rl-tools-[a-z]+)-[a-z0-9]{10}\b")
 _IPV4 = re.compile(r"(?<![0-9.])(?:\d{1,3}\.){3}\d{1,3}(?![0-9]|\.[0-9])")
 _REQUEST_ID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
+# Every evidence text of the live tool names its node: the instance ID (17 hex digits, 8 in an old one)
+# in the header, the host name in the first line of the output.
+_INSTANCE_ID = re.compile(r"(?<![0-9A-Za-z])i-(?:[0-9a-f]{17}|[0-9a-f]{8})(?![0-9A-Za-z])")
+_HOST_NAME = re.compile(r"(?<![0-9A-Za-z])ip(?:-\d{1,3}){4}(?![0-9A-Za-z])")
 
 
 class CheckFailed(Exception):
@@ -117,15 +121,18 @@ def tool_list_problem(names: list[str], target: str = TARGET) -> str | None:
 
 
 def mask(text: str) -> str:
-    """Text that may go into Git: no account ID, gateway suffix, request ID or IPv4 address, and redacted.
+    """Text that may go into Git: no account ID, gateway suffix, request ID, IPv4 address, EC2 instance ID
+    or EC2 host name, and redacted.
 
     Request IDs go first: the last group of one can be twelve digits, which the account rule would
-    take, leaving the rest of the ID in the text.
+    take, leaving the rest of the ID in the text. A host name keeps its domain, which holds only the region.
     """
     text = _REQUEST_ID.sub("<request-id>", text)
     text = _GATEWAY_ID.sub(r"\1-<suffix>", text)
     text = _ACCOUNT.sub("<account>", text)
     text = _IPV4.sub("<ip>", text)  # evidence quotes node addresses; no address goes into Git
+    text = _INSTANCE_ID.sub("<instance-id>", text)
+    text = _HOST_NAME.sub("<host-name>", text)  # ip-10-0-1-23 is the private address of the node
     return redact_text(text)
 
 
