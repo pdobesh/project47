@@ -102,6 +102,20 @@ run "each_gateway_delivers_application_logs_and_traces" {
     error_message = "The log destination is the gateway's own log group."
   }
 
+  # The field "body" is the whole request and response of a tool call, so evidence text (decision O2).
+  assert {
+    condition = (
+      try(contains(output.gateway_deliveries.live.deliveries.logs.record_fields, "body"), true) == false
+      && length(setsubtract(["resource_arn", "event_timestamp", "request_id", "trace_id"], output.gateway_deliveries.live.deliveries.logs.record_fields)) == 0
+    )
+    error_message = "The application log of the live gateway must leave out the message bodies and keep the mandatory fields and the request and trace IDs."
+  }
+
+  assert {
+    condition     = output.gateway_deliveries.cases.deliveries.logs.record_fields == null
+    error_message = "The cases gateway keeps every field: tools/policy_matrix.py reads the policy decisions from the body."
+  }
+
   assert {
     condition = alltrue(flatten([
       for kind in ["cases", "live"] : [
@@ -196,6 +210,19 @@ run "names_are_covered_by_the_apply_roles_grants" {
       ])
     ])
     error_message = "The apply role may not create the delivery destinations of a gateway."
+  }
+
+  # A delivery with its own list of fields is changed in place, on an ID the service made up.
+  assert {
+    condition = alltrue([
+      for kind in ["cases", "live"] : output.gateway_deliveries[kind].deliveries.logs.record_fields == null || anytrue([
+        for resource in flatten([
+          for s in jsondecode(file("../bootstrap/tests/golden/rl-apply.json")).inline_policies["rl-apply"].Statement :
+          flatten([s.Resource]) if contains(flatten([s.Action]), "logs:UpdateDeliveryConfiguration")
+        ]) : startswith("arn:aws:logs:eu-north-1:111122223333:delivery:x", split("*", resource)[0])
+      ])
+    ])
+    error_message = "The apply role may not change the fields of a delivery."
   }
 }
 

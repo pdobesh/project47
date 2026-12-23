@@ -2,10 +2,12 @@
 # X-Ray. Both are CloudWatch "vended" deliveries: a delivery source (the gateway), a delivery
 # destination and a delivery that pairs them.
 #
-# Policy decisions are not in the application log (AWS says so on its gateway metrics page); they are
-# in the spans of the traces (attribute aws.agentcore.policy.authorization_decision) and in the metrics
-# AllowDecisions and DenyDecisions, which need no delivery. The traces need Transaction Search, which
-# bootstrap/ switches on.
+# The field "body" of the application log holds the whole request and response of a tool call, so the
+# evidence text too, and the policy decision with its caller (docs/observations.md, B5). AWS can leave
+# out only the whole field. The live gateway leaves it out (var.log_bodies, decision O2), so its
+# decisions are read from the spans of the traces (attribute
+# aws.agentcore.policy.authorization_decision, in ENFORCE) and from the metrics AllowDecisions and
+# DenyDecisions, which need no delivery. The traces need Transaction Search, which bootstrap/ switches on.
 #
 # The resource policies that let the delivery service write are in bootstrap/ (observability.tf), so
 # rl-apply needs no PutResourcePolicy. They match these names:
@@ -20,6 +22,13 @@
 locals {
   deliveries = var.deliveries ? toset(["logs", "traces"]) : toset([])
   log_group  = "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/${var.name}"
+
+  # The default fields of this log without "body" (logs describe-configuration-templates, 2026-12-23).
+  # resource_arn and event_timestamp are mandatory; the request and trace IDs lead to the spans.
+  fields_without_body = [
+    "resource_arn", "event_timestamp", "account_id", "request_id", "trace_id", "span_id", "resource",
+    "attributes", "timeUnixNano", "severityNumber", "severityText", "traceId", "spanId",
+  ]
 }
 
 resource "aws_cloudwatch_log_group" "gateway" {
@@ -65,6 +74,7 @@ resource "aws_cloudwatch_log_delivery" "logs" {
 
   delivery_source_name     = aws_cloudwatch_log_delivery_source.this["logs"].name
   delivery_destination_arn = aws_cloudwatch_log_delivery_destination.logs[0].arn
+  record_fields            = var.log_bodies ? null : local.fields_without_body # null: every field
   tags                     = var.tags
 }
 

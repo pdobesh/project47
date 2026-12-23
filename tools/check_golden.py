@@ -140,6 +140,10 @@ CASES = [
     # implicitDeny for a gateway even under "Resource": "*", so it can prove nothing either way. The
     # service itself asks for it on a gateway (PutDeliverySource, CloudTrail 2026-12-17).
     # tools/tests/test_vended_log_grant.py pins the statement in the golden file instead.
+    # Step 13 (decision O2): the fields of the live gateway's log delivery are changed in place
+    ("rl-apply", "logs:UpdateDeliveryConfiguration", f"arn:aws:logs:{R}:{A}:delivery:a1B2c3D4e5F6g7H8", [], "allowed"),
+    ("rl-apply", "logs:UpdateDeliveryConfiguration", f"arn:aws:logs:{R}:{A}:delivery-source:other-logs", [], "implicitDeny"),
+    ("rl-plan", "logs:UpdateDeliveryConfiguration", f"arn:aws:logs:{R}:{A}:delivery:a1B2c3D4e5F6g7H8", [], "implicitDeny"),
     # Brief 7 (A0)
     ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", OWN, "allowed"),
     ("rl-agent", "s3:GetObjectVersion", f"{ZIP}/agent.zip", FOREIGN, "implicitDeny"),

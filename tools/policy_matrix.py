@@ -18,7 +18,9 @@ Observed: the response is what the caller got. The decision is read from the app
 gateway ("Policy evaluation completed", "Policy evaluation denied request"), not from a span (B5:
 in LOG_ONLY the span holds LOG_ONLY_ASYNC). The calls run one after another and the log events are
 matched to them in time order; a different number of events fails the run. Each event also names the
-caller (principal.entityId), which is checked against the row's principal.
+caller (principal.entityId), which is checked against the row's principal. Only the cases gateway logs these
+events: the live gateway's log leaves out the message bodies (PLAN.md, O2 and step 13). Its rows that
+reach a policy are those of rl-agent, which the Runtime's selfcheck runs, not this tool.
 
 The report is masked (agent.mcp_client.mask) and holds no evidence text, only the evidence ID. The calls
 are made as the profile; the gateways and the log are read as the profile `default` (claude-ro).

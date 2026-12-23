@@ -72,6 +72,10 @@ group has 7-day retention and is readable by the read-only user.
   seen (B7); `rl-triage` alone is one observation.
 - The application log is now a place where redacted evidence text is stored for 7 days; the
   retention stays at 7 days.
+- From the apply of step 13 of Brief 7 on (decided on 2026-12-23, decision O2), the log delivery of the live gateway
+  leaves out the field `body`, so no evidence of a real node reaches the log. AWS can leave out only the whole field (`logs
+  describe-configuration-templates`), so the decision and the caller go with it. In `ENFORCE` the spans still hold the
+  decision, but not the caller. The cases gateway keeps every field.
 
 ### Not seen yet
 

@@ -28,6 +28,7 @@ module "cases_gateway" {
   mcp_version       = var.mcp_version
   policy_engine     = { arn = aws_bedrockagentcore_policy_engine.tools.policy_engine_arn, mode = var.cases_policy_mode }
   deliveries        = var.gateway_deliveries
+  log_bodies        = true # recorded cases, public in this repository; tools/policy_matrix.py reads the decisions
   tags              = local.tags
 }
 
@@ -46,6 +47,7 @@ module "live_gateway" {
   mcp_version       = var.mcp_version
   policy_engine     = { arn = aws_bedrockagentcore_policy_engine.tools.policy_engine_arn, mode = "ENFORCE" }
   deliveries        = var.gateway_deliveries
+  log_bodies        = false # the evidence of a real node stays out of the log (decision O2)
   tags              = local.tags
 }
 
