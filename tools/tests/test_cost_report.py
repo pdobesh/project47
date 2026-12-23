@@ -242,7 +242,8 @@ def test_the_rollback_and_the_kill_switch_time_come_from_their_records(lab):
     rollback = rollback_test.build_record(
         SimpleNamespace(from_version="4", to_version="3", pr=1), {"merged_at": "2026-12-23T14:00:00Z"},
         {"run_id": "1", "approved_at": "2026-12-23T14:04:20Z", "apply_started_at": "2026-12-23T14:04:31Z"},
-        {"first_old_version_at": "2026-12-23T14:05:12Z", "probes": 9})
+        {"first_old_version_at": "2026-12-23T14:05:12Z", "previous_answer_at": "2026-12-23T14:05:05Z", "probes": 9,
+         "failed_probes": 0})
     for path, data in {
         "rollback/20261223T140000Z.json": rollback,
         "killswitch/20261223T120000Z.json": {"runs": [{}, {}], "off_confirmed_to_refusal_seconds": 14},
