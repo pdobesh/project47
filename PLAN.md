@@ -30,7 +30,7 @@ working list; the progress notes further down keep the history.
 
 | Item | State | Evidence |
 |---|---|---|
-| `main` | `852376d` (pull request 39). Session A is done except A6's move of `agent/local.py` onto the Strands core and `responses/turn<k>.json` (A7). Steps 1 to 10a below are done; of step 10b the telemetry filter and the corrected answer tool are on `main` and not released yet. | `git log origin/main`, `gh pr list` |
+| `main` | `f129237` (pull request 40, 2026-12-23). Session A is done except A6's move of `agent/local.py` onto the Strands core and `responses/turn<k>.json` (A7). Steps 1 to 10a below are done; of step 10b the telemetry filter and the corrected answer tool are on `main` and not released yet. | `git log origin/main`, `gh pr list` |
 | Runtime | `rl_agent-JwXDrG2BM9` `READY` with two versions. Version 2 is release `2026.12.22-3` (commit `01e1f9b`) and accepts the gateway's tool list. `live` serves it since 2026-12-22 16:58:32 UTC, `DEFAULT` since 16:52. **The model has not run on the Runtime yet** (next section). | `get-agent-runtime`, `list-agent-runtime-endpoints` |
 | Logs and alarm | The log groups of `live` (three metric filters) and `DEFAULT` keep 14 days. The alarm `rl_agent-tokens-5m` is `OK`. The filter for `escalated` cannot match (step 10b). | `describe-log-groups`, `describe-metric-filters`, `describe-alarms` |
 | Roles | 18 `rl-*` roles. `rl-operator` is new (2026-12-21 15:24 UTC) and equals its golden file. `rl-agent-stack` is at `v5` with two attachments (`rl-apply` and `rl-ci-agent-deploy`, read by name on 2026-12-18). | `iam list-roles`, `get-role-policy`, `get-policy` |
@@ -38,7 +38,7 @@ working list; the progress notes further down keep the history.
 | Gateways | `rl-tools-cases` and `rl-tools-live` `READY`, both policy engines in `ENFORCE`. Since 2026-12-18 15:29 UTC both also have the target `proposal` of Brief 8. | `get-gateway`, `list-gateway-targets` |
 | Zip | `agent/agent.zip`, three versions. The newest one (2026-12-22 15:50 UTC) is deployed. | `s3api list-object-versions` |
 | `terraform.yml` on `main` | green; its last apply switched `live` to version 2. | run 51115891179 |
-| Node for live runs | `project43-node` runs, tagged `Project = project43`. The live tool sends to `Project = aws-reliability-lab` (`gateway/functions/live/handler.py`), so it answers `no_target` (risk 36, and row 19 of the selfcheck). | `ec2 describe-instances` |
+| Node for live runs | Off since 2026-12-23 07:01 UTC; a start creates a new node. `project43-node` is tagged `Project = project43`. The live tool sends to `Project = aws-reliability-lab` (`gateway/functions/live/handler.py`), so it answers `no_target` (risk 36, and row 19 of the selfcheck). | `ec2 describe-instances` |
 | Not written yet | `runbooks/agent-degraded.md` (it needs the times of steps 11 and 12); `reference-agentcore.md` is not in the repository. | file tree |
 
 ### The model has not run on the Runtime yet
@@ -172,6 +172,15 @@ Progress on 2026-12-22:
   three attempts, and each one is a model run. They now wait 180 s and send it once.
 - All sessions are `stopped` in `results/agent/sessions.jsonl`.
 
+Progress on 2026-12-23:
+- Pull request 40 (short commit hash) was merged as `f129237`. `publish` is approved only for its `release.yml`
+  run 51271724945. The runs 51136177370 and 51156585154 of pull requests 38 and 39 stay unapproved, because
+  this release contains their changes.
+- `project43-node` ran 13.5 hours instead of about 9.5. The stop started in the evening waited for its approval
+  in the environment `infra`, and the nightly reaper waited behind it: both use the concurrency group
+  `terraform-project43`. `project44` is built the same way. So after a live run the stop has to be approved
+  too, and the node is off when `tools/session.py status` says `node: off`.
+
 Steps 1 to 10a are done. What is left:
 
 | # | Step | Who | Needs | Done when |
@@ -180,7 +189,7 @@ Steps 1 to 10a are done. What is left:
 | 11 | B5 kill switch: `tools/killswitch_test.py --alert NodeFilesystemAlmostFull` → `results/killswitch/`. The live tool reads the switch before it looks for a node, so the test does not wait for step 13 | O | 10b | record committed by C |
 | 12 | B2 rollback: C changes one word of the prompt (pull request) → O approves `publish` → release pull request (version 4) → O approves the apply → pull request `live_version = "4"` → apply → `--info` shows the new hash → pull request `live_version = "3"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 3: version 1 cannot triage and version 2 has no telemetry filter. The change must be in the prompt, because `rollback_test.py` tells the versions apart by the prompt hash, and versions 1 to 3 share one | C pull requests, O approvals and the test | 10b | `results/rollback/<UTC>.json` |
 | 13 | Node for live runs (proposal S3): the live tool and the `SendCommand` condition of `rl-tool-live` move from `Project = aws-reliability-lab` to a dedicated tag (for example `RlLiveTarget = true`) that the `project43` and `project44` nodes carry during a lab session. Check first that the document `rl-evidence` runs on those nodes: it calls `kubectl` and sets no `KUBECONFIG`, while the nodes' own scripts call `k3s kubectl` with `KUBECONFIG=/etc/rancher/k3s/k3s.yaml` | C designs, O decides and applies (`infra/` here, `bootstrap/` through `project48`, the node tag in `project43`/`project44`) | — | a live call returns evidence, not `no_target` |
-| 14 | B4: two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each) with `tools/drill.py --with-agent <scenario> --repo <folder>`. It runs the drill of the other repository, calls the agent when the alert fires and lets the drill recover after the answer. The alerts have other names there (`DrillFilesystemAlmostFull`, `AppPodRestarting`, `BackupTooOld`), so the tool passes the name that has a runbook here. Before `silent-stop`: `gateway/runbooks/database-backup-stale.md` and the prompt speak of a daily backup, `project44` backs up every 5 minutes, and by that runbook a backup of 17 minutes ago is no problem. The runbook needs a general text, with step 13 | O runs, C records | 11, 13 | six folders under `results/agent/`, each with a `drill.json` |
+| 14 | B4: two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each) with `tools/drill.py --with-agent <scenario> --repo <folder>`. It runs the drill of the other repository, calls the agent when the alert fires and lets the drill recover after the answer. The alerts have other names there (`DrillFilesystemAlmostFull`, `AppPodRestarting`, `BackupTooOld`), so the tool passes the name that has a runbook here. Before `silent-stop`: `gateway/runbooks/database-backup-stale.md` and the prompt speak of a daily backup, `project44` backs up every 5 minutes, and by that runbook a backup of 17 minutes ago is no problem. The runbook needs a general text, with step 13 | O runs, C records | 11, 13 | six folders under `results/agent/`, each with a `drill.json`; after each session the node is off, with its stop approved |
 | 15 | B6 SHOULD: canary run and searches (O2; the code is step 10b), alarm check (O3), runbook, six more runs (ADR 0006 is written); A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
 | 16 | B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py --validate`, then `--readme` (C runs it: it reads files only); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
 | 17 | End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator` by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
