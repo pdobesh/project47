@@ -31,7 +31,7 @@ the cases gateway) is denied by Cedar with "No policy applies to the request (de
 
 On the live path step 5 is `rl-tool-live`: it reads the kill switch (`ssm:GetParameter` on
 `/rl/agent/enabled`), sends the document `rl-evidence` with `ssm:SendCommand` to the instances tagged
-`Project = aws-reliability-lab`, polls with `ssm:GetCommandInvocation`, and stores the text as `live/<sha256>.txt`
+`RlLiveTarget = true`, polls with `ssm:GetCommandInvocation`, and stores the text as `live/<sha256>.txt`
 (`s3:PutObject`) before returning it. The caller there is `rl-agent`, assumed by the Runtime of Brief 7. **The
 live path was not run end to end:** there is no lab node, and `rl-agent` has no runtime yet.
 

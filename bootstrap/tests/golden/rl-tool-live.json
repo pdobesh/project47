@@ -21,7 +21,7 @@
           "Action": "ssm:SendCommand",
           "Condition": {
             "StringEquals": {
-              "ssm:resourceTag/Project": "aws-reliability-lab"
+              "ssm:resourceTag/RlLiveTarget": "true"
             }
           },
           "Effect": "Allow",

@@ -11,7 +11,8 @@ within 10 seconds; an error is never kept, so the next call reads again.
 
   get_evidence  source exactly "live", profile one of the five, pod optional (decision S5). Sends the
                 Command document rl-evidence (decision X1) with SSM Run Command to the instances
-                tagged Project = aws-reliability-lab, the only ones the role may reach (decision L1).
+                tagged RlLiveTarget = true, the only ones the role may reach (decision L1; the tag
+                is step 13 of PLAN.md): the k3s nodes of project43 and project44.
                 SSM is asynchronous, so the function then polls ListCommandInvocations:
                   no invocation 5 seconds after the send (TARGET_SECONDS)   no_target
                   an invocation not finished 20 seconds after the send     timeout
@@ -49,7 +50,7 @@ TARGET = "live"
 KILL_SWITCH = "/rl/agent/enabled"
 KILL_SWITCH_SECONDS = 10.0
 DOCUMENT = "rl-evidence"
-LAB_TAG = ("Project", "aws-reliability-lab")  # the tag in rl-tool-live's SendCommand condition
+LIVE_TAG = ("RlLiveTarget", "true")  # the tag in rl-tool-live's SendCommand condition
 TARGET_SECONDS = 5.0
 POLL_SECONDS = 20.0
 POLL_INTERVAL = 1.0
@@ -106,7 +107,7 @@ def _get_evidence(arguments: dict[str, str], context: object, log: dict) -> str:
     start = _clock()
     command = _aws(log, "ssm_error", lambda: ssm.send_command(
         DocumentName=DOCUMENT,
-        Targets=[{"Key": f"tag:{LAB_TAG[0]}", "Values": [LAB_TAG[1]]}],
+        Targets=[{"Key": f"tag:{LIVE_TAG[0]}", "Values": [LIVE_TAG[1]]}],
         Parameters=parameters,
         Comment=f"rl-tool-live {arguments['profile']}",
     ))
