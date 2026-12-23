@@ -90,6 +90,12 @@ variable "deliveries" {
   default     = false
 }
 
+variable "log_bodies" {
+  description = "Keep the whole requests and responses of the tool calls in the application log (field body). Off for live evidence (decision O2). Turning it back on for a delivery that exists needs the full field list in deliveries.tf: null keeps what is deployed."
+  type        = bool
+  default     = false
+}
+
 variable "log_retention_days" {
   description = "Retention of the function's log group and of the gateway's log group."
   type        = number

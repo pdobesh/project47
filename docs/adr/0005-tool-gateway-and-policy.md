@@ -40,7 +40,10 @@ account in `eu-north-1` between 2026-12-15 and 2026-12-18.
    The owner writes it (`tools/kill_switch.py`, as `rl-apply`); the identity proof shows that `rl-agent` and
    `rl-triage` cannot.
 6. **Decisions are read from the application log and from spans.** Both gateways deliver `APPLICATION_LOGS` and
-   `TRACES`; account-wide Transaction Search is in ADR 0003.
+   `TRACES`; account-wide Transaction Search is in ADR 0003. Decided on
+   2026-12-23, in force from the apply of step 13 of Brief 7: the application log of the live gateway leaves out the
+   message bodies, because they hold evidence text. The decision and its caller are in the same field, so for that
+   gateway the decision is then read from the spans only.
 7. **Every IAM role is in `bootstrap/`** with one inline policy and a golden file (ADR 0003 for the roles of
    Session B). The identity proof reads the deployed policies and asks Access Analyzer.
 

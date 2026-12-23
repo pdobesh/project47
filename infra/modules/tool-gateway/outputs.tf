@@ -54,7 +54,11 @@ output "deliveries" {
       }
     }
     deliveries = {
-      logs   = { source = aws_cloudwatch_log_delivery.logs[0].delivery_source_name, tags = aws_cloudwatch_log_delivery.logs[0].tags }
+      logs = {
+        source        = aws_cloudwatch_log_delivery.logs[0].delivery_source_name
+        record_fields = var.log_bodies ? null : aws_cloudwatch_log_delivery.logs[0].record_fields
+        tags          = aws_cloudwatch_log_delivery.logs[0].tags
+      }
       traces = { source = aws_cloudwatch_log_delivery.traces[0].delivery_source_name, tags = aws_cloudwatch_log_delivery.traces[0].tags }
     }
   } : null
