@@ -173,9 +173,13 @@ Progress on 2026-12-22:
 - All sessions are `stopped` in `results/agent/sessions.jsonl`.
 
 Progress on 2026-12-23:
-- Pull request 40 (short commit hash) was merged as `f129237`. `publish` is approved only for its `release.yml`
-  run 51271724945. The runs 51136177370 and 51156585154 of pull requests 38 and 39 stay unapproved, because
-  this release contains their changes.
+- Pull request 40 (short commit hash) was merged as `f129237`. The owner approved `publish` of its `release.yml`
+  run 51271724945: release `2026.12.23-6`, which becomes version 3. The runs 51136177370 and 51156585154 of
+  pull requests 38 and 39 stay unapproved, because this release contains their changes.
+- The owner denied Claude the five other tools for the live agent in `.claude/settings.json`, and `CLAUDE.md`
+  names them owner-only.
+- The mask of the run records does not know EC2 instance IDs and node names such as `ip-10-0-1-23`. An answer
+  that quotes one would go to Git. The rule comes with step 12, before the runs of step 14.
 - `project43-node` ran 13.5 hours instead of about 9.5. The stop started in the evening waited for its approval
   in the environment `infra`, and the nightly reaper waited behind it: both use the concurrency group
   `terraform-project43`. `project44` is built the same way. So after a live run the stop has to be approved
@@ -187,17 +191,15 @@ Steps 1 to 10a are done. What is left:
 |---|---|---|---|---|
 | 10b | Telemetry filter (O1 to O3), then the first model run: pull request with `agent/telemetry.py` → merge, O approves `publish` → C opens the release pull request → merge, O approves the apply (version 3 exists, `live` stays on 2) → pull request `live_version = "3"`, together with the corrected filter for `escalated` (`{ $.escalated IS TRUE }`: the deployed pattern compares with the text `true` and matches no JSON boolean; checked with `logs test-metric-filter` on 2026-12-22) → merge, O approves the apply → O runs one `tools/triage.py --alert NodeFilesystemAlmostFull` → C searches the Runtime log group, `aws/spans` and the gateway logs | O approvals and the call, C pull requests and searches | 10a | `live` → version 3, and the `reason` of the run is not `gateway_error`; no prompt, evidence or answer in logs and spans; the spans carry the release, the prompt hash and the session; the three metrics have data |
 | 11 | B5 kill switch: `tools/killswitch_test.py --alert NodeFilesystemAlmostFull` → `results/killswitch/`. The live tool reads the switch before it looks for a node, so the test does not wait for step 13 | O | 10b | record committed by C |
-| 12 | B2 rollback: C changes one word of the prompt (pull request) → O approves `publish` → release pull request (version 4) → O approves the apply → pull request `live_version = "4"` → apply → `--info` shows the new hash → pull request `live_version = "3"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 3: version 1 cannot triage and version 2 has no telemetry filter. The change must be in the prompt, because `rollback_test.py` tells the versions apart by the prompt hash, and versions 1 to 3 share one | C pull requests, O approvals and the test | 10b | `results/rollback/<UTC>.json` |
+| 12 | B2 rollback: C changes one word of the prompt and adds the missing mask to `agent/mcp_client.py` (pull request) → O approves `publish` → release pull request (version 4) → O approves the apply → pull request `live_version = "4"` → apply → `--info` shows the new hash → pull request `live_version = "3"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 3: version 1 cannot triage and version 2 has no telemetry filter. The change must be in the prompt, because `rollback_test.py` tells the versions apart by the prompt hash, and versions 1 to 3 share one | C pull requests, O approvals and the test | 10b | `results/rollback/<UTC>.json` |
 | 13 | Node for live runs (proposal S3): the live tool and the `SendCommand` condition of `rl-tool-live` move from `Project = aws-reliability-lab` to a dedicated tag (for example `RlLiveTarget = true`) that the `project43` and `project44` nodes carry during a lab session. Check first that the document `rl-evidence` runs on those nodes: it calls `kubectl` and sets no `KUBECONFIG`, while the nodes' own scripts call `k3s kubectl` with `KUBECONFIG=/etc/rancher/k3s/k3s.yaml` | C designs, O decides and applies (`infra/` here, `bootstrap/` through `project48`, the node tag in `project43`/`project44`) | — | a live call returns evidence, not `no_target` |
 | 14 | B4: two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each) with `tools/drill.py --with-agent <scenario> --repo <folder>`. It runs the drill of the other repository, calls the agent when the alert fires and lets the drill recover after the answer. The alerts have other names there (`DrillFilesystemAlmostFull`, `AppPodRestarting`, `BackupTooOld`), so the tool passes the name that has a runbook here. Before `silent-stop`: `gateway/runbooks/database-backup-stale.md` and the prompt speak of a daily backup, `project44` backs up every 5 minutes, and by that runbook a backup of 17 minutes ago is no problem. The runbook needs a general text, with step 13 | O runs, C records | 11, 13 | six folders under `results/agent/`, each with a `drill.json`; after each session the node is off, with its stop approved |
 | 15 | B6 SHOULD: canary run and searches (O2; the code is step 10b), alarm check (O3), runbook, six more runs (ADR 0006 is written); A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
 | 16 | B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py --validate`, then `--readme` (C runs it: it reads files only); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
 | 17 | End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator` by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
 
-Small open items: archive `project46`; deny `drill.py`, `killswitch_test.py`,
-`rollback_test.py`, `stop_sessions.py` and `kill_switch.py` in `.claude/settings.json` and name them owner-only in
-`CLAUDE.md` (the owner edits both); a lifecycle rule for `project47/plans/`; narrow the `main` trust
-of `rl-ci-agent-plan` to `terraform.yml`; check the credit and the Bedrock budget e-mail.
+Small open items: archive `project46`; a lifecycle rule for `project47/plans/`; narrow the `main` trust of
+`rl-ci-agent-plan` to `terraform.yml`; check the credit and the Bedrock budget e-mail.
 
 ---
 
