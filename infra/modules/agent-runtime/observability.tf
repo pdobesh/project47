@@ -5,10 +5,11 @@
 
 locals {
   # The one JSON line per run that agent/telemetry.py writes (Session B): tokens_total, tool_errors, escalated.
+  # `= true` compares with the text "true" and matches no JSON boolean; `IS TRUE` does (logs test-metric-filter).
   metrics = {
     tokens_total = { pattern = "{ $.tokens_total = * }", value = "$.tokens_total", unit = "Count" }
     tool_errors  = { pattern = "{ $.tool_errors = * }", value = "$.tool_errors", unit = "Count" }
-    escalated    = { pattern = "{ $.escalated = true }", value = "1", unit = "Count" }
+    escalated    = { pattern = "{ $.escalated IS TRUE }", value = "1", unit = "Count" }
   }
   metric_namespace = "RL/Agent"
 }
