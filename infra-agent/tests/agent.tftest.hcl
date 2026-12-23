@@ -167,6 +167,15 @@ run "observability_follows_the_roles_patterns" {
   }
 
   assert {
+    condition = jsonencode({ for key, f in output.settings.metric_filters : key => f.pattern }) == jsonencode({
+      escalated    = "{ $.escalated IS TRUE }"
+      tokens_total = "{ $.tokens_total = * }"
+      tool_errors  = "{ $.tool_errors = * }"
+    })
+    error_message = "Each filter matches the agent's JSON line: escalated is a boolean there, and `= true` matches only the text."
+  }
+
+  assert {
     condition     = output.settings.alarm.name == "rl_agent-tokens-5m" && output.settings.alarm.period == 300 && output.settings.alarm.metric == "tokens_total" && output.settings.alarm.namespace == "RL/Agent"
     error_message = "One alarm on the token sum per five minutes, named by the pattern rl_agent-* (decision O3)."
   }

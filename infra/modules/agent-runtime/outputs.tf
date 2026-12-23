@@ -47,6 +47,7 @@ output "settings" {
     metric_filters = {
       for key, filter in aws_cloudwatch_log_metric_filter.this : key => {
         name      = filter.name
+        pattern   = filter.pattern
         namespace = one(filter.metric_transformation).namespace
         dimension = one(filter.metric_transformation).dimensions
       }
