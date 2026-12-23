@@ -42,8 +42,8 @@ TAGGED = ctx(**{"aws:RequestTag/Project": "aws-reliability-lab", "aws:RequestedR
 OWN = ctx(**{"s3:ResourceAccount": A})  # the bucket belongs to this account
 FOREIGN = ctx(**{"s3:ResourceAccount": "444455556666"})  # a bucket of the same name in another account
 IN_REGION = ctx(**{"aws:RequestedRegion": R})
-LAB_INSTANCE = ctx(**{"ssm:resourceTag/Project": "aws-reliability-lab"})
-OTHER_INSTANCE = ctx(**{"ssm:resourceTag/Project": "something-else"})
+LAB_INSTANCE = ctx(**{"ssm:resourceTag/RlLiveTarget": "true"})
+OTHER_INSTANCE = ctx(**{"ssm:resourceTag/Project": "aws-reliability-lab"})  # the tag Brief 8 sends to is not enough
 INSTANCE = f"arn:aws:ec2:{R}:{A}:instance/i-0123456789abcdef0"
 
 

@@ -348,8 +348,9 @@ run "dangerous_actions_stay_where_they_belong" {
     error_message = "ssm:SendCommand belongs to rl-tool-live only."
   }
 
-  # And only the evidence document, only on instances tagged as the lab's. SendCommand authorizes the
-  # document and each target instance; a tag condition on the document statement would never match.
+  # And only the evidence document, only on the nodes that take part in live triage. SendCommand
+  # authorizes the document and each target instance; a tag condition on the document statement would
+  # never match.
   assert {
     condition = alltrue(flatten([
       for name, policy in merge(output.role_documents["rl-tool-live"].inline_policies, output.role_documents["rl-tool-live"].managed_policies) : [
@@ -357,11 +358,11 @@ run "dangerous_actions_stay_where_they_belong" {
         toset(flatten([try(s.Action, [])])) == toset(["ssm:SendCommand"]) && (
           (jsonencode(flatten([s.Resource])) == jsonencode(["arn:aws:ssm:eu-north-1:111122223333:document/rl-evidence"]) && try(s.Condition, null) == null)
           || (jsonencode(flatten([s.Resource])) == jsonencode(["arn:aws:ec2:eu-north-1:111122223333:instance/*"])
-          && jsonencode(s.Condition) == jsonencode({ StringEquals = { "ssm:resourceTag/Project" = "aws-reliability-lab" } }))
+          && jsonencode(s.Condition) == jsonencode({ StringEquals = { "ssm:resourceTag/RlLiveTarget" = "true" } }))
         ) if contains(flatten([try(s.Action, [])]), "ssm:SendCommand")
       ]
     ]))
-    error_message = "rl-tool-live may send the document rl-evidence and nothing else, to instances tagged Project = aws-reliability-lab only."
+    error_message = "rl-tool-live may send the document rl-evidence and nothing else, to instances tagged RlLiveTarget = true only."
   }
 
   # Writes under live/ in the evidence bucket come from the live tool only; it may write nowhere else.

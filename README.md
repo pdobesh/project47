@@ -61,7 +61,7 @@ in `LOG_ONLY`, and creates the live gateway in `ENFORCE`. The plan's status line
 | `rl-triage` | the owner's read-only user | invoke Nova Lite; invoke the cases gateway, nothing else |
 | `rl-tool-cases` | Lambda | read `cases/*` in the evidence bucket |
 | `rl-gateway-cases` | AgentCore, for its own gateway only | invoke `rl-tool-cases`, ask the policy engine |
-| `rl-tool-live` | Lambda | read the kill switch; send the document `rl-evidence` to instances tagged `Project = aws-reliability-lab` and read its result; write `live/*` in the evidence bucket |
+| `rl-tool-live` | Lambda | read the kill switch; send the document `rl-evidence` to instances tagged `RlLiveTarget = true` and read its result; write `live/*` in the evidence bucket |
 | `rl-gateway-live` | AgentCore, for its own gateway only | invoke `rl-tool-live`, ask the policy engine |
 | `rl-agent` | AgentCore Runtime, for the runtime `rl_agent-*` only (Brief 7) | invoke Nova Lite; invoke both gateways; its own logs, trace segments and metrics in the namespace `bedrock-agentcore` |
 
@@ -159,7 +159,7 @@ X3). Each is replaced by swapping files, not code.
 | Four runbooks | the runbooks of Briefs 3 and 4 | `gateway/runbooks/`; `--runbooks` and `--base-url` |
 | Recorded evidence | the evidence of Briefs 3 and 4 | `cases/` (synthetic, ADR 0002), uploaded as `cases/<cNNN>/` |
 | SSM document `rl-evidence` (X1) | the document of Brief 3 | `infra/documents/rl-evidence.yaml`: the five profiles, read-only commands |
-| A lab node tagged `Project = aws-reliability-lab` (X3) | the node of Briefs 1 to 3 | none: the live tool answers `no_target`. Its success path is tested with a stubbed SSM only and has **not been run live**. |
+| A lab node tagged `RlLiveTarget = true` (X3) | the nodes of Briefs 3 and 4 | none yet: the live tool answers `no_target`. Its success path is tested with a stubbed SSM only and has **not been run live**. |
 
 ## Checks with the read-only profile (local)
 

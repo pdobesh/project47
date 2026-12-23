@@ -4,6 +4,7 @@ AWS, no network, no boto3, no waiting (Phase B2, decisions K1 and L1)."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +14,7 @@ from gateway.functions.live import handler
 from rl_common.errors import is_error
 from rl_common.evidence import evidence_id
 
+ROOT = Path(__file__).resolve().parents[2]
 ACCOUNT = "111122223333"
 BUCKET = f"rl-evidence-{ACCOUNT}-eu-north-1"
 FUNCTION_ARN = f"arn:aws:lambda:eu-north-1:{ACCOUNT}:function:rl-tool-live"
@@ -146,9 +148,7 @@ def s3(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def runbooks(monkeypatch, tmp_path):
-    from pathlib import Path
-
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "tools"))
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
     import build_runbook_map
 
     path = tmp_path / "runbook_map.json"
@@ -180,7 +180,7 @@ def test_evidence_is_sent_by_tag_polled_read_and_stored_under_its_id(ssm, s3, cl
     assert body["text"].startswith("instance i-0aaa1111bbbb2222c status Success\nprofile node_disk on i-0aaa1111bbbb2222c\n")
     assert ssm.sent == [{
         "DocumentName": "rl-evidence",
-        "Targets": [{"Key": "tag:Project", "Values": ["aws-reliability-lab"]}],
+        "Targets": [{"Key": "tag:RlLiveTarget", "Values": ["true"]}],
         "Parameters": {"profile": ["node_disk"]},
         "Comment": "rl-tool-live node_disk",
     }]
@@ -192,6 +192,16 @@ def test_evidence_is_sent_by_tag_polled_read_and_stored_under_its_id(ssm, s3, cl
         "ExpectedBucketOwner": ACCOUNT,
     }]
     assert clock.slept == handler.POLL_INTERVAL  # one wait: InProgress, then Success
+
+
+def test_the_tag_is_the_one_the_role_may_send_to():
+    # A different tag in the policy would show only as `unavailable` (AccessDenied) in a live call.
+    golden = json.loads((ROOT / "bootstrap" / "tests" / "golden" / "rl-tool-live.json").read_text(encoding="utf-8"))
+    statements = golden["inline_policies"]["rl-tool-live"]["Statement"]
+    key, value = handler.LIVE_TAG
+    assert [s["Condition"] for s in statements if s["Action"] == "ssm:SendCommand" and "Condition" in s] == [
+        {"StringEquals": {f"ssm:resourceTag/{key}": value}}
+    ]
 
 
 def test_a_valid_pod_is_passed_to_the_document(ssm, s3):
@@ -288,7 +298,7 @@ def test_the_switch_is_read_before_the_tool_or_any_argument(ssm, s3):
 # --- SSM is asynchronous: no target, timeout (L1) --------------------------------------------------
 
 
-def test_no_instance_with_the_lab_tag_is_no_target_after_five_seconds(ssm, s3, clock):
+def test_no_instance_with_the_live_tag_is_no_target_after_five_seconds(ssm, s3, clock):
     ssm.instances = {}
     assert evidence() == {"error": "no_target", "retryable": True}
     assert handler.TARGET_SECONDS <= clock.slept < handler.TARGET_SECONDS + handler.POLL_INTERVAL

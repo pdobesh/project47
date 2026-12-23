@@ -3,7 +3,7 @@
 # tool-gateway, whose function reads the switch and sends the document.
 #
 # rl-apply may manage exactly these two names; rl-tool-live may read the switch and send the document
-# to instances tagged Project = aws-reliability-lab (bootstrap/policies/).
+# to instances tagged RlLiveTarget = true (bootstrap/policies/).
 
 # The switch: "true" lets the live tool work, anything else stops it within 10 seconds. The owner
 # flips it with tools/kill_switch.py; Terraform sets it once and never resets it, so an apply cannot
