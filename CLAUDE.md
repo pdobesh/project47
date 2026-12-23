@@ -64,8 +64,9 @@ This repository is **public**. Every commit on every branch is published and sta
   uses it for checks and for `terraform plan -lock=false` of `bootstrap/`, and `rl-plan` (once it
   exists) for `infra/`. The owner's identity for every write is `tf-admin`.
 - Owner-only, never Claude: `terraform apply`, `tools/apply.py`, `tools/probe_ai.py`, the profiles
-  `tf-admin`, `rl-apply` and `rl-operator`, `tools/triage.py` and `tools/agent_switch.py` against
-  the live endpoint, changes to `~/.aws/config`, the AWS console. On GitHub: approving a deployment
+  `tf-admin`, `rl-apply` and `rl-operator`, the tools for the live agent (`tools/triage.py`,
+  `agent_switch.py`, `drill.py`, `killswitch_test.py`, `rollback_test.py`, `stop_sessions.py` and
+  `kill_switch.py`), changes to `~/.aws/config`, the AWS console. On GitHub: approving a deployment
   in the environment `prod`, secrets, variables, environments, rulesets and repository settings.
   `.claude/settings.json` denies these commands.
 - Claude never reads `~/.aws/credentials`, never prints a key or an `AWS_*` credential variable and
