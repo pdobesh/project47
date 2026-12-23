@@ -3,20 +3,25 @@
 
     python tools/rollback_test.py --pr 23 --from-version 2 --to-version 1 --old-prompt-hash <64 hex>
 
-Run it right after the rollback pull request (`live_version = "<old>"`) is merged, as the owner (profile
+Start it when the rollback pull request (`live_version = "<old>"`) is merged and its apply waits for the approval,
+then approve: it has to be probing when `live` switches. Run it as the owner (profile
 `rl-operator`; it calls the live endpoint) with a `gh` login that may read this repository's Actions.
 
 1. It finds the run of `terraform.yml` on the merge commit (GitHub API).
 2. It calls `{"mode": "info"}` on the endpoint `live` every 2 seconds, each time in a new session that
    it stops again (tools/triage.py does that), until an answer carries the old prompt hash. The first
-   such answer is `first_old_version_at`. `info` makes no model call.
+   such answer is `first_old_version_at`. `info` makes no model call. A probe that fails is counted, and the
+   next one follows.
 3. From the API it takes `merged_at`, the start of the apply job (`approved_at`: the job starts when the
-   owner approves) and the start of the `terraform apply` step (`apply_started_at`).
+   owner approves) and the start of the `terraform apply` step (`apply_started_at`). It asks for five
+   minutes, because GitHub may list a step late and the measurement cannot be repeated cheaply.
 
 The number of the brief is `first_old_version_at - apply_started_at` (`rollback_seconds`); the record also
 holds merge to old version (`merge_to_old_version_seconds`), which is what an operator waits for. The runner
-and the laptop are both NTP-synchronised, so the number is accurate to about a second. The record is
-`results/rollback/<UTC>.json`; it holds run IDs and times, no account ID.
+and the laptop are both NTP-synchronised, to about a second. A probe is a whole session and takes longer than the
+2 seconds between two probes, so the old version may have answered earlier, by up to
+`seconds_since_previous_answer`. The record is `results/rollback/<UTC>.json`; it holds run IDs and times, no
+account ID.
 
 Exit codes: 0 recorded, 1 the old version never answered within --timeout or the API found no run.
 """
@@ -38,6 +43,7 @@ import triage  # noqa: E402
 
 REPO_SLUG = "pdobesh/project47"
 PROBE_INTERVAL = 2
+API_ATTEMPTS, API_PAUSE_S = 20, 15
 APPLY_STEP = "terraform apply"
 CLOCK_NOTE = "runner and laptop NTP-synchronised, about 1 s"
 HASH = re.compile(r"[0-9a-f]{64}")
@@ -52,7 +58,7 @@ def parse_time(value: str) -> datetime:
 
 
 def gh_api(path: str, run=subprocess.run) -> dict:
-    proc = run(["gh", "api", path], capture_output=True, text=True, check=False)
+    proc = run(["gh", "api", path], capture_output=True, encoding="utf-8", check=False)
     if proc.returncode != 0:
         raise Failure(f"gh api {path.split('?')[0]} failed: {proc.stderr.strip()[:200]}")
     return json.loads(proc.stdout)
@@ -80,31 +86,59 @@ def apply_times(sha: str, api, repo: str = REPO_SLUG) -> dict:
     return {"run_id": str(run["id"]), "approved_at": job["started_at"], "apply_started_at": step["started_at"]}
 
 
+def wait_for_apply_times(sha: str, api, sleep) -> dict:
+    """The old version has answered, so the apply has started: ask until GitHub says when."""
+    for attempt in range(1, API_ATTEMPTS + 1):
+        try:
+            return apply_times(sha, api)
+        except Failure:
+            if attempt == API_ATTEMPTS:
+                raise
+        sleep(API_PAUSE_S)
+    raise AssertionError("not reached")
+
+
 def probe_until_old(probe, old_hash: str, timeout: float, sleep=time.sleep, clock=time.monotonic,
-                    now=lambda: datetime.now(timezone.utc)) -> dict:
+                    now=lambda: datetime.now(timezone.utc), out=lambda _: None) -> dict:
     """Call `probe()` every PROBE_INTERVAL seconds until its answer has the old prompt hash."""
-    deadline, answers, seen = clock() + timeout, 0, []
+    deadline, answers, failed, seen, before = clock() + timeout, 0, 0, [], None
     while clock() < deadline:
-        answer = probe()
+        try:
+            answer = probe()
+        except Exception as error:  # noqa: BLE001 - one lost request must not end the measurement
+            code = str(error) if isinstance(error, ac.ToolError) else ac.aws_error(error)
+            if not code:
+                raise
+            failed += 1
+            out(f"a probe failed: {code}")
+            sleep(PROBE_INTERVAL)
+            continue
         answers += 1
-        at = now().strftime("%Y-%m-%dT%H:%M:%SZ")
-        if "error" not in answer and answer.get("prompt_hash") not in seen:
-            seen.append(answer.get("prompt_hash"))
-        if answer.get("prompt_hash") == old_hash:
-            return {"first_old_version_at": at, "probes": answers, "prompt_hashes_seen": seen}
+        at, answered = now().strftime("%Y-%m-%dT%H:%M:%SZ"), answer.get("prompt_hash")
+        if "error" not in answer and answered not in seen:
+            seen.append(answered)
+            out(f"{at} first answer with the prompt hash {str(answered)[:8]}")
+        if answered == old_hash:
+            return {"first_old_version_at": at, "previous_answer_at": before, "probes": answers,
+                    "failed_probes": failed, "prompt_hashes_seen": seen}
+        before = at
         sleep(PROBE_INTERVAL)
-    raise Failure(f"the old prompt hash did not answer within {int(timeout)} seconds ({answers} probes)")
+    raise Failure(f"the old prompt hash did not answer within {int(timeout)} seconds "
+                  f"({answers} probes, {failed} more failed)")
 
 
 def build_record(args, merge: dict, times: dict, found: dict) -> dict:
     first = parse_time(found["first_old_version_at"])
+    before = found["previous_answer_at"]
     return {
         "from_version": args.from_version, "to_version": args.to_version, "pr": args.pr, "run_id": times["run_id"],
         "merged_at": merge["merged_at"], "approved_at": times["approved_at"],
         "apply_started_at": times["apply_started_at"], "first_old_version_at": found["first_old_version_at"],
         "rollback_seconds": int((first - parse_time(times["apply_started_at"])).total_seconds()),
         "merge_to_old_version_seconds": int((first - parse_time(merge["merged_at"])).total_seconds()),
-        "probe_interval_seconds": PROBE_INTERVAL, "probes": found["probes"], "clock_note": CLOCK_NOTE,
+        "seconds_since_previous_answer": int((first - parse_time(before)).total_seconds()) if before else None,
+        "probe_interval_seconds": PROBE_INTERVAL, "probes": found["probes"], "failed_probes": found["failed_probes"],
+        "clock_note": CLOCK_NOTE,
     }
 
 
@@ -129,8 +163,9 @@ def main(argv=None, api=gh_api, session_factory=ac.session_with_profile, results
         counter = iter(range(1, 10_000))
         probe = lambda: triage.one_call(client, arn, {"mode": "info"}, ac.new_run_id(f"rollback-{next(counter)}"),
                                        ledger=ledger)  # noqa: E731
-        found = probe_until_old(probe, args.old_prompt_hash, args.timeout, sleep)
-        times = apply_times(merge["sha"], api)
+        out("probing: approve the apply now")
+        found = probe_until_old(probe, args.old_prompt_hash, args.timeout, sleep, out=out)
+        times = wait_for_apply_times(merge["sha"], api, sleep)
         record = build_record(args, merge, times, found)
     except (Failure, ac.ToolError) as error:
         out(f"error: {error}")

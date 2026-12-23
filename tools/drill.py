@@ -6,7 +6,8 @@
     python tools/drill.py --with-agent false-page --alert <alert with a runbook>  # no drill, no fault
 
 Owner only: the agent is called with the profile `rl-operator`, the drill uses the operator profile of its own
-repository (D8). The node has to be on. --dry-run prints what would be started and called, and does neither.
+repository (D8). Its node has to be on, and no other node with the tag RlLiveTarget: the live tool reads them all.
+The agent must not be switched off. --dry-run prints what would be started and called, and does neither.
 
 The drill runs as a child process and this tool reads its log. At the line that says the alert fires it calls
 the agent (tools/triage.py) with the alert name of the runbook. Neither the name of the drill nor the name of
@@ -47,6 +48,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import agentcore_client as ac  # noqa: E402
+import kill_switch  # noqa: E402
 import triage  # noqa: E402
 from agentcore_client import ToolError  # noqa: E402
 
@@ -98,7 +100,7 @@ STEPS = {
     "injected": r"injected\b",
     "fires": r"(all expected alerts|BackupTooOld) firing",
     "quiet": r"timeout: only .* fired|BackupTooOld did not fire",
-    "cleanup": r"(\S+ )?cleanup\b",
+    "cleanup": r"(stopped early: )?(\S+ )?cleanup\b",
     "healthy": r"health after cleanup: [Tt]rue\b",
 }
 WRITTEN = re.compile(r"(results/[\w-]+\.json) written")
@@ -153,6 +155,19 @@ def check_repo(repo: Path, node: str) -> None:
     tool = repo / "tools" / "drill.py"
     if not tool.is_file() or f'PROJECT = "{node}"' not in tool.read_text(encoding="utf-8"):
         raise ToolError(f"--repo is not the folder of {node} (on Windows as C:/..., not /mnt/c/...)")
+
+
+def check_agent_is_on(session) -> None:
+    """While the agent is switched off, every run ends as `agent_disabled`: the fault would be for nothing."""
+    try:
+        value = session.client("ssm", region_name=ac.REGION).get_parameter(Name=kill_switch.PARAMETER)["Parameter"]["Value"]
+    except Exception as error:  # noqa: BLE001 - an AWS error is reported by its code, anything else is a bug
+        code = ac.aws_error(error)
+        if not code:
+            raise
+        raise ToolError(f"cannot read {kill_switch.PARAMETER}: {code}") from error
+    if value != "true":
+        raise ToolError("the agent is switched off (tools/agent_switch.py on)")
 
 
 def check_no_drill_runs(linux: list[str], run) -> None:
@@ -238,6 +253,7 @@ def main(argv: list[str] | None = None, session_factory=ac.session_with_profile,
             return 0
         session = session_factory(args.profile)
         arn = ac.runtime_arn(session, rt_id)
+        check_agent_is_on(session)
         check_no_drill_runs(linux, run)
     except ToolError as error:
         out(f"error: {error}. Nothing was started.")
