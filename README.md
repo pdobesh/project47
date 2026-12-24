@@ -194,3 +194,6 @@ python tools/kill_switch.py on
 
 `apply.py` applies only a clean checkout of `origin/main`, refuses a plan that destroys or replaces
 anything unless `--allow-destroy` is given, and asks you to type `apply`.
+
+`bootstrap/` is not applied from this repository until Brief 7 is moved to `project48`: it shares its
+state with that repository and lacks the roles of Brief 8 (see CLAUDE.md).
