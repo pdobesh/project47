@@ -3,7 +3,10 @@
 Learning project "Brief 7: Live triage agent on AgentCore Runtime". The plan, phases and decisions
 are in PLAN.md. The tree started as a copy of `pdobesh/project46` (Brief 6) at `6a35da8`. Brief 6
 is finished and `project46` is archived. Since the state move of PLAN.md decision D7, the states of
-`bootstrap/` and `infra/` live under `project47/` and both roots are applied from this repository.
+`bootstrap/` and `infra/` live under `project47/`; `infra/` is applied from this repository.
+**`bootstrap/` is not applied from here** until Brief 7 is moved to `project48`: the state is shared,
+this copy lacks the roles of Brief 8, and an apply would destroy them and change roles that both use.
+A role change is made here, brought over to `project48` and applied from there.
 
 This repository is **public**. Every commit on every branch is published and stays in history.
 
