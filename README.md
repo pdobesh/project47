@@ -185,7 +185,7 @@ $env:RL_CASES_GATEWAY_URL = "<gateway_url>"
 
 ```powershell
 python tools/probe_ai.py --profile tf-admin   # Phase A1, before the first apply; account ID masked in the output
-python tools/apply.py bootstrap    # as tf-admin; prints the ~/.aws/config blocks afterwards
+# bootstrap/ is not applied from here: see below
 python tools/apply.py infra        # as rl-apply (from Phase A3 on); builds the Lambda zips first
 python tools/upload_evidence.py --all   # as rl-apply, after the A3 apply
 python tools/kill_switch.py off    # as rl-apply: the live tool answers "agent disabled" within 10 seconds
