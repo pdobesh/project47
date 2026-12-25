@@ -7,6 +7,7 @@ venv has (requirements-agent.txt); CI skips these tests.
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -18,6 +19,9 @@ from agent.tests.test_mcp_client import GATEWAY_DENIAL, URL, FakeClient, text_re
 from rl_common import policy
 
 pytest.importorskip("anyio")
+pytest.importorskip("strands", reason="the agent packages are not in requirements-ci.txt")
+
+from agent.tests import fake_model  # noqa: E402
 
 CASE = CASES_DIR / "disk-01"  # c011
 SERVED = ["cases___get_evidence", "cases___get_runbook"]
@@ -118,13 +122,25 @@ def test_a_bad_endpoint_is_refused_before_anything_connects(monkeypatch, url):
 # --- python -m agent.local -------------------------------------------------------------------------
 
 
-class NoBedrock:
-    def __init__(self, *_args, **_kwargs):
-        raise AssertionError("the command must stop before Bedrock")
+def use_model(monkeypatch, turns):
+    """The scripted model in place of Bedrock. main() sets AWS_PROFILE; monkeypatch restores it."""
+    monkeypatch.setenv("AWS_PROFILE", "before")
+    model = fake_model.ScriptedModel(turns)
+    monkeypatch.setattr("agent.model.build", lambda env: model)
+    return model
+
+
+def disk_run():
+    return [fake_model.call("get_evidence", {"profile": "node_disk"}),
+            fake_model.report(**report()["toolUse"]["input"])]
+
+
+def no_model(env):
+    raise AssertionError("the command must stop before Bedrock")
 
 
 def test_main_takes_the_case_number_and_refuses_an_unknown_case(monkeypatch, capsys):
-    monkeypatch.setattr("agent.bedrock.LiveClient", NoBedrock)
+    monkeypatch.setattr("agent.model.build", no_model)
     with pytest.raises(SystemExit) as stop:
         agent.main(["--case", "c999"])
     assert stop.value.code == 2 and "no case 'c999'" in capsys.readouterr().err
@@ -132,7 +148,7 @@ def test_main_takes_the_case_number_and_refuses_an_unknown_case(monkeypatch, cap
 
 def test_main_without_an_endpoint_exits_2(monkeypatch, capsys):
     monkeypatch.delenv(mcp_client.ENDPOINT_ENV, raising=False)
-    monkeypatch.setattr("agent.bedrock.LiveClient", lambda profile: Scripted([]))
+    monkeypatch.setattr("agent.model.build", no_model)
     with pytest.raises(SystemExit) as stop:
         agent.main(["--case", "c011", "--endpoint", ""])
     assert stop.value.code == 2 and "no endpoint" in capsys.readouterr().err
@@ -141,19 +157,18 @@ def test_main_without_an_endpoint_exits_2(monkeypatch, capsys):
 def test_main_runs_case_c011_through_the_gateway_and_prints_the_run_log(monkeypatch, capsys):
     client = GatewayClient()
     use_client(monkeypatch, client)
-    model = Scripted([response(evidence_use("node_disk")), response(report())])
-    monkeypatch.setattr("agent.bedrock.LiveClient", lambda profile: model)
+    use_model(monkeypatch, disk_run())
     assert agent.main(["--case", "c011", "--endpoint", URL]) == 0
+    assert os.environ["AWS_PROFILE"] == "rl-triage"
     printed = json.loads(capsys.readouterr().out)
-    assert printed["alert"] == "NodeFilesystemAlmostFull" and printed["outcome"]["violation"] is None
+    assert printed["alert"] == "NodeFilesystemAlmostFull" and printed["triage"]["outcome"]["violation"] is None
     assert [(c["tool"], c["endpoint"]) for c in printed["tool_calls"]] == [("get_evidence", URL)]
     assert client.calls[0][1]["source"] == "case:c011"
 
 
 def test_save_writes_the_run_log_masked_and_as_its_own_masked_form(monkeypatch, capsys, tmp_path):
     use_client(monkeypatch, GatewayClient())
-    model = Scripted([response(evidence_use("node_disk")), response(report())])
-    monkeypatch.setattr("agent.bedrock.LiveClient", lambda profile: model)
+    use_model(monkeypatch, disk_run())
     monkeypatch.setattr(mcp_client, "RESULTS", tmp_path)
     assert agent.main(["--case", "disk-01", "--endpoint", URL, "--save"]) == 0
     [path] = tmp_path.glob("agent-c011-*.json")
@@ -161,6 +176,7 @@ def test_save_writes_the_run_log_masked_and_as_its_own_masked_form(monkeypatch, 
     saved = json.loads(text)
     assert saved["case"] == "c011" and saved["profile"] == "rl-triage" and saved["schema_2_problems"] == []
     assert saved["tool_calls"][0]["endpoint"] == URL.replace("abcde12345", "<suffix>")
-    assert saved["usage"] == {"input": 2000, "output": 100} and "token" not in text
+    assert saved["usage"] == {"input": 200, "output": 40} and "token" not in text
+    assert [step["tool_uses"] for step in saved["steps"]] == [["get_evidence"], ["report_triage"]]
     assert "abcde12345" not in text and mcp_client.mask(text) == text
     assert "saved " in capsys.readouterr().err
