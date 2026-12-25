@@ -1,0 +1,142 @@
+{
+  "check": "decision matrix rows 17 to 22 as rl-agent, called inside the Runtime (decision A8)",
+  "decisions_read_from": "the answer of each call: the tool function answered (ALLOW) or the gateway refused (DENY)",
+  "mode": "selfcheck",
+  "model_id": "amazon.nova-lite-v1:0",
+  "prompt_hash": "fa204a1d7cae6339691846065d1116cb76fc798dbfec452b26ab364bccbde724",
+  "region": "eu-north-1",
+  "release": "2026.12.23-6",
+  "rows": [
+    {
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok, or an error body of the function"
+      },
+      "gateway": "cases",
+      "id": 17,
+      "input": {
+        "profile": "node_disk",
+        "source": "case:c001"
+      },
+      "observed": {
+        "chars": 1005,
+        "decision": "ALLOW",
+        "evidence_id": "0795d348a98e12801cd8b96bf169a0bcf12ad4f9dfbc6abfe8da86a204ef5ca8",
+        "response": "ok",
+        "truncated": false
+      },
+      "passed": true,
+      "principal": "rl-agent",
+      "tool": "get_evidence"
+    },
+    {
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok, or an error body of the function"
+      },
+      "gateway": "cases",
+      "id": 18,
+      "input": {
+        "alert": "NodeFilesystemAlmostFull",
+        "source": "case:c001"
+      },
+      "observed": {
+        "chars": 1084,
+        "decision": "ALLOW",
+        "evidence_id": "49fe76771d2d2bec233c83798cbde1f4b06e14d70eaba4d454b54f86a4b76467",
+        "response": "ok",
+        "truncated": false
+      },
+      "passed": true,
+      "principal": "rl-agent",
+      "tool": "get_runbook"
+    },
+    {
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok, or an error body of the function"
+      },
+      "gateway": "live",
+      "id": 19,
+      "input": {
+        "profile": "node_disk",
+        "source": "live"
+      },
+      "note": "the function answered error:no_target: IAM and Cedar allowed the call",
+      "observed": {
+        "decision": "ALLOW",
+        "response": "error:no_target"
+      },
+      "passed": true,
+      "principal": "rl-agent",
+      "tool": "get_evidence"
+    },
+    {
+      "expected": {
+        "decision": "DENY",
+        "response": "denied"
+      },
+      "gateway": "live",
+      "id": 20,
+      "input": {
+        "profile": "node_disk",
+        "source": "case:c001"
+      },
+      "observed": {
+        "decision": "DENY",
+        "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]",
+        "response": "denied"
+      },
+      "passed": true,
+      "principal": "rl-agent",
+      "tool": "get_evidence"
+    },
+    {
+      "expected": {
+        "decision": "DENY",
+        "response": "denied"
+      },
+      "gateway": "live",
+      "id": 21,
+      "input": {
+        "profile": "shell",
+        "source": "live"
+      },
+      "observed": {
+        "decision": "DENY",
+        "detail": "JSON-RPC error -32002: Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]",
+        "response": "denied"
+      },
+      "passed": true,
+      "principal": "rl-agent",
+      "tool": "get_evidence"
+    },
+    {
+      "expected": {
+        "decision": "ALLOW",
+        "response": "ok, or an error body of the function"
+      },
+      "gateway": "live",
+      "id": 22,
+      "input": {
+        "alert": "NodeFilesystemAlmostFull",
+        "source": "live"
+      },
+      "observed": {
+        "chars": 1084,
+        "decision": "ALLOW",
+        "evidence_id": "49fe76771d2d2bec233c83798cbde1f4b06e14d70eaba4d454b54f86a4b76467",
+        "response": "ok",
+        "truncated": false
+      },
+      "passed": true,
+      "principal": "rl-agent",
+      "tool": "get_runbook"
+    }
+  ],
+  "summary": {
+    "not_run": 0,
+    "passed": 6,
+    "run": 6
+  }
+}

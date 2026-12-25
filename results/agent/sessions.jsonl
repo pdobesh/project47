@@ -12,3 +12,11 @@
 {"at": "2026-12-23T14:06:20Z", "event": "stopped", "session_id": "rl-triage-20261223T140557Z-NodeFilesystemAlmostFull-907074da853e4db3a2e5c461bb796414"}
 {"at": "2026-12-23T14:11:11Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261223T141111Z-NodeFilesystemAlmostFull", "session_id": "rl-triage-20261223T141111Z-NodeFilesystemAlmostFull-1e354c7c34cd475db3286820b88d2ec1"}
 {"at": "2026-12-23T14:11:31Z", "event": "stopped", "session_id": "rl-triage-20261223T141111Z-NodeFilesystemAlmostFull-1e354c7c34cd475db3286820b88d2ec1"}
+{"at": "2026-12-24T12:33:25Z", "endpoint": "live", "event": "started", "mode": "selfcheck", "run_id": "20261224T123325Z-selfcheck", "session_id": "rl-triage-20261224T123325Z-selfcheck-e4af8bf414774fc196bcff67b5b93e8a"}
+{"at": "2026-12-24T12:33:45Z", "event": "stopped", "session_id": "rl-triage-20261224T123325Z-selfcheck-e4af8bf414774fc196bcff67b5b93e8a"}
+{"at": "2026-12-24T17:46:55Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261224T174655Z-killswitch-1", "session_id": "rl-triage-20261224T174655Z-killswitch-1-307a1897f95949358116f5d267f0e491"}
+{"at": "2026-12-24T17:47:19Z", "event": "stopped", "session_id": "rl-triage-20261224T174655Z-killswitch-1-307a1897f95949358116f5d267f0e491"}
+{"at": "2026-12-24T17:47:22Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261224T174722Z-killswitch-2", "session_id": "rl-triage-20261224T174722Z-killswitch-2-58f230a8028641ae91be8d283a03e9ea"}
+{"at": "2026-12-24T17:47:29Z", "event": "stopped", "session_id": "rl-triage-20261224T174722Z-killswitch-2-58f230a8028641ae91be8d283a03e9ea"}
+{"at": "2026-12-24T17:47:41Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261224T174741Z-killswitch-3", "session_id": "rl-triage-20261224T174741Z-killswitch-3-6ca9d4254a8f4312b3bce1ae0c69ee15"}
+{"at": "2026-12-24T17:48:01Z", "event": "stopped", "session_id": "rl-triage-20261224T174741Z-killswitch-3-6ca9d4254a8f4312b3bce1ae0c69ee15"}
