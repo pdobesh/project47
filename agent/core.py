@@ -1,19 +1,23 @@
 """One triage run with Strands (decision A3): the core that the local run and the Runtime share.
 
+    run = run_through(gateway, target, model, system_prompt)
     triage = run_triage(alert, tools, model, system_prompt)
 
-The entry points (agent/local.py, later agent/runtime_app.py) build the arguments: the model from
-agent.model, the gateway tools with `source` set by the code, the system prompt from its file. This
-module knows no profile, no gateway and no case. The model sees the alert name and nothing else
-about the run: never a case ID, which could give the answer away.
+The entry points (agent/local.py and agent/runtime_app.py) build the arguments of run_through(): the
+gateway, the target (its alert, and the `source` the code sets), the model from agent.model and the
+system prompt from its file. This module knows no profile, no gateway URL and no case. The model sees
+the alert name and nothing else about the run: never a case ID, which could give the answer away.
 
 Every run ends with a schema 2 answer or with escalate and a reason code (agent.limits.REASONS).
 Nothing here keeps evidence text, a prompt or a model answer outside the returned Triage, and the
-Triage holds the model's answer only as raw_proposal and proposal, for the record (decision A7).
+Triage holds the model's answer only as raw_proposal and proposal, for the record (decision A7). The
+model's responses go to the `recorder` of the caller and nowhere else: they are not part of the
+Triage, which agent.telemetry reads.
 """
 
 from __future__ import annotations
 
+import copy
 import re
 import threading
 import time
@@ -57,11 +61,13 @@ def run_triage(
     system_prompt: str,
     limits: Limits = Limits(),
     *,
+    recorder: Callable[[dict], None] | None = None,
     clock: Callable[[], float] = time.monotonic,
     timer: Callable[..., threading.Timer] = threading.Timer,
 ) -> Triage:
     """Run one triage. Raises ValueError only for the caller's bugs: a malformed alert name, or a tool
-    without a required input field (see check_tools)."""
+    without a required input field (see check_tools). `recorder` gets every response of the model, in
+    order (see ResponseHook)."""
     if not isinstance(alert, str) or not re.match(schema.ALERT_PATTERN, alert):
         raise ValueError("alert does not match the alert pattern of schema 2")
     guard = Guard(limits, output.OUTPUT_TOOL, clock)
@@ -76,7 +82,7 @@ def run_triage(
         model=model,
         tools=list(tools),
         system_prompt=system_prompt,
-        hooks=[guard],
+        hooks=[guard] if recorder is None else [guard, ResponseHook(recorder)],
         callback_handler=None,
         conversation_manager=NullConversationManager(),
     )
@@ -102,6 +108,66 @@ def run_triage(
         alert=alert,
     )
     return _triage(outcome, guard, result.stop_reason, result.invocation_context)
+
+
+def run_through(gateway, target, model, system_prompt: str) -> dict:
+    """One run with the tools of a gateway, the same for both entry points. `gateway` is a context manager
+    that gives the backend of agent.tools.ToolRunner; `target` has the alert and the `source`.
+
+    Returns the parts of the record: alert, triage, tool_calls and responses. Every failure ends as an
+    escalate answer. A connection that fails is `gateway_error` with the exception's type only."""
+    from agent import strands_tools, tools  # not at module level: strands_tools loads Strands
+
+    calls: list[dict] = []
+    responses: list[dict] = []
+    try:
+        with gateway as backend:
+            runner = tools.ToolRunner(target, backend)
+            calls = runner.calls
+            result = run_triage(
+                target.alert,
+                lambda guard: strands_tools.build(runner, lambda agent, detail: guard.stop(agent, "gateway_error", detail)),
+                model,
+                system_prompt,
+                recorder=responses.append,
+            )
+        triage = result.as_dict()
+    except Exception as error:  # noqa: BLE001 - the connection to the gateway failed: no run, still an escalate
+        triage = {"outcome": answer.escalate("gateway_error", type(error).__name__).as_dict()}
+    return {"alert": target.alert, "triage": triage, "tool_calls": calls, "responses": responses}
+
+
+class ResponseHook:
+    """Hook provider that hands a copy of every model response to `recorder`, shaped like a Converse response.
+
+    Strands gives the message as the model sent it, with two differences: a tool input that is not JSON
+    is {}, and the stop reason end_turn becomes tool_use when the message has a tool call. The token
+    counts are named input, output and total (see agent.record). A model call that raised, or that a
+    limit cancelled, has no response: Strands then writes a message of its own, which is left out.
+
+    Nothing is cut here. The limits bound the size (6 turns of at most 2 000 output tokens), and a text
+    cut before it is redacted could keep half a secret that the redaction no longer knows."""
+
+    def __init__(self, recorder: Callable[[dict], None]):
+        self.recorder = recorder
+
+    def register_hooks(self, registry, **kwargs) -> None:
+        from strands.hooks import AfterModelCallEvent
+
+        registry.add_callback(AfterModelCallEvent, self._after_model)
+
+    def _after_model(self, event) -> None:
+        response = event.stop_response
+        if response is None or response.stop_reason == "cancelled":
+            return
+        message, metadata = response.message, response.message.get("metadata", {})
+        usage = metadata.get("usage", {})
+        self.recorder({
+            "output": {"message": {"role": message["role"], "content": copy.deepcopy(message["content"])}},
+            "stopReason": response.stop_reason,
+            "usage": {name: usage.get(f"{name}Tokens", 0) for name in ("input", "output", "total")},
+            "metrics": {"latencyMs": metadata.get("metrics", {}).get("latencyMs", 0)},
+        })
 
 
 def check_tools(tools: Sequence[object]) -> None:

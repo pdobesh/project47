@@ -9,7 +9,8 @@ Requests (decision A8):
 - {"mode": "triage", "alert": "<name>"}: one triage run through the live gateway as the role of the
   Runtime (decision A3). The code sets `source = "live"` in every tool call. The response carries the
   record of the run (decision A7): outcome with the raw and the checked proposal, counters, the
-  evidence IDs and the tool calls as sent. Evidence texts are not in it: the live tool stored them.
+  evidence IDs, the tool calls as sent and the model's responses. The tool results are not in it: the live
+  tool stored their texts. A response may quote evidence; the caller masks it all (agent.record).
 - {"mode": "selfcheck"}: rows 17 to 22 of the Brief 6 decision matrix, called as the role of the Runtime
   (agent.selfcheck). No model call. It needs both gateway URLs, RL_GATEWAY_URL and RL_CASES_GATEWAY_URL;
   only this mode reads the second one.
@@ -68,7 +69,7 @@ class LiveTarget:
 def triage(alert: object, env: Mapping[str, str]) -> dict:
     """One triage run. Every failure of the run itself ends as an escalate answer in the record; the
     request errors (alert, configuration) are the caller's and are returned as error bodies."""
-    from agent import answer, core, model, prompts, strands_tools, telemetry, tools
+    from agent import core, model, prompts, telemetry, tools
     from rl_common import schema
 
     if not isinstance(alert, str) or not re.match(schema.ALERT_PATTERN, alert):
@@ -78,21 +79,9 @@ def triage(alert: object, env: Mapping[str, str]) -> dict:
         llm = model.build(env)  # creates the Bedrock client, so it comes after every check that can fail
     except ValueError:  # model.ConfigError and the endpoint check: the message may name a variable, not a value
         return dict(CONFIG)
-    system_prompt = prompts.system_prompt()
-    runner = tools.ToolRunner(LiveTarget(alert), gateway)
-    try:
-        with gateway:
-            result = core.run_triage(
-                alert,
-                lambda guard: strands_tools.build(runner, lambda agent, detail: guard.stop(agent, "gateway_error", detail)),
-                llm,
-                system_prompt,
-            )
-        record = result.as_dict()
-    except Exception as error:  # noqa: BLE001 - the connection to the gateway failed: no run, still an escalate
-        record = {"outcome": answer.escalate("gateway_error", type(error).__name__).as_dict()}
-    telemetry.log_run(record, runner.calls, env.get(RELEASE_VARIABLES["release"]))
-    return {**info(env), "mode": "triage", "alert": alert, "triage": record, "tool_calls": runner.calls}
+    run = core.run_through(gateway, LiveTarget(alert), llm, prompts.system_prompt())
+    telemetry.log_run(run["triage"], run["tool_calls"], env.get(RELEASE_VARIABLES["release"]))
+    return {**info(env), "mode": "triage", **run}
 
 
 def selfcheck(env: Mapping[str, str]) -> dict:
