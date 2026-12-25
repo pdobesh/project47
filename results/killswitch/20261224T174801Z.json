@@ -1,0 +1,37 @@
+{
+  "alert": "NodeFilesystemAlmostFull",
+  "confirm_run": {
+    "ended_at": "2026-12-24T17:48:01Z",
+    "reason": null,
+    "run": 3,
+    "started_at": "2026-12-24T17:47:41Z"
+  },
+  "first_refused_run": {
+    "ended_at": "2026-12-24T17:47:29Z",
+    "reason": "agent_disabled",
+    "run": 2,
+    "started_at": "2026-12-24T17:47:22Z"
+  },
+  "note": "resolution: one run length plus the live tool's cache of up to 10 s (K1)",
+  "off": {
+    "code": 0,
+    "confirmed_at": "2026-12-24T17:47:16Z",
+    "started_at": "2026-12-24T17:47:15Z"
+  },
+  "off_confirmed_to_refusal_seconds": 13,
+  "runs": [
+    {
+      "ended_at": "2026-12-24T17:47:22Z",
+      "reason": null,
+      "run": 1,
+      "started_at": "2026-12-24T17:46:55Z"
+    },
+    {
+      "ended_at": "2026-12-24T17:47:29Z",
+      "reason": "agent_disabled",
+      "run": 2,
+      "started_at": "2026-12-24T17:47:22Z"
+    }
+  ],
+  "switch_on_code": 0
+}
