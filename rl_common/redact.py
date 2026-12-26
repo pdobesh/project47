@@ -11,12 +11,17 @@ The rules are deliberately broad: a false positive costs a little evidence, a fa
 secret into a public recording. Two narrowings keep useful evidence: a value must sit on the same
 line as its name, and a long base64 run counts only if it mixes upper case, lower case and digits,
 so paths, image digests, git SHAs and container IDs stay readable.
+
+A percent-encoded secret ("token%20<key ID>", "%2F" inside a secret) hides from these rules, so
+they run once more on the decoded form of every word that holds a "%". A hit replaces the whole word.
+One decoding only: a double-encoded secret ("%252F") and "%uXXXX" are not covered.
 """
 
 from __future__ import annotations
 
 import re
 from collections import Counter
+from urllib.parse import unquote, unquote_plus
 
 _B64 = "A-Za-z0-9+/"
 _NAME = r"[A-Za-z0-9_.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key)[A-Za-z0-9_.-]*"
@@ -35,7 +40,7 @@ _RULES: list[tuple[str, re.Pattern[str], int]] = [
     ),
     ("aws-key-id", re.compile(r"\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b"), 0),
     ("aws-secret", re.compile(r"(?i)\baws_secret_access_key" + _VALUE), 1),
-    ("bearer", re.compile(r"(?i)\bBearer[ \t]+((?!\[REDACTED)[A-Za-z0-9._~+/=-]{8,})"), 1),
+    ("bearer", re.compile(r"(?i)\bBearer[ \t]+((?!\[REDACTED)[A-Za-z0-9._~+/=%-]{8,})"), 1),
     ("credential", re.compile(r"(?i)(?<![A-Za-z0-9_.-])(?:" + _NAME + r"|pwd)" + _VALUE), 1),
     ("url-password", re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:((?!\[REDACTED)[^\s@/]+)@"), 1),
     # "(?!~)" keeps systemd journal files such as system@0005f1...-7e8f....journal~ readable.
@@ -51,10 +56,34 @@ _RULES: list[tuple[str, re.Pattern[str], int]] = [
     ),
 ]
 
+# A run without whitespace, quotes, "?" and "&": about one query parameter or one path.
+_WORD = re.compile(r"[^\s\"'?&]+")
+
 
 def redact(text: str) -> tuple[str, dict[str, int]]:
     """Return the redacted text and the number of replacements per kind."""
     counts: Counter[str] = Counter()
+    text = _apply(text, counts)
+
+    def decoded(match: re.Match[str]) -> str:
+        word = match.group(0)
+        if "%" not in word:
+            return word
+        # Both decodings: "+" is a space in a query and itself in a path.
+        for form in dict.fromkeys((unquote_plus(word), unquote(word))):
+            found: Counter[str] = Counter()
+            _apply(form, found)
+            if found:
+                kind = next(iter(found))
+                counts[kind] += 1
+                return f"[REDACTED:{kind}]"
+        return word
+
+    return _WORD.sub(decoded, text), dict(counts)
+
+
+def _apply(text: str, counts: Counter[str]) -> str:
+    """Run the rules over the text and add the replacements to counts."""
     for kind, pattern, group in _RULES:
         marker = f"[REDACTED:{kind}]"
 
@@ -67,7 +96,7 @@ def redact(text: str) -> tuple[str, dict[str, int]]:
             return whole[: start - base] + marker + whole[end - base :]
 
         text = pattern.sub(replace, text)
-    return text, dict(counts)
+    return text
 
 
 def redact_text(text: str) -> str:
