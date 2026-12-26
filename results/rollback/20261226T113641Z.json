@@ -1,0 +1,17 @@
+{
+  "apply_started_at": "2026-12-26T11:36:17Z",
+  "approved_at": "2026-12-26T11:36:00Z",
+  "clock_note": "runner and laptop NTP-synchronised, about 1 s",
+  "failed_probes": 0,
+  "first_old_version_at": "2026-12-26T11:36:29Z",
+  "from_version": "4",
+  "merge_to_old_version_seconds": 701,
+  "merged_at": "2026-12-26T11:24:48Z",
+  "pr": 54,
+  "probe_interval_seconds": 2,
+  "probes": 33,
+  "rollback_seconds": 12,
+  "run_id": "51940817207",
+  "seconds_since_previous_answer": 7,
+  "to_version": "3"
+}

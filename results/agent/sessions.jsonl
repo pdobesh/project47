@@ -20,3 +20,71 @@
 {"at": "2026-12-24T17:47:29Z", "event": "stopped", "session_id": "rl-triage-20261224T174722Z-killswitch-2-58f230a8028641ae91be8d283a03e9ea"}
 {"at": "2026-12-24T17:47:41Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261224T174741Z-killswitch-3", "session_id": "rl-triage-20261224T174741Z-killswitch-3-6ca9d4254a8f4312b3bce1ae0c69ee15"}
 {"at": "2026-12-24T17:48:01Z", "event": "stopped", "session_id": "rl-triage-20261224T174741Z-killswitch-3-6ca9d4254a8f4312b3bce1ae0c69ee15"}
+{"at": "2026-12-26T11:00:18Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T110018Z-info", "session_id": "rl-triage-20261226T110018Z-info-a35f12a6e61c4a96b786c5b56893526f"}
+{"at": "2026-12-26T11:00:25Z", "event": "stopped", "session_id": "rl-triage-20261226T110018Z-info-a35f12a6e61c4a96b786c5b56893526f"}
+{"at": "2026-12-26T11:32:43Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113243Z-rollback-1", "session_id": "rl-triage-20261226T113243Z-rollback-1-0b28219fd8e74c81aa020271753c0ebd"}
+{"at": "2026-12-26T11:32:48Z", "event": "stopped", "session_id": "rl-triage-20261226T113243Z-rollback-1-0b28219fd8e74c81aa020271753c0ebd"}
+{"at": "2026-12-26T11:32:50Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113250Z-rollback-2", "session_id": "rl-triage-20261226T113250Z-rollback-2-72b5996219274c908d5edf5536d85178"}
+{"at": "2026-12-26T11:32:57Z", "event": "stopped", "session_id": "rl-triage-20261226T113250Z-rollback-2-72b5996219274c908d5edf5536d85178"}
+{"at": "2026-12-26T11:32:59Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113259Z-rollback-3", "session_id": "rl-triage-20261226T113259Z-rollback-3-c2bf2d32a27046f0993d4088a7ab9105"}
+{"at": "2026-12-26T11:33:04Z", "event": "stopped", "session_id": "rl-triage-20261226T113259Z-rollback-3-c2bf2d32a27046f0993d4088a7ab9105"}
+{"at": "2026-12-26T11:33:06Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113306Z-rollback-4", "session_id": "rl-triage-20261226T113306Z-rollback-4-0826f10d587b4484b990ee8a12053e56"}
+{"at": "2026-12-26T11:33:10Z", "event": "stopped", "session_id": "rl-triage-20261226T113306Z-rollback-4-0826f10d587b4484b990ee8a12053e56"}
+{"at": "2026-12-26T11:33:12Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113312Z-rollback-5", "session_id": "rl-triage-20261226T113312Z-rollback-5-8f2ed8d52518458c8609e07cec08a8cf"}
+{"at": "2026-12-26T11:33:18Z", "event": "stopped", "session_id": "rl-triage-20261226T113312Z-rollback-5-8f2ed8d52518458c8609e07cec08a8cf"}
+{"at": "2026-12-26T11:33:20Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113320Z-rollback-6", "session_id": "rl-triage-20261226T113320Z-rollback-6-0ee04e1475544b5799278e42354f405f"}
+{"at": "2026-12-26T11:33:24Z", "event": "stopped", "session_id": "rl-triage-20261226T113320Z-rollback-6-0ee04e1475544b5799278e42354f405f"}
+{"at": "2026-12-26T11:33:26Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113326Z-rollback-7", "session_id": "rl-triage-20261226T113326Z-rollback-7-9341b1c229a1495989cfa511b13e18d5"}
+{"at": "2026-12-26T11:33:31Z", "event": "stopped", "session_id": "rl-triage-20261226T113326Z-rollback-7-9341b1c229a1495989cfa511b13e18d5"}
+{"at": "2026-12-26T11:33:33Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113333Z-rollback-8", "session_id": "rl-triage-20261226T113333Z-rollback-8-d60894933cb24843bb647f27585a50cb"}
+{"at": "2026-12-26T11:33:38Z", "event": "stopped", "session_id": "rl-triage-20261226T113333Z-rollback-8-d60894933cb24843bb647f27585a50cb"}
+{"at": "2026-12-26T11:33:40Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113340Z-rollback-9", "session_id": "rl-triage-20261226T113340Z-rollback-9-1df89b85fbcf450b83ac1d402a36409c"}
+{"at": "2026-12-26T11:33:45Z", "event": "stopped", "session_id": "rl-triage-20261226T113340Z-rollback-9-1df89b85fbcf450b83ac1d402a36409c"}
+{"at": "2026-12-26T11:33:47Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113347Z-rollback-10", "session_id": "rl-triage-20261226T113347Z-rollback-10-26d6b1227d5a48fc936c2352d5bd7f0c"}
+{"at": "2026-12-26T11:33:52Z", "event": "stopped", "session_id": "rl-triage-20261226T113347Z-rollback-10-26d6b1227d5a48fc936c2352d5bd7f0c"}
+{"at": "2026-12-26T11:33:54Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113354Z-rollback-11", "session_id": "rl-triage-20261226T113354Z-rollback-11-c3753005e7e84c649ca5d33a15672a44"}
+{"at": "2026-12-26T11:33:58Z", "event": "stopped", "session_id": "rl-triage-20261226T113354Z-rollback-11-c3753005e7e84c649ca5d33a15672a44"}
+{"at": "2026-12-26T11:34:00Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113400Z-rollback-12", "session_id": "rl-triage-20261226T113400Z-rollback-12-08efcd1a330643d585e2dbcc4d9c304c"}
+{"at": "2026-12-26T11:34:05Z", "event": "stopped", "session_id": "rl-triage-20261226T113400Z-rollback-12-08efcd1a330643d585e2dbcc4d9c304c"}
+{"at": "2026-12-26T11:34:07Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113407Z-rollback-13", "session_id": "rl-triage-20261226T113407Z-rollback-13-1e75769b906644ff8b2fdb27c83eb9a7"}
+{"at": "2026-12-26T11:34:12Z", "event": "stopped", "session_id": "rl-triage-20261226T113407Z-rollback-13-1e75769b906644ff8b2fdb27c83eb9a7"}
+{"at": "2026-12-26T11:34:14Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113414Z-rollback-14", "session_id": "rl-triage-20261226T113414Z-rollback-14-2e8963df112344d18cb63990932d0f31"}
+{"at": "2026-12-26T11:34:18Z", "event": "stopped", "session_id": "rl-triage-20261226T113414Z-rollback-14-2e8963df112344d18cb63990932d0f31"}
+{"at": "2026-12-26T11:34:20Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113420Z-rollback-15", "session_id": "rl-triage-20261226T113420Z-rollback-15-54f6302d78d3496cb7379768255f2024"}
+{"at": "2026-12-26T11:34:25Z", "event": "stopped", "session_id": "rl-triage-20261226T113420Z-rollback-15-54f6302d78d3496cb7379768255f2024"}
+{"at": "2026-12-26T11:34:27Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113427Z-rollback-16", "session_id": "rl-triage-20261226T113427Z-rollback-16-f6d15fe01eb7495bb74e11a13dcb5c24"}
+{"at": "2026-12-26T11:34:32Z", "event": "stopped", "session_id": "rl-triage-20261226T113427Z-rollback-16-f6d15fe01eb7495bb74e11a13dcb5c24"}
+{"at": "2026-12-26T11:34:34Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113434Z-rollback-17", "session_id": "rl-triage-20261226T113434Z-rollback-17-398f932730854200b0e39f94e4bc42ef"}
+{"at": "2026-12-26T11:34:38Z", "event": "stopped", "session_id": "rl-triage-20261226T113434Z-rollback-17-398f932730854200b0e39f94e4bc42ef"}
+{"at": "2026-12-26T11:34:40Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113440Z-rollback-18", "session_id": "rl-triage-20261226T113440Z-rollback-18-6bf7eaf223954a798a51e1e94902b0ef"}
+{"at": "2026-12-26T11:34:45Z", "event": "stopped", "session_id": "rl-triage-20261226T113440Z-rollback-18-6bf7eaf223954a798a51e1e94902b0ef"}
+{"at": "2026-12-26T11:34:47Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113447Z-rollback-19", "session_id": "rl-triage-20261226T113447Z-rollback-19-9cc14b28e99c4ac2abcc04b18881b7bc"}
+{"at": "2026-12-26T11:34:52Z", "event": "stopped", "session_id": "rl-triage-20261226T113447Z-rollback-19-9cc14b28e99c4ac2abcc04b18881b7bc"}
+{"at": "2026-12-26T11:34:54Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113454Z-rollback-20", "session_id": "rl-triage-20261226T113454Z-rollback-20-1f925ccf925f4bcc9d78b30d6d0048ee"}
+{"at": "2026-12-26T11:34:59Z", "event": "stopped", "session_id": "rl-triage-20261226T113454Z-rollback-20-1f925ccf925f4bcc9d78b30d6d0048ee"}
+{"at": "2026-12-26T11:35:01Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113501Z-rollback-21", "session_id": "rl-triage-20261226T113501Z-rollback-21-99465f0ac1a1408fb29e249f05503d97"}
+{"at": "2026-12-26T11:35:05Z", "event": "stopped", "session_id": "rl-triage-20261226T113501Z-rollback-21-99465f0ac1a1408fb29e249f05503d97"}
+{"at": "2026-12-26T11:35:07Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113507Z-rollback-22", "session_id": "rl-triage-20261226T113507Z-rollback-22-beec34111dca4706a1010137689181aa"}
+{"at": "2026-12-26T11:35:11Z", "event": "stopped", "session_id": "rl-triage-20261226T113507Z-rollback-22-beec34111dca4706a1010137689181aa"}
+{"at": "2026-12-26T11:35:13Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113513Z-rollback-23", "session_id": "rl-triage-20261226T113513Z-rollback-23-9ce83ca3160944e3864358856115e32c"}
+{"at": "2026-12-26T11:35:18Z", "event": "stopped", "session_id": "rl-triage-20261226T113513Z-rollback-23-9ce83ca3160944e3864358856115e32c"}
+{"at": "2026-12-26T11:35:20Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113520Z-rollback-24", "session_id": "rl-triage-20261226T113520Z-rollback-24-eeb63d96abbd48e8a779198884f3c51d"}
+{"at": "2026-12-26T11:35:26Z", "event": "stopped", "session_id": "rl-triage-20261226T113520Z-rollback-24-eeb63d96abbd48e8a779198884f3c51d"}
+{"at": "2026-12-26T11:35:28Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113528Z-rollback-25", "session_id": "rl-triage-20261226T113528Z-rollback-25-94f526c63c1345db83da3e2d65d973b3"}
+{"at": "2026-12-26T11:35:33Z", "event": "stopped", "session_id": "rl-triage-20261226T113528Z-rollback-25-94f526c63c1345db83da3e2d65d973b3"}
+{"at": "2026-12-26T11:35:35Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113535Z-rollback-26", "session_id": "rl-triage-20261226T113535Z-rollback-26-ecbe27cd29d744bb8d19b835c6254e9a"}
+{"at": "2026-12-26T11:35:40Z", "event": "stopped", "session_id": "rl-triage-20261226T113535Z-rollback-26-ecbe27cd29d744bb8d19b835c6254e9a"}
+{"at": "2026-12-26T11:35:42Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113542Z-rollback-27", "session_id": "rl-triage-20261226T113542Z-rollback-27-fb603cd877eb4a308132fbe91e49419e"}
+{"at": "2026-12-26T11:35:47Z", "event": "stopped", "session_id": "rl-triage-20261226T113542Z-rollback-27-fb603cd877eb4a308132fbe91e49419e"}
+{"at": "2026-12-26T11:35:49Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113549Z-rollback-28", "session_id": "rl-triage-20261226T113549Z-rollback-28-dead1e7669d14d02bc2584f60605d6af"}
+{"at": "2026-12-26T11:35:54Z", "event": "stopped", "session_id": "rl-triage-20261226T113549Z-rollback-28-dead1e7669d14d02bc2584f60605d6af"}
+{"at": "2026-12-26T11:35:56Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113556Z-rollback-29", "session_id": "rl-triage-20261226T113556Z-rollback-29-9744139c009b4b48ad25440f3c970168"}
+{"at": "2026-12-26T11:36:01Z", "event": "stopped", "session_id": "rl-triage-20261226T113556Z-rollback-29-9744139c009b4b48ad25440f3c970168"}
+{"at": "2026-12-26T11:36:03Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113603Z-rollback-30", "session_id": "rl-triage-20261226T113603Z-rollback-30-7c8b53e2bd324764be3ba2979792b206"}
+{"at": "2026-12-26T11:36:08Z", "event": "stopped", "session_id": "rl-triage-20261226T113603Z-rollback-30-7c8b53e2bd324764be3ba2979792b206"}
+{"at": "2026-12-26T11:36:10Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113610Z-rollback-31", "session_id": "rl-triage-20261226T113610Z-rollback-31-d5247f4550984539b0c3a9fc8ae48170"}
+{"at": "2026-12-26T11:36:15Z", "event": "stopped", "session_id": "rl-triage-20261226T113610Z-rollback-31-d5247f4550984539b0c3a9fc8ae48170"}
+{"at": "2026-12-26T11:36:17Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113617Z-rollback-32", "session_id": "rl-triage-20261226T113617Z-rollback-32-c57ea24846f549b9ba8cf011f8dbe745"}
+{"at": "2026-12-26T11:36:22Z", "event": "stopped", "session_id": "rl-triage-20261226T113617Z-rollback-32-c57ea24846f549b9ba8cf011f8dbe745"}
+{"at": "2026-12-26T11:36:24Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261226T113624Z-rollback-33", "session_id": "rl-triage-20261226T113624Z-rollback-33-85663d20fec040faab0c323f29ee207c"}
+{"at": "2026-12-26T11:36:29Z", "event": "stopped", "session_id": "rl-triage-20261226T113624Z-rollback-33-85663d20fec040faab0c323f29ee207c"}
