@@ -7,7 +7,7 @@ import pytest
 import contextlib
 from types import SimpleNamespace
 
-from agent import core, mcp_client, runtime_app, submit, tools
+from agent import mcp_client, submit, tools
 
 PROPOSAL = {"action_class": "runbook_step", "ssm_step": "restart-backup-timer", "patch": None, "cause": "backup_stale"}
 PID = "live-" + "a" * 32
@@ -67,6 +67,9 @@ def test_the_model_is_never_offered_the_submission():
 
 @pytest.mark.parametrize("flag", [False, True])
 def test_a_run_submits_only_when_asked(monkeypatch, flag):
+    pytest.importorskip("strands", reason="the agent packages are not in requirements-ci.txt")
+    from agent import core
+
     gateway = Gateway({"status": "submitted", "proposal_id": PID})
     result = SimpleNamespace(as_dict=lambda: {"outcome": outcome()})
     monkeypatch.setattr(core, "run_triage", lambda *args, **kwargs: result)
@@ -78,6 +81,9 @@ def test_a_run_submits_only_when_asked(monkeypatch, flag):
 
 @pytest.mark.parametrize("flag, expected",[(True, True), ("true", False), (1, False), (None, False)])
 def test_only_the_json_value_true_asks_for_a_submission(monkeypatch, flag, expected):
+    pytest.importorskip("bedrock_agentcore", reason="the agent packages are not in requirements-ci.txt")
+    from agent import runtime_app
+
     seen = []
     monkeypatch.setattr(runtime_app, "triage", lambda alert, env, submit=False: seen.append(submit) or {})
     runtime_app.invoke({"mode": "triage", "alert": "NodeDiskFull", "submit": flag})
