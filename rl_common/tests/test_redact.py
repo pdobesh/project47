@@ -1,5 +1,9 @@
 """rl_common.redact, tests moved from Brief 5: every secret goes, ordinary evidence stays, idempotent."""
 
+import random
+import string
+from urllib.parse import quote
+
 import pytest
 
 from rl_common.redact import redact, redact_text
@@ -113,3 +117,49 @@ def test_example_credentials_never_survive_in_any_form():
     out = redact_text(text)
     assert "AKIA" not in out
     assert "EXAMPLEKEY" not in out
+
+
+# Percent-encoded secrets (Brief 9, S01). Generated at run time: no key-shaped literal in the file.
+def generated_keys() -> tuple[str, str]:
+    rng = random.Random(9)
+
+    def part(length: int) -> str:
+        return "".join(rng.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+    key_id = "AK" + "IA" + "".join(rng.choice(string.ascii_uppercase + string.digits) for _ in range(16))
+    # "/" and "+" in every secret, and no run long enough for the base64 rule once they are encoded.
+    return key_id, f"aB3{part(9)}/{part(12)}+{part(14)}"
+
+
+@pytest.mark.parametrize("template", [
+    '"GET /work?ms=token%20{value}%20x HTTP/1.1" 400',
+    "GET /work?q=a%3D{value}&page=2",
+    "/objects/{value}%20done",
+])
+@pytest.mark.parametrize("which", [0, 1], ids=["key-id", "secret"])
+def test_percent_encoded_key_is_removed(template, which):
+    value = quote(generated_keys()[which], safe="")
+    out, counts = redact(template.format(value=value))
+    assert value not in out
+    assert sum(counts.values()) == 1
+    assert redact_text(out) == out
+
+
+def test_only_the_word_with_the_secret_goes():
+    key_id, _ = generated_keys()
+    line = f'"GET /work?ms=token%20{key_id}&page=caf%C3%A9 HTTP/1.1" 400'
+    assert redact_text(line) == '"GET /work?[REDACTED:aws-key-id]&page=caf%C3%A9 HTTP/1.1" 400'
+
+
+@pytest.mark.parametrize("text", [
+    '"GET /work?ms=20&q=caf%C3%A9%20cr%C3%A8me%2C%20Gr%C3%B6%C3%9Fe%2042 HTTP/1.1" 200',
+    '"GET /x%22y%5Cz?k=%22v%22 HTTP/1.1" 404',
+    "disk 100% full, token%20expired",
+])
+def test_ordinary_encoded_text_is_kept(text):
+    assert redact(text) == (text, {})
+
+
+def test_bearer_token_with_an_encoded_character_is_removed_whole():
+    head, tail = generated_keys()[1][:10], generated_keys()[1][-14:]
+    assert redact_text(f"Authorization: Bearer {head}%2F{tail}") == "Authorization: Bearer [REDACTED:bearer]"
