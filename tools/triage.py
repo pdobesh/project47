@@ -2,6 +2,7 @@
 """Call the triage agent on the live endpoint, as the owner (PLAN.md step 12, decisions T7, T8, K1, K2).
 
     python tools/triage.py --alert NodeFilesystemAlmostFull   # one triage run; writes results/agent/<run id>/
+    python tools/triage.py --alert BackupTooOld --submit      # and send its proposal to approval (project48)
     python tools/triage.py --info                             # release data of the live version, no model call
     python tools/triage.py --selfcheck                        # rows 17 to 22 of the Brief 6 matrix as rl-agent
 
@@ -71,12 +72,16 @@ def main(argv: list[str] | None = None, session_factory=ac.session_with_profile,
     what.add_argument("--alert", help="an alert with a runbook, for example NodeFilesystemAlmostFull")
     what.add_argument("--info", action="store_true", help="release data of the live version")
     what.add_argument("--selfcheck", action="store_true", help="matrix rows 17 to 22 as rl-agent")
+    top.add_argument("--submit", action="store_true",
+                     help="with --alert: send a checked proposal to the approval workflow; a human decides")
     top.add_argument("--runtime-id", help="rl_agent-<10 characters> (or RL_RUNTIME_ID)")
     top.add_argument("--profile", default=ac.DEFAULT_PROFILE, help=f"AWS profile (default {ac.DEFAULT_PROFILE})")
     top.add_argument("--endpoint", default=ac.ENDPOINT, choices=[ac.ENDPOINT, "DEFAULT"],
                      help="DEFAULT only for the test that expects AccessDenied (T7)")
     top.add_argument("--run-id", help="name of results/agent/<run id>/ (default: UTC time and the alert)")
     args = top.parse_args(argv)
+    if args.submit and not args.alert:
+        top.error("--submit needs --alert")
 
     try:
         rt_id = ac.runtime_id(args.runtime_id)
@@ -87,6 +92,8 @@ def main(argv: list[str] | None = None, session_factory=ac.session_with_profile,
         run_id = args.run_id or ac.new_run_id(label)
         payload = ({"mode": "triage", "alert": args.alert} if args.alert
                    else {"mode": "info"} if args.info else {"mode": "selfcheck"})
+        if args.submit:
+            payload["submit"] = True
         try:
             response = one_call(client, arn, payload, run_id, args.endpoint, ledger)
         except ToolError:

@@ -180,6 +180,11 @@ class GatewayTools:
         except mcp_client.CheckFailed as exc:
             raise GatewayError(mcp_client.mask(str(exc))) from None
 
+    def submit(self, proposal: dict) -> dict:
+        """Hand a checked proposal to the approval workflow (agent.submit). Never a tool of the model."""
+        result = self._portal.call(self._client.call_tool, mcp_client.OPTIONAL_TOOLS[0], proposal)
+        return mcp_client.result_body(result)
+
 
 class ToolRunner:
     """Runs the model's tool calls for one case: sets `source`, checks the answer, keeps the run log."""

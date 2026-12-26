@@ -69,6 +69,7 @@ def parts(response: dict) -> dict[str, dict]:
             "tool_calls": triage.get("tool_calls"),
             "malformed_tool_calls": triage.get("malformed_tool_calls"),
             "usage": {"input": triage.get("input_tokens"), "output": triage.get("output_tokens"), "total": triage.get("total_tokens")},
+            **({"submission": response["submission"]} if "submission" in response else {}),
         },
         **{f"responses/turn{k}.json": item for k, item in enumerate(response.get("responses") or [], 1)},
     }
