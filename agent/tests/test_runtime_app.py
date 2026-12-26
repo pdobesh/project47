@@ -212,7 +212,7 @@ def test_refused_requests_and_the_info_mode_write_no_line(monkeypatch, capsys):
 def test_the_spans_are_flushed_before_the_answer_goes_back(monkeypatch):
     events = []
     monkeypatch.setattr(telemetry, "flush", lambda: events.append("flush"))
-    monkeypatch.setattr(runtime_app, "triage", lambda alert, env: events.append(alert) or {})
+    monkeypatch.setattr(runtime_app, "triage", lambda alert, env, submit=False: events.append(alert) or {})
     runtime_app.invoke({"mode": "triage", "alert": "NodeDiskFull"})
     monkeypatch.setattr(runtime_app, "selfcheck", lambda env: pytest.fail("a bug"))
     with pytest.raises(pytest.fail.Exception):

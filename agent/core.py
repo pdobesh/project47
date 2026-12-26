@@ -110,16 +110,21 @@ def run_triage(
     return _triage(outcome, guard, result.stop_reason, result.invocation_context)
 
 
-def run_through(gateway, target, model, system_prompt: str) -> dict:
+def run_through(gateway, target, model, system_prompt: str, submit: bool = False) -> dict:
     """One run with the tools of a gateway, the same for both entry points. `gateway` is a context manager
     that gives the backend of agent.tools.ToolRunner; `target` has the alert and the `source`.
 
     Returns the parts of the record: alert, triage, tool_calls and responses. Every failure ends as an
-    escalate answer. A connection that fails is `gateway_error` with the exception's type only."""
+    escalate answer. A connection that fails is `gateway_error` with the exception's type only.
+
+    With `submit`, the checked proposal is sent to the approval workflow over the same connection
+    (agent.submit) and `submission` says what became of it."""
     from agent import strands_tools, tools  # not at module level: strands_tools loads Strands
+    from agent import submit as approval
 
     calls: list[dict] = []
     responses: list[dict] = []
+    submission: dict | None = None
     try:
         with gateway as backend:
             runner = tools.ToolRunner(target, backend)
@@ -131,10 +136,15 @@ def run_through(gateway, target, model, system_prompt: str) -> dict:
                 system_prompt,
                 recorder=responses.append,
             )
+            if submit:
+                submission = approval.send(backend, result.as_dict()["outcome"])
         triage = result.as_dict()
     except Exception as error:  # noqa: BLE001 - the connection to the gateway failed: no run, still an escalate
         triage = {"outcome": answer.escalate("gateway_error", type(error).__name__).as_dict()}
-    return {"alert": target.alert, "triage": triage, "tool_calls": calls, "responses": responses}
+    run = {"alert": target.alert, "triage": triage, "tool_calls": calls, "responses": responses}
+    if submission is not None:  # kept even if closing the connection failed afterwards
+        run["submission"] = submission
+    return run
 
 
 class ResponseHook:

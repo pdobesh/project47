@@ -11,6 +11,8 @@ Requests (decision A8):
   record of the run (decision A7): outcome with the raw and the checked proposal, counters, the
   evidence IDs, the tool calls as sent and the model's responses. The tool results are not in it: the live
   tool stored their texts. A response may quote evidence; the caller masks it all (agent.record).
+  With "submit": true (the JSON value, nothing else) the code sends a checked proposal that needs a
+  human to the approval workflow and the response has `submission` (agent.submit).
 - {"mode": "selfcheck"}: rows 17 to 22 of the Brief 6 decision matrix, called as the role of the Runtime
   (agent.selfcheck). No model call. It needs both gateway URLs, RL_GATEWAY_URL and RL_CASES_GATEWAY_URL;
   only this mode reads the second one.
@@ -66,7 +68,7 @@ class LiveTarget:
     source: str = LIVE_SOURCE
 
 
-def triage(alert: object, env: Mapping[str, str]) -> dict:
+def triage(alert: object, env: Mapping[str, str], submit: bool = False) -> dict:
     """One triage run. Every failure of the run itself ends as an escalate answer in the record; the
     request errors (alert, configuration) are the caller's and are returned as error bodies."""
     from agent import core, model, prompts, telemetry, tools
@@ -79,7 +81,7 @@ def triage(alert: object, env: Mapping[str, str]) -> dict:
         llm = model.build(env)  # creates the Bedrock client, so it comes after every check that can fail
     except ValueError:  # model.ConfigError and the endpoint check: the message may name a variable, not a value
         return dict(CONFIG)
-    run = core.run_through(gateway, LiveTarget(alert), llm, prompts.system_prompt())
+    run = core.run_through(gateway, LiveTarget(alert), llm, prompts.system_prompt(), submit=submit)
     telemetry.log_run(run["triage"], run["tool_calls"], env.get(RELEASE_VARIABLES["release"]))
     return {**info(env), "mode": "triage", **run}
 
@@ -105,7 +107,9 @@ def invoke(payload: dict) -> dict:
     from agent import telemetry
 
     try:
-        return triage(payload.get("alert"), os.environ) if mode == "triage" else selfcheck(os.environ)
+        if mode == "selfcheck":
+            return selfcheck(os.environ)
+        return triage(payload.get("alert"), os.environ, submit=payload.get("submit") is True)
     finally:
         telemetry.flush()
 
