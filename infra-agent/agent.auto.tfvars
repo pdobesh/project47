@@ -5,4 +5,4 @@
 platform_version = "V1"
 
 # live_version is the runtime version the endpoint live serves. The first apply creates version 1.
-live_version = "4"
+live_version = "3"
