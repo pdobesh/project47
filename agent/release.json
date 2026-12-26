@@ -1,13 +1,13 @@
 {
-  "git_sha": "eb5d5c558ce5294bd181928dab0aa23f9222aa0e",
+  "git_sha": "a71134be754c72f307ebecefd25567f844373e62",
   "model_id": "amazon.nova-lite-v1:0",
   "policy_hash": "0b1db9e533b3997d3ab517a888f629d9cc1cf02a1471071c9c276928c537ebab",
   "prompt_hash": "f0879b7c961e35b52712ce44504c4d73aa1b0063922bd9996376d729593df9ee",
-  "published_by_run": "51846861992",
+  "published_by_run": "51942754258",
   "s3_key": "agent/agent.zip",
-  "s3_version_id": "eopx00fa1N7YFcOEVaBRZfVGtJCbetp6",
+  "s3_version_id": "Bt62rHCKKVvHr8aFTjPbMAbAqJtbmfI0",
   "tool_manifest_hash": "474d5112d666374d38c876fdce64dd08804386b68992763a6abb42a4d7733cbc",
-  "version": "2026.12.25-8",
-  "zip_sha256": "7cc8870ec1058db018ef4d867f342bbbd15a127faa9d7ff8da26c9f05703580f",
-  "zip_sha256_base64": "fMiHDsEFjbAY702GfzQru9FaEn+qnX/42ibJ8FcDWA8="
+  "version": "2026.12.26-9",
+  "zip_sha256": "ab9af19c0ac947fc9687059324a473f8a911b645d00d3e369c86db4b8275d6c8",
+  "zip_sha256_base64": "q5rxnArJR/yWhwWTJKRz+KkRtkXQDT42nIbbS4J11sg="
 }
