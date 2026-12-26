@@ -170,3 +170,95 @@ identity can reach the live gateway before Brief 7), with the owner's admin prof
 - What this does not show: the gateway, IAM or Cedar on the path, and how fast `off` reaches a run in progress.
   The probe waits for the cache to expire, so the up-to-10-second delay of decision K1 is not measured here; the
   Brief 7 test `tools/killswitch_test.py` measures it through the runtime.
+
+## Brief 7: telemetry carries the content unless it is filtered (2026-12-22)
+
+Decisions O2 and O3 (no evidence text in telemetry, one line of metrics per run) were written down but not as
+code, and the step list named only their check, at the end. A local start through the real AWS distribution of
+OpenTelemetry, with canary strings, showed that without a filter all seven kinds get out: prompt, evidence,
+thinking, answer, tool, tool input and error (PLAN.md, "The first model runs on the Runtime";
+`agent/telemetry.py`, commit `1270183`). The model was not run on the deployed Runtime before the filter was.
+
+- `agent/tests/test_telemetry.py` keeps both halves: with the filter no canary is in the output, and in the
+  control without it every canary is. The control shows that the test can find a leak.
+- One layer can hide that another is missing, so the test also checks that each layer leaves its own trace, and
+  tries the span filter and the content switches each alone.
+- The filter has to reach into the SDK, because nothing public replaces the span processors (PLAN.md, O2). The
+  agent does not start if it cannot install the filter.
+- On the Runtime, AWS adds 14 attributes of its own to the agent's spans after the filter. In the runs of
+  2026-12-23 they held only metadata, such as the model name and token counts (PLAN.md). An allow-list in the
+  agent does not cover them.
+
+## Brief 7: the gateway log and the live evidence (2026-12-23 and 24)
+
+B5 (section 5 above) saw on 2026-12-17 that the application log of a gateway holds the whole request and answer
+of a tool call, and accepted it, because the answer is redacted first. Nobody compared that with decision O2,
+which allows no evidence text in a log, until 2026-12-23 (PLAN.md, progress of that day).
+
+- The live gateway now leaves the field `body` out of its log delivery (commit `5114802`). AWS can leave out only
+  the whole field, so the policy decision and the caller go with it. The decision is still in the spans; the
+  caller is not. The cases gateway keeps every field.
+- A changed delivery needed one more permission for the apply role, `logs:UpdateDeliveryConfiguration`.
+- Checked on 2026-12-24 with no node running: the live gateway's log of that hour had no message body, and the
+  log of the cases gateway had the canary once, as expected (PLAN.md, step 13). The log search has no saved
+  record in the repository, and a run that returns evidence from a node was still open.
+
+## Brief 7: the first runs with the real model (2026-12-22 and 23)
+
+- **On the Runtime, before the model.** The run of 2026-12-22 16:58:28 UTC reached version 1 and ended as
+  `escalate` with `gateway_error` before any model call (`results/agent/20261222T165828Z-*/`): version 1 required
+  the live gateway to serve exactly the agent's two tools, and since 2026-12-18 it also shows a tool of another
+  project that shares it (PLAN.md).
+- **The first two model runs on the Runtime** (version 3, 2026-12-23 14:05 and 14:11 UTC) went the same way:
+  three turns, 6 134 tokens, two `get_evidence` calls that ended as `no_target` because no node was running, and
+  the model's own `escalate` (`results/agent/20261223T*/`, commit `7b073d1`). The log search found no prompt,
+  runbook or answer. These runs had no evidence text, so they could not test whether it leaks.
+- **Local runs (2026-12-22), seven with Nova Lite:** `disk-01` ended right in 4 of 4, `release-01` in 1 of 3
+  (PLAN.md; no saved record).
+
+## Brief 7: the answer tool and the short commit hash (2026-12-22)
+
+Strands builds the answer tool from the Pydantic model. The description it gave the model said less than the check
+demands: the nullable `revert_commit` was not required, and the patterns of schema 2 were missing. A series of 32
+runs on two recorded cases compared it with the description of schema 2; the rule for adopting the change was fixed
+before the first run (PLAN.md; commits `852376d` and `a75fb1a`; the runs are not saved in the repository).
+
+| | old description | as schema 2 |
+|---|---|---|
+| first answer refused | 10 of 16 | 6 of 16 |
+| ended right (root cause and action class) | 4 of 16 | 12 of 16 |
+| tokens per run | 8 271 | 10 325 |
+
+- All four wrong runs with the corrected description gave the short commit hash (commit `f129237`). Its pattern
+  was checked only after Strands, so the run escalated with no second attempt.
+- The answer tool now checks the pattern itself. A short hash counts as a malformed tool call and gets the one
+  repair turn of A5; a second wrong answer escalates. The code edits no answer. The tool the model sees did not
+  change. The repair was tested with a fake model only.
+- A refused answer had not been counted: `malformed_tool_calls` stayed 0 because the answer tool was left to
+  Strands (commit `e9f0590`).
+- Two cases, and runs of one case resemble each other: the table compares two descriptions and is no success rate.
+
+## Brief 7: what a failed request costs in a live measurement (2026-12-22 and 23)
+
+A live measurement is paid in model tokens and in the owner's time, and some steps cannot simply be repeated.
+These were fixed in the tools; the commit messages do not say that any of them had lost a live measurement.
+
+- By default botocore waits 60 s and makes up to three attempts, so one slow triage call could start three model
+  runs. The owner's tools now wait 180 s and make one attempt (commit `18d0ddd`).
+- A session stop that timed out raised in `finally` and took the answer of the run with it. The answer is now
+  recorded and the session stays open in the ledger (commit `4963d1f`).
+- Found by reading the tools before their first real run (commit `6f3f620`): the kill switch test now tries
+  five times to switch the agent on again and records a failed call as a run; the rollback test counts a failed
+  probe and goes on; the drill does not start while the agent is switched off.
+
+## Brief 7: how fast the kill switch reaches the Runtime (2026-12-24)
+
+`tools/killswitch_test.py`, run by the owner (`results/killswitch/20261224T174801Z.json`): **13 s** from `off`
+confirmed (17:47:16 UTC) to the end of the first refused run (`agent_disabled`, 17:47:29 UTC). After `on`, the next
+run ended with no reason.
+
+- The 13 s is not the delay of the switch alone: its resolution is one run length plus the live tool's cache of up
+  to 10 s (K1).
+- The run that was in progress when `off` was confirmed (started 17:46:55, ended 17:47:22 UTC) ended with no
+  reason. The record does not say when its tool calls happened, so it does not show how `off` acts on a run
+  between two of them.
