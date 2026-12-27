@@ -8,8 +8,10 @@
 A run goes through agent.core.run_through(), as in agent/runtime_app.py: the same tools, limits, answer
 check and reason codes. Only the arguments differ: the cases gateway (endpoint from --endpoint or
 RL_CASES_GATEWAY_URL), `source = case:<number>` set by the code (S3), and the identity, which Strands
-takes from AWS_PROFILE; main() sets that to --profile. The model and the Region are the constants of
-agent.bedrock, which a release takes too. `--tools local` serves the same tool answers without a gateway.
+takes from AWS_PROFILE; main() sets that to --profile. A static access key or a Bedrock API key in the
+environment would win over AWS_PROFILE, so main() refuses to run with one. The model and the Region are
+the constants of agent.bedrock, which a release takes too. `--tools local` serves the same tool answers
+without a gateway.
 
 It prints the answer the Runtime would give, without the model's responses and with the cost. `--save`
 writes a masked run log to results/gateway/agent-<number>-<date>.json. `--record` writes the record of
@@ -52,6 +54,10 @@ MAX_TOKENS_PER_RUN = 40_000
 # guide recommends against ModelErrorException (first live run, 2026-12-15; before: maxTokens 800, no topK).
 INFERENCE = {"maxTokens": 2000, "temperature": 0}
 ADDITIONAL_FIELDS = {"inferenceConfig": {"topK": 1}}
+
+# botocore prefers these to a profile named by AWS_PROFILE: the key pair signs as whoever it belongs to,
+# the Bedrock API key replaces the signature.
+OVERRIDES_PROFILE = ("AWS_ACCESS_KEY_ID", "AWS_BEARER_TOKEN_BEDROCK")
 
 SYSTEM_PROMPT = prompts.system_prompt()
 
@@ -309,6 +315,9 @@ def main(argv: list[str] | None = None) -> int:
         gateway = contextlib.nullcontext(tools.LocalGateway()) if args.tools == "local" else tools.GatewayTools(args.endpoint, args.profile)
     except ValueError as exc:
         parser.error(str(exc))
+    found = [name for name in OVERRIDES_PROFILE if name in os.environ]  # names only, never a value
+    if found:
+        parser.error(f"unset {' and '.join(found)}: Bedrock would use it instead of --profile")
     os.environ["AWS_PROFILE"] = args.profile  # decision A2: BedrockModel takes no session together with a Region
     entry = case_entry(case_dir)
     report = run_case(entry, gateway)

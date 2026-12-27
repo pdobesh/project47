@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("strands", reason="the agent packages are not in requirements-ci.txt")
 pytest.importorskip("bedrock_agentcore", reason="the agent packages are not in requirements-ci.txt")
 
-from agent import local, model, prompts, record, runtime_app, tools  # noqa: E402
+from agent import local, mcp_client, model, prompts, record, runtime_app, tools  # noqa: E402
 from agent.corpus import CASES_DIR, case_entry  # noqa: E402
 from agent.tests import fakes  # noqa: E402
 from agent.tests.fake_model import ScriptedModel, call, report  # noqa: E402
@@ -53,6 +53,13 @@ def answer_with(**fields):
 
 def broken(index):
     raise RuntimeError("the service quotes the prompt")
+
+
+@pytest.fixture(autouse=True)
+def no_static_keys(monkeypatch):
+    """main() refuses these; the shell that runs the tests may have them."""
+    for name in local.OVERRIDES_PROFILE:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
@@ -140,6 +147,41 @@ def test_record_writes_the_record_with_the_responses(monkeypatch, tmp_path, caps
     assert "responses" not in json.loads(capsys.readouterr().out)
     with pytest.raises(SystemExit):  # the folder exists: refused before the model is built
         local.main(command)
+
+
+@pytest.mark.parametrize("name", local.OVERRIDES_PROFILE)
+def test_a_credential_that_would_win_over_the_profile_is_refused(monkeypatch, capsys, name):
+    monkeypatch.setenv("AWS_PROFILE", "before")
+    monkeypatch.setenv(name, "not-a-real-value")
+    monkeypatch.setattr(model, "build", lambda env: pytest.fail("model built"))
+    with pytest.raises(SystemExit) as stop:
+        local.main(["--case", "c011", "--tools", "local"])
+    error = capsys.readouterr().err
+    assert stop.value.code == 2 and name in error and "not-a-real-value" not in error
+
+
+@pytest.mark.parametrize("name", ["two words", ".hidden", "x" * 65])
+def test_record_refuses_a_folder_without_a_plain_name(monkeypatch, tmp_path, capsys, name):
+    monkeypatch.setattr(model, "build", lambda env: pytest.fail("model built"))
+    with pytest.raises(SystemExit) as stop:
+        local.main(["--case", "c011", "--tools", "local", "--record", str(tmp_path / name)])
+    assert stop.value.code == 2 and "plain name" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_save_after_a_gateway_error_writes_the_run_log_of_the_escalation(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("AWS_PROFILE", "before")
+    monkeypatch.setattr(model, "build", lambda env: ScriptedModel([READ, REPORT]))
+    monkeypatch.setattr(tools, "GatewayTools", lambda *args, **kwargs: Gateway(fail=True))
+    monkeypatch.setattr(mcp_client, "RESULTS", tmp_path)
+    assert local.main(["--case", "c011", "--save"]) == 0
+    [path] = tmp_path.glob("agent-c011-*.json")
+    text = path.read_text(encoding="utf-8")
+    saved = json.loads(text)
+    assert saved["outcome"]["violation"] == "gateway_error" and saved["outcome"]["final"] == policy.ESCALATE
+    assert saved["steps"] == saved["tool_calls"] == [] and saved["schema_2_problems"] is None
+    assert saved["usage"] == {"input": 0, "output": 0}
+    assert "111122223333" not in text + capsys.readouterr().out  # the exception's message stays out
 
 
 @pytest.mark.parametrize("options", [

@@ -125,6 +125,8 @@ def test_a_bad_endpoint_is_refused_before_anything_connects(monkeypatch, url):
 def use_model(monkeypatch, turns):
     """The scripted model in place of Bedrock. main() sets AWS_PROFILE; monkeypatch restores it."""
     monkeypatch.setenv("AWS_PROFILE", "before")
+    for name in agent.OVERRIDES_PROFILE:  # main() refuses these
+        monkeypatch.delenv(name, raising=False)
     model = fake_model.ScriptedModel(turns)
     monkeypatch.setattr("agent.model.build", lambda env: model)
     return model
