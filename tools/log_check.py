@@ -13,7 +13,8 @@ text that must stay inside is a finding whichever session wrote it. Run it at le
 the run: before that, logs can still be on their way and the result is "not proven".
 
     forbidden text   the system prompt, the runbooks, the model's answer and the evidence the run read, in
-                     every log group of the region, as written and as agent.mcp_client.mask leaves it. The
+                     every log group of the region, as written and URL-decoded, each also as
+                     agent.mcp_client.mask leaves it. The
                      markers `CANARY-` and `<thinking>` and every --canary TEXT too
     control          a search that finds nothing proves something only if it can find the run. So the session
                      ID or the trace ID of the run must be in the same log. The log of the live gateway has
@@ -26,9 +27,12 @@ the run: before that, logs can still be on their way and the result is "not prov
 The log of the cases gateway keeps the message bodies by decision, so a runbook there is no finding.
 
 Limits: a text is searched in windows of 32 characters, 16 apart, so a quote shorter than 47 characters can
-be missed, and a line shorter than 24 characters is not searched. What the model wrote between its tool
+be missed. Lines shorter than 24 characters are searched only joined with the short lines next to them, so
+one alone between longer lines, or a run of them that stays under 24 characters, is not searched. Base64
+and other encodings than JSON escapes and URL encoding are not decoded. What the model wrote between its tool
 calls is not recorded, so only its markers can be searched. The prompt is taken from this checkout and
-from its Git history; the runbooks are those of this checkout, and the ones the run read are evidence too.
+from its Git history; only this checkout's runbooks are searched as runbooks (the ones the run read are
+searched as evidence).
 
 The output holds names and counts, never a text from a log, the evidence or the answer, and it goes
 through tools/mask.py: it may be pasted into a pull request.
@@ -50,6 +54,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import unquote, unquote_plus
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -164,14 +169,26 @@ def plain(text: str) -> str:
 
 
 def pieces(text: str) -> set[str]:
-    """Windows of each line, so that a part of it is found too. A line of 24 to 31 characters is one piece."""
-    found = set()
-    for line in text.splitlines():
-        line = plain(line).strip(" -*#`|>")
+    """Windows of each line, so that a part of it is found too, and of each run of short lines joined. A line or
+    run of 24 to 31 characters is one piece."""
+    found, short = set(), []
+
+    def add(line: str) -> None:
+        line = line.strip(" -*#`|>")
         if SHORTEST <= len(line) < WINDOW:
             found.add(line)
         if len(line) >= WINDOW:  # the last window ends with the line
             found.update(line[i:i + WINDOW] for i in (*range(0, len(line) - WINDOW + 1, STEP), len(line) - WINDOW))
+
+    for line in text.splitlines():
+        line = plain(line).strip()
+        if len(line.strip(" -*#`|>")) >= SHORTEST:
+            add(" ".join(short))
+            short = []
+            add(line)
+        elif line:  # a blank line does not end a run: plain() makes one space of it
+            short.append(line)  # with its list or table marks, which are in a log that quotes several lines
+    add(" ".join(short))
     return found
 
 
@@ -218,16 +235,19 @@ def check_groups(logs: Mapping[str, list[str]], ids: set[str], forbidden: Mappin
     markers = [*MARKERS, *(plain(canary) for canary in canaries)]
     for name, messages in sorted(logs.items()):
         raw = "\n".join(messages)
+        # A logged URL holds its text percent-encoded, and with `+` for a space after quote_plus.
+        forms = list(dict.fromkeys((raw, unquote(raw), unquote_plus(raw))))
         text = plain(raw)
+        decoded = "\n".join(map(plain, forms))
         control = any(value.lower() in text for value in ids)
         if control:
             controlled.add(name)
         # The records in Git are masked, the logs may not be: search what was written and what mask() makes of it.
-        haystack = f"{text}\n{plain(mask_record(raw))}"
+        haystack = "\n".join([decoded, *(plain(mask_record(form)) for form in forms)])
         hits = search(haystack, forbidden, plain(schema) if GATEWAY in name else "")
         if CASES_GATEWAY in name:
             hits.pop("runbooks", None)
-        if number := sum(marker in text for marker in markers):
+        if number := sum(marker in decoded for marker in markers):
             hits["marker"] = number
         if hits:
             found.wrong.append(f"{name} holds forbidden text: {counts(hits)}")
@@ -414,7 +434,7 @@ def check(session, run_id: str, telemetry, results: Path, now: datetime, out, ca
     elif not ids:
         found.unproven.append("the run read evidence, but evidence.json has no evidence ID")
     if any(not pieces(text) for text in texts):
-        found.unproven.append("an evidence text has no line long enough to search for")
+        found.unproven.append("an evidence text has no line or run of lines long enough to search for")
     versions = prompts(ac.REPO)
     if meta.get("prompt_hash") not in {hashlib.sha256(normalize(text.encode("utf-8"))).hexdigest() for text in versions}:
         found.unproven.append("the prompt of the run is neither in this checkout nor in its history")

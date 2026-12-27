@@ -6,6 +6,7 @@ import json
 import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from urllib.parse import quote, quote_plus
 
 import pytest
 
@@ -374,3 +375,38 @@ def test_an_older_prompt_of_the_history_is_searched(monkeypatch):
 
     monkeypatch.setattr(lc.subprocess, "run", run)
     assert lc.prompts(lc.ac.REPO) == [(lc.ac.REPO / lc.PROMPT_FILE).read_text(encoding="utf-8"), "an older prompt"]
+
+
+@pytest.mark.parametrize("encode", [quote, quote_plus, lambda text: quote(text, safe="")])
+def test_url_encoded_text_is_found(check, world, encode):
+    world.logs[RUNTIME].append(f"GET /x?q={encode(EVIDENCE)}&m={encode('<thinking>')}")
+    code, text = check()
+    assert code == 1
+    assert re.search(rf"WRONG: {RUNTIME} holds forbidden text: .*evidence \d.*marker 1", text)
+    assert "only-in-this" not in text
+
+
+def test_a_plus_stays_a_plus_after_quote():
+    line = "fake a+b text with a space in it"
+    found = lc.Findings()
+    lc.check_groups({RUNTIME: [quote(line)]}, set(), {"evidence": lc.pieces(line)}, "", found)
+    assert any("evidence" in text for text in found.wrong)
+
+
+@pytest.mark.parametrize("block", [
+    "fake-unit-a  failed\nfake-unit-b  failed\n\nfake-unit-c  active",
+    "- first fake item\n- second fake item\n- third fake item",
+])
+def test_short_lines_in_a_row_are_found(check, world, block):
+    world.objects[f"live/{KEY}.txt"] = f"a fake header line that is long enough\n{block}"
+    world.logs[RUNTIME].append(json.dumps({"text": block}))
+    code, text = check()
+    assert code == 1
+    assert f"{RUNTIME} holds forbidden text: evidence" in text
+    assert "fake" not in text
+
+
+def test_a_short_line_alone_or_a_short_run_is_no_piece():
+    long = "a fake line that is long enough to search"
+    assert lc.pieces(f"short one\n{long}\nshort two") == lc.pieces(long)
+    assert lc.pieces("ab\ncd\nef") == set()
