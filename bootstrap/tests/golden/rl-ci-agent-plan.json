@@ -176,8 +176,7 @@
           "StringEquals": {
             "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
             "token.actions.githubusercontent.com:job_workflow_ref": [
-              "pdobesh/project47/.github/workflows/terraform.yml@refs/heads/main",
-              "pdobesh/project47/.github/workflows/release.yml@refs/heads/main"
+              "pdobesh/project47/.github/workflows/terraform.yml@refs/heads/main"
             ],
             "token.actions.githubusercontent.com:sub": [
               "repo:pdobesh@354404008/project47@1499406547:ref:refs/heads/main"

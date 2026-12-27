@@ -132,6 +132,8 @@ locals {
     "${local.workflows}/terraform.yml@refs/heads/main",
     "${local.workflows}/release.yml@refs/heads/main",
   ]
+  # Only terraform.yml assumes the plan role; release.yml assumes the deploy role alone.
+  plan_workflows = ["${local.workflows}/terraform.yml@refs/heads/main"]
 
   # A pull request runs the branch's own workflow file, so pinning the file adds nothing there; the
   # statement requires the workflow name instead. On main and in the environment prod only merged
@@ -139,7 +141,7 @@ locals {
   github_claims = {
     "rl-ci-agent-plan" = {
       PullRequest = { sub = ["${local.github}pull_request"], workflow = ["terraform"] }
-      Main        = { sub = ["${local.github}ref:refs/heads/main"], job_workflow_ref = local.main_workflows }
+      Main        = { sub = ["${local.github}ref:refs/heads/main"], job_workflow_ref = local.plan_workflows }
     }
     "rl-ci-agent-deploy" = {
       ProdEnvironment = { sub = ["${local.github}environment:prod"], job_workflow_ref = local.main_workflows, ref = ["refs/heads/main"] }

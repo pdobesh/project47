@@ -256,8 +256,8 @@ Steps 1 to 14 are done. What is left:
 | 16 | **Records and README done 2026-12-28; `stop_sessions.py` and nodes off open.** B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py --validate`, then `--readme` (C runs it: it reads files only); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
 | 17 | End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator` by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
 
-Small open items: archive `project46`; a lifecycle rule for `project47/plans/`; narrow the `main` trust of
-`rl-ci-agent-plan` to `terraform.yml`; check the credit and the Bedrock budget e-mail.
+Small open items: archive `project46`; a lifecycle rule for `project47/plans/`; apply the narrowed `main` trust of
+`rl-ci-agent-plan` (`terraform.yml` only; changed here, not yet applied from `project48`); check the credit and the Bedrock budget e-mail.
 
 ---
 
