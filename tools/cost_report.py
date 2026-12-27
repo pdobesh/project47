@@ -16,6 +16,10 @@ ledger, does drill.json keep its contract, and does agent.answer.finalize give t
 escalation with a reason code. And every session of results/agent/sessions.jsonl has to be stopped. A
 problem line names fields, counts and IDs, never a text of an answer.
 
+--validate alone also asks for what PLAN.md, section 9 wants of the whole set: at least two live runs of
+each drill, and for each of these a trace ID and the model's responses. A live run that recorded no trace ID
+gets it from tools/fill_trace_ids.py. --readme does not ask for this, so it can write a part of the runs.
+
 Expected root cause: no file here defines one per scenario. The recorded cases define one per alert
 (cases/case_map.yaml, cases/<case>/expected.json), so a drill is compared with the one fault its alert
 has there, and a run on a healthy system with `none`. Without exactly one answer there is no verdict.
@@ -54,6 +58,10 @@ DRILL = "drill.json"
 DRILL_KEYS = {"scenario", "alert", "node", "fault_started_at", "alert_fired_at", "proposal_at", "trace_id"}
 FAULTS = ("disk-full", "oom-kill", "silent-stop")  # the drills of PLAN.md, step 14
 HEALTHY = "false-page"  # a run on a healthy system: no fault and no alert time
+# Beside DRILL_KEYS, only in a record that tools/fill_trace_ids.py has filled.
+SOURCE_KEY, FILLED_LATER = "trace_id_source", "aws/spans, filled later by tools/fill_trace_ids.py"
+TRACE = re.compile(r"[0-9a-f]{32}")
+RUNS_PER_FAULT = 2  # PLAN.md, step 14
 
 # USD in eu-north-1, AWS Price List API, publication 2026-11-30 (PLAN.md, section 0). For the Runtime the
 # dearer pair "v2", as in the estimate of section 8. The price of the model is in agent/pricing.json.
@@ -85,6 +93,7 @@ class Run:
     proposal: dict
     meta: dict
     drill: dict | None
+    responses: bool = False  # responses/turn<k>.json: at least turn 1, each a JSON object
 
 
 @dataclass(frozen=True)
@@ -146,7 +155,10 @@ def read_runs(root: Path, problems: list[str]) -> list[Run]:
         files = {name: read_json(folder / name, problems) for name in names}
         if None in files.values():
             continue
-        run = Run(folder.name, files["evidence.json"], files["proposal.json"], files["meta.json"], files.get(DRILL))
+        turns = [read_json(path, problems) for path in sorted(folder.glob("responses/turn*.json"))]
+        responses = (folder / "responses" / "turn1.json").is_file() and None not in turns
+        run = Run(folder.name, files["evidence.json"], files["proposal.json"], files["meta.json"], files.get(DRILL),
+                  responses)
         if run.drill is not None and (problem := drill_problem(run.drill, run.evidence.get("alert"))):
             problems.append(f"{run.run_id}/{DRILL}: {problem}")
         if run.meta.get("model_id") != pricing.load()["model_id"]:
@@ -157,8 +169,9 @@ def read_runs(root: Path, problems: list[str]) -> list[Run]:
 
 def drill_problem(drill: dict, alert: object) -> str | None:
     """What breaks the contract with tools/drill.py. `alert`: the one the agent got."""
-    if set(drill) != DRILL_KEYS:
-        return f"missing or unknown keys: {', '.join(sorted(set(drill) ^ DRILL_KEYS))}"
+    keys = set(drill) - {SOURCE_KEY}
+    if keys != DRILL_KEYS:
+        return f"missing or unknown keys: {', '.join(sorted(keys ^ DRILL_KEYS))}"
     if drill["alert"] != alert:
         return "its alert is not the one the agent got"
     times = [drill["fault_started_at"], drill["alert_fired_at"], drill["proposal_at"]]
@@ -236,6 +249,21 @@ def validate(records: Records) -> list[str]:
         if in_ledger and run.run_id not in in_ledger:
             problems.append(f"{run.run_id}: its session is not in sessions.jsonl")
     problems += [f"sessions.jsonl: {s.session_id} is not stopped" for s in records.sessions if s.stopped is None]
+    return problems
+
+
+def incomplete(records: Records) -> list[str]:
+    """What is still missing for PLAN.md, section 9, check 2, one line each. Runs on a healthy system and
+    other drills are not among its six."""
+    drills = [run for run in records.runs if run.drill and run.drill.get("scenario") in FAULTS]
+    counts = Counter(run.drill["scenario"] for run in drills)
+    problems = [f"live runs: {counts[fault]} of {fault}, {RUNS_PER_FAULT} are needed"
+                for fault in FAULTS if counts[fault] < RUNS_PER_FAULT]
+    for run in drills:
+        if not TRACE.fullmatch(str(run.drill.get("trace_id"))):
+            problems.append(f"{run.run_id}/{DRILL}: no trace_id of 32 hex digits")
+        if not run.responses:
+            problems.append(f"{run.run_id}: no responses/turn<k>.json of the model")
     return problems
 
 
@@ -439,6 +467,8 @@ def main(argv: list[str] | None = None, results: Path = REPO / "results", cases:
     args = top.parse_args(argv)
     records = load(results)
     problems = validate(records) if args.validate or args.readme else records.problems
+    if args.validate:
+        problems += incomplete(records)
     for problem in problems:
         out(problem)
     if problems:
