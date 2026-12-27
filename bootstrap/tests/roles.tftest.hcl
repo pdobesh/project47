@@ -675,6 +675,14 @@ run "trust_and_shape_of_every_role" {
   }
 
   assert {
+    condition = [
+      for s in output.role_documents["rl-ci-agent-plan"].trust_policy.Statement :
+      s.Condition.StringEquals["token.actions.githubusercontent.com:job_workflow_ref"] if s.Sid == "Main"
+    ] == [["pdobesh/project47/.github/workflows/terraform.yml@refs/heads/main"]]
+    error_message = "On main, rl-ci-agent-plan is assumed from terraform.yml only."
+  }
+
+  assert {
     condition = alltrue([
       for role, doc in output.role_documents :
       jsonencode(doc.trust_policy.Statement[0].Condition) == jsonencode({

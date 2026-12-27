@@ -35,7 +35,7 @@ artifacts.
    service-linked role), the OIDC provider, the gateways, the policy engine or the other state files.
 3. Trust: `sts:AssumeRoleWithWebIdentity`, `StringEquals` only, `aud = sts.amazonaws.com`, `sub` with
    the numeric owner and repository IDs. The plan role trusts pull requests of `terraform.yml` and
-   `main` runs of `terraform.yml` and `release.yml`, pinned by `job_workflow_ref`. The deploy role
+   `main` runs of `terraform.yml`, pinned by `job_workflow_ref`. The deploy role
    trusts only the environment `prod` (required reviewer: the owner, admins cannot bypass,
    branch `main` only), pinned by `job_workflow_ref` and `ref = refs/heads/main`.
 4. Credentials come from `tools/oidc_env.sh` of Brief 5b: the token goes to a mode-600 file and is
