@@ -5,8 +5,13 @@ doubt, switch it off first (step 1) and look for the cause afterwards.
 
 Run every command in WSL bash, from the root of the checkout that you use for live runs. Its `.venv` is needed, and
 its file `results/agent/sessions.jsonl` knows the sessions to stop. The tools choose their own AWS profile
-(`rl-operator`). The runtime ID below is from 2026-12-21; a new runtime has a new one
-(`terraform output runtime_id` in `infra-agent/`).
+(`rl-operator`). The runtime ID below is from 2026-12-21; a new runtime has a new one. Read it with the read-only
+profile. The folder must have been initialised once: make `infra-agent/backend.hcl` from `backend.hcl.example` and run
+the command below with `init -backend-config=backend.hcl` in place of `output -raw runtime_id`.
+
+```bash
+WSLENV=AWS_PROFILE AWS_PROFILE=default terraform.exe -chdir=infra-agent output -raw runtime_id
+```
 
 ## 1. Switch off
 
@@ -31,6 +36,11 @@ If it fails, write the same switch with the other role that may (`rl-apply`), or
 | Every run that calls a tool: it ends as `escalate` with the reason `agent_disabled` | A run that needs no more tools (it can still return a proposal), and a tool call already in progress |
 | | The gateways, the recorded cases (`rl-triage`), and Brief 8's own tool on the same gateway, which `project48` runs |
 
+**If something leaks:** for **evidence** the switch helps: no new evidence is read (a tool call already in progress
+still ends). For the **prompt** it does not help at once: new runs still start and send the prompt to the model before
+their first tool call. So also stop every caller (step 2), make no run with `--alert` (step 3), and roll back the release
+that leaks (step 6).
+
 ## 2. Stop what is running
 
 Only the owner's tools call the agent; nothing starts it by itself. Press Ctrl+C in every window that runs `triage.py`
@@ -48,7 +58,8 @@ ends by itself: after 5 minutes idle, 15 minutes at most.
 
 ## 3. Check that it is off
 
-Wait 10 seconds, then make one run. It costs a few model tokens.
+Wait 10 seconds, then make one run. It costs a few model tokens. **If the prompt leaks, do not:** the run sends the
+prompt again. Use `--selfcheck` as described below, which needs no model.
 
 ```bash
 .venv/Scripts/python.exe tools/triage.py --alert NodeFilesystemAlmostFull --runtime-id rl_agent-JwXDrG2BM9
@@ -77,7 +88,8 @@ call in `evidence.json`.
 | Sign | Meaning | Does the switch help? |
 |---|---|---|
 | Alarm in `ALARM` | More than 200,000 tokens in 5 minutes. A run is capped at about 40,000, so it is many runs, not one | Partly: runs get shorter. Stop the caller (step 2) |
-| Wrong or unsafe proposals; evidence or prompt text in a log | The agent does harm by running | **Yes**, at once |
+| Wrong or unsafe proposals; evidence text in a log | The agent does harm by running | **Yes**, at once |
+| Prompt text in a log | Every run that reaches the model can write it again | **Only in part** (step 1). Stop the caller (step 2) and roll back (step 6) |
 | `limit_*`, `loop_detected`, `malformed_tool_call`, `unknown_tool`, `structured_output` | The model does not finish properly. Each run has already stopped itself | Yes, if it repeats. Suspect the last release |
 | `schema`, `evidence_id`, `policy`, `low_confidence` (only in `meta.json`; `limit` is `null`) | The checks refused the model's answer | Same |
 | `agent_disabled` | The switch is off, or the live tool cannot read it | It is already off. Check `agent_switch.py status` |
@@ -123,9 +135,9 @@ not recognise a failed release or a stale backup there, so **`none` does not mea
 
 Only after step 1: a rollback needs a pull request and your approval.
 
-> **TODO: the rollback time is not measured yet** (step 12 of `PLAN.md`). Fill both from `results/rollback/`:
-> from merge to the old version, with the wait for the approval: `<NOT MEASURED: merge_to_old_version_seconds>`;
-> from the start of the apply to the old version: `<NOT MEASURED: rollback_seconds>`.
+Measured once, on 2026-12-26, from version 4 to 3 (`results/rollback/20261226T113641Z.json`): **701 s** from the merge to
+the old version answering, of which 672 s passed before the `apply` job started (mostly the wait for the approval);
+**12 s** from the start of `terraform apply` to the old version.
 
 1. Choose the version. **Never 1 or 2:** version 1 cannot use the gateway, version 2 writes prompts and evidence to the
    logs. The oldest version to go back to is 3 (release `2026.12.23-6`, prompt hash `fa204a1d…`). If `live` serves
