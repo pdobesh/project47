@@ -24,6 +24,10 @@ def raw(cause, action, **changes):
             "runbook_step": None, "revert_commit": None, "summary": SUMMARY, **changes}
 
 
+def counts(disk_full, oom_kill, silent_stop):
+    return f"live runs per scenario: disk-full {disk_full}, oom-kill {oom_kill}, silent-stop {silent_stop}"
+
+
 def change(path, **changes):
     path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), **changes}), encoding="utf-8")
 
@@ -55,10 +59,11 @@ class Lab:
             "triage": {"outcome": outcome.as_dict(), "reason": outcome.violation, "stop_reason": "end_turn",
                        "turns": 4, "tool_calls": 3, "malformed_tool_calls": 0, "evidence_ids": [EVIDENCE],
                        "input_tokens": tokens[0], "output_tokens": tokens[1], "total_tokens": sum(tokens), **triage},
+            "responses": [{"stopReason": "tool_use"}] if scenario else [],
         }, self.agent, run_id)
         if scenario:
             fault = scenario != "false-page"
-            drill = {"scenario": scenario, "alert": alert, "node": "project43", "trace_id": None,
+            drill = {"scenario": scenario, "alert": alert, "node": "project43", "trace_id": "f" * 32,
                      "fault_started_at": f"{day}:00:00Z" if fault else None,
                      "alert_fired_at": f"{day}:06:10Z" if fault else None, "proposal_at": f"{day}:06:30Z"}
             (folder / "drill.json").write_text(json.dumps(drill), encoding="utf-8")
@@ -98,7 +103,48 @@ def lab(tmp_path):
 def test_six_live_runs_and_a_test_call_pass_the_check(lab):
     lab.six_runs()
     lab.run(None, "gateway_error")
-    assert lab.tool("--validate") == (0, "ok: 6 live runs, 1 test call, 7 sessions, all stopped")
+    ok = f"ok: 6 live runs, 1 test call, 7 sessions, all stopped\n{counts(2, 2, 2)}"
+    assert lab.tool("--validate") == lab.tool("--six-runs") == lab.tool("--validate", "--six-runs") == (0, ok)
+
+
+def test_a_live_run_without_a_trace_id_or_responses_fails_the_check(lab):
+    folder = lab.run("disk-full", raw(*DISK))
+    change(folder / "drill.json", trace_id=None)
+    (folder / "responses" / "turn1.json").unlink()
+    lines = (f"{folder.name}: a live run without a trace_id in drill.json",
+             f"{folder.name}: a live run without responses/turn<k>.json", counts(1, 0, 0))
+    assert lab.tool("--validate") == (1, "\n".join(lines))
+    (folder / "responses").rmdir()
+    assert lab.tool("--validate") == (1, "\n".join(lines))
+    assert lab.tool("--readme")[0] == 1
+    assert lab.tool()[0] == 0  # a look at the sections needs no check
+
+
+@pytest.mark.parametrize("trace_id", ["", "  ", 5])
+def test_a_trace_id_has_to_be_a_text(lab, trace_id):
+    folder = lab.run("disk-full", raw(*DISK))
+    change(folder / "drill.json", trace_id=trace_id)
+    assert f"{folder.name}: a live run without a trace_id in drill.json" in lab.tool("--validate")[1]
+
+
+def test_a_live_run_without_its_evidence_fails_the_check_and_does_not_count(lab):
+    folder = lab.run("oom-kill", raw("oom_kill", "propose_pr"))
+    (folder / "evidence.json").unlink()
+    assert lab.tool("--validate") == (1, f"{folder.name}/evidence.json: missing\n{counts(0, 0, 0)}")
+
+
+def test_the_six_runs_are_asked_for_by_their_own_flag_only(lab):
+    lab.run("disk-full", raw(*DISK))
+    lab.run("disk-full", raw(*DISK))
+    lab.run("oom-kill", raw("oom_kill", "propose_pr"))
+    lab.run("false-page", raw("none", "no_action", evidence_ids=[]))
+    per_scenario = counts(2, 1, 0) + ", false-page 1"
+    assert lab.tool("--validate") == (0, f"ok: 4 live runs, 0 test calls, 4 sessions, all stopped\n{per_scenario}")
+    short = f"oom-kill: 1 of 2 live runs\nsilent-stop: 0 of 2 live runs"
+    assert lab.tool("--six-runs") == (1, f"{short}\n{per_scenario}")
+    before = lab.readme.read_bytes()
+    assert lab.tool("--readme", "--six-runs") == (1, short)
+    assert lab.readme.read_bytes() == before
 
 
 @pytest.mark.parametrize("given", [raw(*DISK, evidence_ids=["cd" * 32]), raw(*DISK, summary=SUMMARY * 60),
@@ -126,7 +172,7 @@ NOT_AN_ESCALATION = "no checked proposal, and the final answer is not an escalat
 def test_a_wrong_answer_is_one_line_without_its_text(lab, file, changes, problem):
     folder = lab.run("disk-full", raw(*DISK))
     change(folder / file, **changes)
-    assert lab.tool("--validate") == (1, f"{folder.name}: {problem}")
+    assert lab.tool("--validate") == (1, f"{folder.name}: {problem}\n{counts(1, 0, 0)}")
 
 
 @pytest.mark.parametrize(("changes", "problem"), [
@@ -139,7 +185,9 @@ def test_a_wrong_answer_is_one_line_without_its_text(lab, file, changes, problem
 def test_a_drill_file_outside_its_contract_stops_the_check_and_the_report(lab, changes, problem):
     folder = lab.run("disk-full", raw(*DISK))
     change(folder / "drill.json", **changes)
-    for argv in (["--validate"], [], ["--readme"]):
+    code, text = lab.tool("--validate")
+    assert (code, text.splitlines()[:-1]) == (1, [f"{folder.name}/drill.json: {problem}"])
+    for argv in ([], ["--readme"]):
         assert lab.tool(*argv) == (1, f"{folder.name}/drill.json: {problem}")
 
 
@@ -149,8 +197,10 @@ def test_files_that_are_missing_or_broken_are_named_and_nothing_is_written(lab):
     (folder / "proposal.json").write_text("{", encoding="utf-8")
     (folder / "drill.json").write_text("[]", encoding="utf-8")
     problems = ("proposal.json: not JSON", "meta.json: missing", "drill.json: not a JSON object")
-    for argv in (["--validate"], [], ["--readme"]):
-        assert lab.tool(*argv) == (1, "\n".join(f"{folder.name}/{problem}" for problem in problems))
+    lines = "\n".join(f"{folder.name}/{problem}" for problem in problems)
+    assert lab.tool("--validate") == (1, f"{lines}\n{counts(0, 0, 0)}")
+    for argv in ([], ["--readme"]):
+        assert lab.tool(*argv) == (1, lines)
     assert lab.readme.read_bytes() == before
 
 
@@ -158,10 +208,10 @@ def test_every_session_has_to_be_stopped_and_every_run_needs_one(lab):
     folder = lab.run("disk-full", raw(*DISK))
     lab.ledger.unlink()
     assert lab.tool("--validate") == (
-        1, "sessions.jsonl: missing or empty, so nothing shows that the sessions are stopped")
+        1, f"sessions.jsonl: missing or empty, so nothing shows that the sessions are stopped\n{counts(1, 0, 0)}")
     lab.session("other", stopped=None)
     assert lab.tool("--validate") == (1, f"{folder.name}: its session is not in sessions.jsonl\n"
-                                         "sessions.jsonl: rl-triage-other-0123 is not stopped")
+                                         f"sessions.jsonl: rl-triage-other-0123 is not stopped\n{counts(1, 0, 0)}")
     assert [entry["run_id"] for entry in ac.ledger_open(lab.ledger)] == ["other"]  # what stop_sessions.py stops
     ac.ledger_add({"event": "stopped", "session_id": "never started", "at": "2026-12-23T08:00:20Z"}, lab.ledger)
     assert "sessions.jsonl: line 2 is not an event of a started session" in lab.tool("--validate")[1]

@@ -3,6 +3,7 @@
     python tools/cost_report.py               print "Agent, live" and "Cost of Brief 7"
     python tools/cost_report.py --readme      check, then write them into README.md, between the two markers
     python tools/cost_report.py --validate    check the records and the session ledger instead
+    python tools/cost_report.py --six-runs    the same check, and two live runs of each of the three faults
 
 It reads files of this repository only: no AWS call, no model call. Claude may run it too.
 
@@ -15,6 +16,10 @@ ledger, does drill.json keep its contract, and does agent.answer.finalize give t
 (schema 2, evidence IDs returned in that run, policy)? An answer the agent refused has to be an
 escalation with a reason code. And every session of results/agent/sessions.jsonl has to be stopped. A
 problem line names fields, counts and IDs, never a text of an answer.
+
+Of a live run it also asks what PLAN.md, section 9, wants of it: a trace_id in drill.json (written by the
+tool or filled in by hand) and the model's responses in responses/. It prints how many live runs there are
+per scenario. Only --six-runs asks for the six, so --validate can be used while they are being collected.
 
 Expected root cause: no file here defines one per scenario. The recorded cases define one per alert
 (cases/case_map.yaml, cases/<case>/expected.json), so a drill is compared with the one fault its alert
@@ -54,6 +59,7 @@ DRILL = "drill.json"
 DRILL_KEYS = {"scenario", "alert", "node", "fault_started_at", "alert_fired_at", "proposal_at", "trace_id"}
 FAULTS = ("disk-full", "oom-kill", "silent-stop")  # the drills of PLAN.md, step 14
 HEALTHY = "false-page"  # a run on a healthy system: no fault and no alert time
+RUNS_PER_FAULT = 2  # PLAN.md, section 9: six live runs
 
 # USD in eu-north-1, AWS Price List API, publication 2026-11-30 (PLAN.md, section 0). For the Runtime the
 # dearer pair "v2", as in the estimate of section 8. The price of the model is in agent/pricing.json.
@@ -85,6 +91,7 @@ class Run:
     proposal: dict
     meta: dict
     drill: dict | None
+    responses: int  # the files responses/turn<k>.json
 
 
 @dataclass(frozen=True)
@@ -146,7 +153,9 @@ def read_runs(root: Path, problems: list[str]) -> list[Run]:
         files = {name: read_json(folder / name, problems) for name in names}
         if None in files.values():
             continue
-        run = Run(folder.name, files["evidence.json"], files["proposal.json"], files["meta.json"], files.get(DRILL))
+        responses = len(list(folder.glob("responses/turn*.json")))
+        run = Run(folder.name, files["evidence.json"], files["proposal.json"], files["meta.json"], files.get(DRILL),
+                  responses)
         if run.drill is not None and (problem := drill_problem(run.drill, run.evidence.get("alert"))):
             problems.append(f"{run.run_id}/{DRILL}: {problem}")
         if run.meta.get("model_id") != pricing.load()["model_id"]:
@@ -226,6 +235,27 @@ def answer_problem(run: Run) -> str | None:
     return None
 
 
+def live_problems(run: Run) -> list[str]:
+    """What a live run lacks of the proof of PLAN.md, section 9. Its evidence.json is read with every run."""
+    trace_id = run.drill.get("trace_id")
+    problems = [] if isinstance(trace_id, str) and trace_id.strip() else [f"a live run without a trace_id in {DRILL}"]
+    return problems if run.responses else [*problems, "a live run without responses/turn<k>.json"]
+
+
+def scenario_counts(runs: list[Run]) -> Counter:
+    """The live runs per scenario. The three faults are there also with none."""
+    counts = Counter(dict.fromkeys(FAULTS, 0))
+    counts.update(cell(run.drill.get("scenario")) for run in runs if run.drill is not None)
+    return counts
+
+
+def missing_runs(records: Records) -> list[str]:
+    """For --six-runs: one line per fault that has too few live runs."""
+    counts = scenario_counts(records.runs)
+    return [f"{fault}: {counts[fault]} of {RUNS_PER_FAULT} live runs" for fault in FAULTS
+            if counts[fault] < RUNS_PER_FAULT]
+
+
 def validate(records: Records) -> list[str]:
     """Every problem of the records, one line each."""
     problems = list(records.problems)
@@ -233,6 +263,8 @@ def validate(records: Records) -> list[str]:
     for run in records.runs:
         if problem := answer_problem(run):
             problems.append(f"{run.run_id}: {problem}")
+        if run.drill is not None:
+            problems += [f"{run.run_id}: {problem}" for problem in live_problems(run)]
         if in_ledger and run.run_id not in in_ledger:
             problems.append(f"{run.run_id}: its session is not in sessions.jsonl")
     problems += [f"sessions.jsonl: {s.session_id} is not stopped" for s in records.sessions if s.stopped is None]
@@ -436,17 +468,27 @@ def main(argv: list[str] | None = None, results: Path = REPO / "results", cases:
     mode = top.add_mutually_exclusive_group()
     mode.add_argument("--validate", action="store_true", help="check the records and the session ledger instead")
     mode.add_argument("--readme", action="store_true", help="write the sections into README.md between the markers")
+    top.add_argument("--six-runs", action="store_true",
+                     help=f"check, and ask for {RUNS_PER_FAULT} live runs of each of {', '.join(FAULTS)}")
     args = top.parse_args(argv)
     records = load(results)
-    problems = validate(records) if args.validate or args.readme else records.problems
+    checking = args.validate or (args.six_runs and not args.readme)
+    problems = validate(records) if checking or args.readme else records.problems
+    if args.six_runs:
+        problems = [*problems, *missing_runs(records)]
     for problem in problems:
         out(problem)
+    counts = scenario_counts(records.runs)
+    per_scenario = f"live runs per scenario: {', '.join(f'{name} {count}' for name, count in counts.items())}"
+    if checking:
+        if not problems:
+            live = len([run for run in records.runs if run.drill])
+            out(f"ok: {many(live, 'live run')}, {many(len(records.runs) - live, 'test call')}, "
+                f"{many(len(records.sessions), 'session')}, all stopped")
+        out(per_scenario)
     if problems:
         return 1
-    if args.validate:
-        live = len([run for run in records.runs if run.drill])
-        out(f"ok: {many(live, 'live run')}, {many(len(records.runs) - live, 'test call')}, "
-            f"{many(len(records.sessions), 'session')}, all stopped")
+    if checking:
         return 0
     text = "\n".join([*live_section(records, cases), "", *cost_section(records)])
     if not args.readme:
