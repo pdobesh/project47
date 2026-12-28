@@ -202,6 +202,24 @@ def test_test_calls_and_false_pages_are_not_among_the_six(lab):
     assert code == 1 and text.count("live runs: 0 of ") == 3
 
 
+def test_a_run_refused_by_the_kill_switch_is_named_but_is_not_one_of_the_six(lab):
+    lab.six_runs()
+    folder = lab.run("silent-stop", "agent_disabled")
+    change(folder / "drill.json", trace_id=None)
+    assert lab.tool("--validate") == (0, "ok: 6 live runs, 1 refused run not counted, 0 test calls, "
+                                         "7 sessions, all stopped")
+    assert len(lab.rows()) == 6
+    text = lab.tool()[1]
+    assert "n = 2 per scenario," in text
+    assert f"(results/agent/{folder.name}) (silent-stop). The agent switch was off (`agent_disabled`)" in text
+
+
+def test_a_refused_run_does_not_fill_a_missing_one(lab):
+    lab.run("silent-stop", raw("none", "no_action"))
+    lab.run("silent-stop", "agent_disabled")
+    assert "live runs: 1 of silent-stop, 2 are needed" in lab.tool("--validate")[1]
+
+
 @pytest.mark.parametrize("trace", [None, "", "1-5759e988-bd862e3fe1be46a994272793", "0F" * 16])
 def test_each_of_the_six_needs_a_trace_id_and_the_responses(lab, trace):
     lab.six_runs()
