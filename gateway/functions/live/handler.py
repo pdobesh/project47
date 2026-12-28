@@ -23,6 +23,15 @@ within 10 seconds; an error is never kept, so the next call reads again.
   get_runbook   source exactly "live", alert an exact alert name: gateway.functions.common.get_runbook,
                 the same lookup as on the cases gateway.
 
+Test hook (Brief 9, the loop drill). It exists only to make get_evidence fail on purpose. After the
+kill switch and the argument checks, every get_evidence call reads the SSM parameter
+/rl/drill/tool-fault, never from a cache. Only `retryable-until:<10 digits>` with a time that is still
+in the future ends the call, before any command is sent, with
+{"error": "unavailable", "retryable": true}; the log line then holds fault_hook "active". The model
+cannot tell it from a failed dependency. Everything else means off: `off`, an expired or malformed
+value, a missing parameter, any error while reading (logged as fault_hook_error). get_runbook never
+reads it.
+
 Every success is redacted, cut and hashed (rl_common.evidence.prepare) and then stored as
 live/<evidence_id>.txt in the evidence bucket before it is returned (decision L1), so a later reader
 can look up any evidence ID the agent cites (decision S2). If the store fails, nothing is returned.
@@ -40,6 +49,7 @@ imported on the first AWS call.
 from __future__ import annotations
 
 import os
+import re
 import time
 
 from gateway.functions import common
@@ -49,6 +59,8 @@ from rl_common.evidence import Evidence
 TARGET = "live"
 KILL_SWITCH = "/rl/agent/enabled"
 KILL_SWITCH_SECONDS = 10.0
+FAULT_HOOK = "/rl/drill/tool-fault"  # created by project49, infra/drills
+FAULT_VALUE = re.compile(r"retryable-until:([0-9]{10})")  # fullmatch only
 DOCUMENT = "rl-evidence"
 LIVE_TAG = ("RlLiveTarget", "true")  # the tag in rl-tool-live's SendCommand condition
 TARGET_SECONDS = 5.0
@@ -60,6 +72,7 @@ NOT_YET = {"InvalidCommandId"}  # the command is not listed yet right after the 
 # Clock and sleep, replaced by the tests.
 _clock = time.monotonic
 _sleep = time.sleep
+_time = time.time  # unix seconds, for the expiry of the test hook
 
 _SSM = None
 _S3 = None
@@ -96,10 +109,27 @@ def _enabled(log: dict) -> bool:
     return _SWITCH[1]
 
 
+# --- test hook (Brief 9) ----------------------------------------------------------------------------
+
+
+def _fault_injected(log: dict) -> bool:
+    """True only while the hook holds a time in the future. Off is the answer to every doubt."""
+    try:
+        value = _ssm().get_parameter(Name=FAULT_HOOK)["Parameter"]["Value"]
+        match = FAULT_VALUE.fullmatch(value)
+        return match is not None and _time() < int(match.group(1))
+    except Exception as exc:  # noqa: BLE001 - any error means off, a bug included: the hook never breaks the tool
+        log["fault_hook_error"] = common.aws_error_code(exc) or type(exc).__name__
+        return False
+
+
 # --- get_evidence (L1) ------------------------------------------------------------------------------
 
 
 def _get_evidence(arguments: dict[str, str], context: object, log: dict) -> str:
+    if _fault_injected(log):
+        log["fault_hook"] = "active"
+        raise ToolError("unavailable")
     parameters = {"profile": [arguments["profile"]]}
     if "pod" in arguments:
         parameters["pod"] = [arguments["pod"]]

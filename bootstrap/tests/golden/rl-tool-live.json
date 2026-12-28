@@ -12,6 +12,12 @@
           "Sid": "ReadKillSwitch"
         },
         {
+          "Action": "ssm:GetParameter",
+          "Effect": "Allow",
+          "Resource": "arn:aws:ssm:eu-north-1:111122223333:parameter/rl/drill/tool-fault",
+          "Sid": "ReadDrillToolFault"
+        },
+        {
           "Action": "ssm:SendCommand",
           "Effect": "Allow",
           "Resource": "arn:aws:ssm:eu-north-1:111122223333:document/rl-evidence",

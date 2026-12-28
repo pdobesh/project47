@@ -8,6 +8,12 @@
       "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/agent/enabled"
     },
     {
+      "Sid": "ReadDrillToolFault",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:${partition}:ssm:${region}:${account_id}:parameter/rl/drill/tool-fault"
+    },
+    {
       "Sid": "SendEvidenceDocument",
       "Effect": "Allow",
       "Action": "ssm:SendCommand",
