@@ -241,9 +241,8 @@ Progress on 2026-12-28 (steps 13, 14 and 16; the runs are of 2026-12-26 to 2026-
 - The log search (`tools/log_check.py`, on the branch `log-check`, not on `main`) passed for all six counting
   runs: no prompt, runbook, answer or evidence text in the logs and spans.
 - Step 16, the records part: `cost_report.py --validate` passes and `--readme` has written both sections. All
-  sessions in the ledger are stopped. Open: `tools/stop_sessions.py` by the owner and the nodes off
-  (`project44-node` was still running on 2026-12-28 at 11:52 UTC). Step 15 is open, and after its runs the
-  README is written again.
+  sessions in the ledger are stopped, and no node ran after the stop of `project44` on 2026-12-28. Open:
+  `tools/stop_sessions.py` by the owner. Step 15 is open, and after its runs the README is written again.
 
 Steps 1 to 14 are done. What is left:
 
