@@ -1,0 +1,37 @@
+{
+  "alert": "KubePodOOMKilled",
+  "evidence_ids": [
+    "5226a197daafb2af1c1a032a0fec7ab3e9025e96383f7176349d64cd37bae17f",
+    "6098e601190fcbfd270262595134ad1cf962d0c03a269689b1df7fec53298ce5",
+    "22dd4745038803d6ccdbd7d0877cbc50acb15f385c4b5201d4dbbadab6faabec"
+  ],
+  "tool_calls": [
+    {
+      "arguments": {
+        "profile": "node_kernel",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "5226a197daafb2af1c1a032a0fec7ab3e9025e96383f7176349d64cd37bae17f",
+      "tool": "get_evidence"
+    },
+    {
+      "arguments": {
+        "profile": "k8s_workload",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "6098e601190fcbfd270262595134ad1cf962d0c03a269689b1df7fec53298ce5",
+      "tool": "get_evidence"
+    },
+    {
+      "arguments": {
+        "alert": "KubePodOOMKilled",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "22dd4745038803d6ccdbd7d0877cbc50acb15f385c4b5201d4dbbadab6faabec",
+      "tool": "get_runbook"
+    }
+  ]
+}

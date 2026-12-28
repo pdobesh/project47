@@ -1,0 +1,30 @@
+{
+  "metrics": {
+    "latencyMs": 578
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>I need to determine if the alert \"DatabaseBackupStale\" is a real incident. I'll start by checking the status of the database backup job and the age of the most recent successful backup.</thinking>\n"
+        },
+        {
+          "toolUse": {
+            "input": {
+              "profile": "backup_status"
+            },
+            "name": "get_evidence",
+            "toolUseId": "tooluse_NqFlA0QOSooRadXgQoxFgm"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 1848,
+    "output": 64,
+    "total": 1912
+  }
+}

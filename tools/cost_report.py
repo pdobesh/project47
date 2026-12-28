@@ -8,13 +8,18 @@ It reads files of this repository only: no AWS call, no model call. Claude may r
 
 A run is a folder under results/agent/ with the files of agent/record.py. With a drill.json (written by
 tools/drill.py) it is a live run; without one it is a test call, which is not in the table but in the
-cost. results/agent/v1/ holds the archived evaluation report of Brief 5, so it is not a run.
+cost. A live run that the kill switch refused (violation `agent_disabled`) is no triage: it stays in the
+records and in the cost, the README names it under the table, and it does not count. results/agent/v1/ holds the archived evaluation report of Brief 5, so it is not a run.
 
 --validate, and --readme before it writes, asks of each run: are its files there, is its session in the
 ledger, does drill.json keep its contract, and does agent.answer.finalize give the recorded answer again
 (schema 2, evidence IDs returned in that run, policy)? An answer the agent refused has to be an
 escalation with a reason code. And every session of results/agent/sessions.jsonl has to be stopped. A
 problem line names fields, counts and IDs, never a text of an answer.
+
+--validate alone also asks for what PLAN.md, section 9 wants of the whole set: at least two live runs of
+each drill, and for each of these a trace ID and the model's responses. A live run that recorded no trace ID
+gets it from tools/fill_trace_ids.py. --readme does not ask for this, so it can write a part of the runs.
 
 Expected root cause: no file here defines one per scenario. The recorded cases define one per alert
 (cases/case_map.yaml, cases/<case>/expected.json), so a drill is compared with the one fault its alert
@@ -54,6 +59,11 @@ DRILL = "drill.json"
 DRILL_KEYS = {"scenario", "alert", "node", "fault_started_at", "alert_fired_at", "proposal_at", "trace_id"}
 FAULTS = ("disk-full", "oom-kill", "silent-stop")  # the drills of PLAN.md, step 14
 HEALTHY = "false-page"  # a run on a healthy system: no fault and no alert time
+# Beside DRILL_KEYS, only in a record that tools/fill_trace_ids.py has filled.
+SOURCE_KEY, FILLED_LATER = "trace_id_source", "aws/spans, filled later by tools/fill_trace_ids.py"
+TRACE = re.compile(r"[0-9a-f]{32}")
+RUNS_PER_FAULT = 2  # PLAN.md, step 14
+SWITCHED_OFF = "agent_disabled"  # the violation of a run that the kill switch refused (agent/limits.py)
 
 # USD in eu-north-1, AWS Price List API, publication 2026-11-30 (PLAN.md, section 0). For the Runtime the
 # dearer pair "v2", as in the estimate of section 8. The price of the model is in agent/pricing.json.
@@ -85,6 +95,7 @@ class Run:
     proposal: dict
     meta: dict
     drill: dict | None
+    responses: bool = False  # responses/turn<k>.json: at least turn 1, each a JSON object
 
 
 @dataclass(frozen=True)
@@ -146,7 +157,10 @@ def read_runs(root: Path, problems: list[str]) -> list[Run]:
         files = {name: read_json(folder / name, problems) for name in names}
         if None in files.values():
             continue
-        run = Run(folder.name, files["evidence.json"], files["proposal.json"], files["meta.json"], files.get(DRILL))
+        turns = [read_json(path, problems) for path in sorted(folder.glob("responses/turn*.json"))]
+        responses = (folder / "responses" / "turn1.json").is_file() and None not in turns
+        run = Run(folder.name, files["evidence.json"], files["proposal.json"], files["meta.json"], files.get(DRILL),
+                  responses)
         if run.drill is not None and (problem := drill_problem(run.drill, run.evidence.get("alert"))):
             problems.append(f"{run.run_id}/{DRILL}: {problem}")
         if run.meta.get("model_id") != pricing.load()["model_id"]:
@@ -157,8 +171,9 @@ def read_runs(root: Path, problems: list[str]) -> list[Run]:
 
 def drill_problem(drill: dict, alert: object) -> str | None:
     """What breaks the contract with tools/drill.py. `alert`: the one the agent got."""
-    if set(drill) != DRILL_KEYS:
-        return f"missing or unknown keys: {', '.join(sorted(set(drill) ^ DRILL_KEYS))}"
+    keys = set(drill) - {SOURCE_KEY}
+    if keys != DRILL_KEYS:
+        return f"missing or unknown keys: {', '.join(sorted(keys ^ DRILL_KEYS))}"
     if drill["alert"] != alert:
         return "its alert is not the one the agent got"
     times = [drill["fault_started_at"], drill["alert_fired_at"], drill["proposal_at"]]
@@ -208,6 +223,11 @@ def load(results: Path) -> Records:
 # --validate
 
 
+def refused(run: Run) -> bool:
+    """A live run that the kill switch refused: the agent did not triage, so it is no observation."""
+    return run.drill is not None and run.proposal.get("violation") == SWITCHED_OFF
+
+
 def answer_problem(run: Run) -> str | None:
     """Why the final answer is neither the one the agent's own check gives nor an escalation with a reason."""
     recorded = tuple(run.proposal.get(key) for key in ("final", "violation", "proposal"))
@@ -236,6 +256,21 @@ def validate(records: Records) -> list[str]:
         if in_ledger and run.run_id not in in_ledger:
             problems.append(f"{run.run_id}: its session is not in sessions.jsonl")
     problems += [f"sessions.jsonl: {s.session_id} is not stopped" for s in records.sessions if s.stopped is None]
+    return problems
+
+
+def incomplete(records: Records) -> list[str]:
+    """What is still missing for PLAN.md, section 9, check 2, one line each. Runs on a healthy system and
+    other drills are not among its six."""
+    drills = [run for run in records.runs if run.drill and run.drill.get("scenario") in FAULTS and not refused(run)]
+    counts = Counter(run.drill["scenario"] for run in drills)
+    problems = [f"live runs: {counts[fault]} of {fault}, {RUNS_PER_FAULT} are needed"
+                for fault in FAULTS if counts[fault] < RUNS_PER_FAULT]
+    for run in drills:
+        if not TRACE.fullmatch(str(run.drill.get("trace_id"))):
+            problems.append(f"{run.run_id}/{DRILL}: no trace_id of 32 hex digits")
+        if not run.responses:
+            problems.append(f"{run.run_id}: no responses/turn<k>.json of the model")
     return problems
 
 
@@ -333,7 +368,8 @@ def killswitch_lines(measured: dict[str, dict]) -> list[str]:
 
 
 def live_section(records: Records, cases: Path) -> list[str]:
-    live = [run for run in records.runs if run.drill]
+    live = [run for run in records.runs if run.drill and not refused(run)]
+    off = [f"{run_link(run)} ({cell(run.drill['scenario'])})" for run in records.runs if refused(run)]
     tests = [run_link(run) for run in records.runs if not run.drill]
     lines = ["## Agent, live", ""]
     if live:
@@ -343,6 +379,9 @@ def live_section(records: Records, cases: Path) -> list[str]:
             lines[-1] += " No verdict (`-`): this repository does not give exactly one expected root cause."
     else:
         lines.append("No live run is recorded yet.")
+    if off:
+        lines += ["", f"Not counted, and not in the table: {', '.join(off)}. The agent switch was off "
+                  f"(`{SWITCHED_OFF}`), so the agent did not triage. The cost below counts it."]
     if tests:
         lines += ["", f"Test calls are left out here, but the cost below counts them: {', '.join(tests)}."]
     return [*lines, "", *rollback_lines(records.rollbacks), *killswitch_lines(records.killswitches)]
@@ -439,13 +478,17 @@ def main(argv: list[str] | None = None, results: Path = REPO / "results", cases:
     args = top.parse_args(argv)
     records = load(results)
     problems = validate(records) if args.validate or args.readme else records.problems
+    if args.validate:
+        problems += incomplete(records)
     for problem in problems:
         out(problem)
     if problems:
         return 1
     if args.validate:
-        live = len([run for run in records.runs if run.drill])
-        out(f"ok: {many(live, 'live run')}, {many(len(records.runs) - live, 'test call')}, "
+        live = len([run for run in records.runs if run.drill and not refused(run)])
+        off = len([run for run in records.runs if refused(run)])
+        not_counted = f"{many(off, 'refused run')} not counted, " if off else ""
+        out(f"ok: {many(live, 'live run')}, {not_counted}{many(len(records.runs) - live - off, 'test call')}, "
             f"{many(len(records.sessions), 'session')}, all stopped")
         return 0
     text = "\n".join([*live_section(records, cases), "", *cost_section(records)])

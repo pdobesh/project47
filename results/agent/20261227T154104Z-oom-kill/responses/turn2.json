@@ -1,0 +1,30 @@
+{
+  "metrics": {
+    "latencyMs": 794
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>The kernel log shows that a process was killed by the OOM killer due to memory exhaustion. This confirms that the alert \"KubePodOOMKilled\" is a real incident. The root cause is likely \"oom_kill\" because the kernel log explicitly mentions the OOM killer. I need to check the Kubernetes workload to identify the affected pod and its details.</thinking> "
+        },
+        {
+          "toolUse": {
+            "input": {
+              "profile": "k8s_workload"
+            },
+            "name": "get_evidence",
+            "toolUseId": "tooluse_HECzrXbL2G9jsgccqHLtKE"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 3884,
+    "output": 99,
+    "total": 3983
+  }
+}

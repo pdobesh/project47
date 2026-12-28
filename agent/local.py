@@ -1,31 +1,40 @@
-"""The triage agent: a Converse loop with the tools of the cases gateway, or one single-shot call.
+"""The triage agent on one recorded case: the same core as on the Runtime (decision A3).
 
-    python -m agent.local --case c001 [--mode tool|single-shot | --single-shot] [--profile rl-triage]
-                    [--tools gateway|local] [--endpoint URL] [--save]
-                    [--record DIR | --replay DIR [--allow-prompt-drift]]
+    python -m agent.local --case c001 [--profile rl-triage] [--tools gateway|local] [--endpoint URL]
+                    [--save] [--record DIR]
+    python -m agent.local --case c001 --replay DIR [--mode tool|single-shot | --single-shot]
+                    [--allow-prompt-drift]
 
-Tool mode (Brief 5 decisions M2, M3; Phase A7): the model calls `get_evidence` (one profile per call)
-and `get_runbook` (the alert), gets their results back (text, evidence ID, truncated flag), and ends
-with report_triage. The code writes `source = case:<number>` into every call (S3). The run ends as
-escalate on: a tool name that does not exist (kept in `unknown_tool_requested`), an answer the
-gateway gives that is neither a valid result nor an expected error (`gateway`), an answer without
-report_triage, more than 6 calls, or more than 40 000 tokens. Single-shot mode has the code read all
-five profiles through the same tools and forces report_triage.
+A run goes through agent.core.run_through(), as in agent/runtime_app.py: the same tools, limits, answer
+check and reason codes. Only the arguments differ: the cases gateway (endpoint from --endpoint or
+RL_CASES_GATEWAY_URL), `source = case:<number>` set by the code (S3), and the identity, which Strands
+takes from AWS_PROFILE; main() sets that to --profile. A static access key or a Bedrock API key in the
+environment would win over AWS_PROFILE, so main() refuses to run with one. The model and the Region are
+the constants of agent.bedrock, which a release takes too. `--tools local` serves the same tool answers
+without a gateway.
 
-Both modes end in answer.finalize(): fields set by the code, schema 2, evidence IDs, policy. The case
-number and name are never sent to the model: they could give the answer away. The alert of the case
-(cases/case_map.yaml) is: the model reads it in the task, as an on-call engineer would, and the code
+It prints the answer the Runtime would give, without the model's responses and with the cost. `--save`
+writes a masked run log to results/gateway/agent-<number>-<date>.json. `--record` writes the record of
+agent/record.py, the responses included, to a new folder DIR.
+
+The case number and name are never sent to the model: they could give the answer away. The alert of the
+case (cases/case_map.yaml) is: the model reads it in the task, as an on-call engineer would, and the code
 sets it into the proposal (owner decision, 2026-12-16).
 
-Tools: a live run goes through the cases gateway (`--tools gateway`, the default without --replay;
-endpoint from --endpoint or RL_CASES_GATEWAY_URL). A replay serves the same bodies locally
-(`--tools local`), which needs no AWS. The printed trace lists every tool call with where it went.
-`--save` also writes it, masked, as results/gateway/agent-<number>-<date>.json (the A7 checkpoint).
+The Converse loop of Brief 5 is still here, for the evaluation only: evals/run.py records and replays both
+of its modes, CI does so without Strands, and a replay checks the hash of every request, so the
+recordings fit this loop and no other. `--replay` runs it on one recorded run, with local tools and no AWS.
+- Tool mode: the model calls get_evidence and get_runbook and ends with report_triage. The run ends as
+  escalate on an unknown tool name, a wrong gateway answer (`gateway`), an answer without report_triage,
+  more than 6 calls, or more than 40 000 tokens.
+- Single-shot mode: the code reads all five profiles through the same tools and forces report_triage.
+Both end in answer.finalize(), as the core does.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import os
@@ -33,9 +42,9 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from agent import answer, mcp_client, prompts, tools
-from agent.bedrock import MODEL_ID, Recorder
-from agent.corpus import CASES_DIR, CaseMapError, case_entry, find_case
+from agent import answer, mcp_client, prompts, record, tools
+from agent.bedrock import MODEL_ID, REGION, Recorder
+from agent.corpus import CASES_DIR, CaseEntry, CaseMapError, case_entry, find_case
 from rl_common import schema
 from rl_common.evidence import PROFILES
 
@@ -45,6 +54,10 @@ MAX_TOKENS_PER_RUN = 40_000
 # guide recommends against ModelErrorException (first live run, 2026-12-15; before: maxTokens 800, no topK).
 INFERENCE = {"maxTokens": 2000, "temperature": 0}
 ADDITIONAL_FIELDS = {"inferenceConfig": {"topK": 1}}
+
+# botocore prefers these to a profile named by AWS_PROFILE: the key pair signs as whoever it belongs to,
+# the Bedrock API key replaces the signature.
+OVERRIDES_PROFILE = ("AWS_ACCESS_KEY_ID", "AWS_BEARER_TOKEN_BEDROCK")
 
 SYSTEM_PROMPT = prompts.system_prompt()
 
@@ -212,32 +225,35 @@ def run_single_shot(client, case_dir: Path, recorder: Recorder | None = None, mo
 MODES = {"tool": run_tool_mode, "single-shot": run_single_shot}
 
 
-def _masked(value: object) -> object:
-    if isinstance(value, str):
-        return mcp_client.mask(value)
-    if isinstance(value, dict):
-        return {key: _masked(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_masked(item) for item in value]
-    return value
+def run_case(entry: CaseEntry, gateway) -> dict:
+    """One run of the core on a case, in the shape of the Runtime's triage answer. `gateway`: a context
+    manager that gives the backend of the tools."""
+    from agent import core, model  # not at module level: the evaluation runs in CI without Strands
+
+    llm = model.build({model.ENV_MODEL_ID: MODEL_ID, model.ENV_REGION: REGION})
+    run = core.run_through(gateway, entry, llm, prompts.system_prompt())
+    release = {"release": None, "prompt_hash": prompts.prompt_hash(), "model_id": MODEL_ID, "region": REGION}
+    return {"mode": "triage", **release, **run}
 
 
 def run_log(report: dict, number: str, profile: str, day: str) -> dict:
-    """The printed report as it may go into Git: every string masked (account, gateway suffix, request
-    IDs, secrets). Token counts are named `usage`: a key with "token" in it and a value after it reads
-    as a credential to the redaction rules, and the saved file must be its own masked form."""
-    proposal = (report.get("outcome") or {}).get("proposal")
+    """The run as it may go into Git: every string masked (account, gateway suffix, request IDs, secrets).
+    Token counts are named `usage`: a key with "token" in it and a value after it reads as a credential
+    to the redaction rules, and the saved file must be its own masked form."""
+    triage = report["triage"]
+    proposal = triage["outcome"]["proposal"]
     steps = [
-        {"step": s["step"], "stop_reason": s["stop_reason"], "tool_uses": s["tool_uses"],
-         "usage": {"input": s["input_tokens"], "output": s["output_tokens"]}, "latency_ms": s["latency_ms"]}
-        for s in report["steps"]
+        {"step": step, "stop_reason": response["stopReason"],
+         "tool_uses": [block["toolUse"]["name"] for block in response["output"]["message"]["content"] if "toolUse" in block],
+         "usage": {name: response["usage"][name] for name in ("input", "output")}, "latency_ms": response["metrics"]["latencyMs"]}
+        for step, response in enumerate(report["responses"], 1)
     ]
-    return _masked({
+    return record.masked({
         "check": "agent run through the cases gateway (Phase A7)",
         "date": day, "case": number, "profile": profile, "mode": report["mode"], "alert": report["alert"],
         "tool_calls": report["tool_calls"], "steps": steps,
-        "usage": {"input": report["input_tokens"], "output": report["output_tokens"]},
-        "cost_usd": report.get("cost_usd"), "outcome": report["outcome"],
+        "usage": {"input": triage.get("input_tokens", 0), "output": triage.get("output_tokens", 0)},
+        "cost_usd": report.get("cost_usd"), "outcome": triage["outcome"],
         "schema_2_problems": schema.problems(proposal) if proposal is not None else None,
     })
 
@@ -253,53 +269,67 @@ def save_run(report: dict, number: str, profile: str, results: Path | None = Non
     return path
 
 
+def _cost(input_tokens: int, output_tokens: int) -> str | None:
+    from agent import pricing
+
+    try:
+        return str(pricing.cost_usd(pricing.load(), input_tokens, output_tokens))
+    except FileNotFoundError:
+        return None
+
+
+def _replay(case_dir: Path, args: argparse.Namespace) -> dict:
+    from agent.bedrock import ReplayClient
+
+    trace = MODES[args.mode or "tool"](ReplayClient(args.replay, allow_drift=args.allow_prompt_drift), case_dir)
+    return {**trace.as_dict(), "cost_usd": _cost(trace.input_tokens, trace.output_tokens)}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the triage agent on one case.")
     parser.add_argument("--case", required=True, help="case number (c001) or case directory under cases/")
-    parser.add_argument("--mode", choices=sorted(MODES), default="tool")
-    parser.add_argument("--single-shot", action="store_const", dest="mode", const="single-shot", help="same as --mode single-shot")
     parser.add_argument("--profile", default="rl-triage", help="signs the Bedrock calls and the gateway calls")
-    parser.add_argument("--tools", choices=["gateway", "local"], help="default: gateway, or local with --replay")
+    parser.add_argument("--tools", choices=["gateway", "local"], help="default: gateway; a replay always uses local")
     parser.add_argument("--endpoint", default=os.environ.get("RL_CASES_GATEWAY_URL"), help="cases gateway URL (default: $RL_CASES_GATEWAY_URL)")
     parser.add_argument("--save", action="store_true", help="also write the masked run log to results/gateway/")
-    parser.add_argument("--record", type=Path, help="write each call to DIR/step<k>.json")
-    parser.add_argument("--replay", type=Path, help="serve calls from a recorded run directory instead of Bedrock")
-    parser.add_argument("--allow-prompt-drift", action="store_true")
+    parser.add_argument("--record", type=Path, help="also write the masked record of the run to the new folder DIR")
+    parser.add_argument("--replay", type=Path, help="replay a run directory of evals.run with the loop that recorded it")
+    parser.add_argument("--mode", choices=sorted(MODES), help="only with --replay: the mode of the recording (default: tool)")
+    parser.add_argument("--single-shot", action="store_const", dest="mode", const="single-shot", help="same as --mode single-shot")
+    parser.add_argument("--allow-prompt-drift", action="store_true", help="only with --replay")
     args = parser.parse_args(argv)
+    if args.replay and (args.tools == "gateway" or args.save or args.record):
+        parser.error("--replay uses local tools and writes nothing: no --tools gateway, --save or --record")
+    if not args.replay and (args.mode or args.allow_prompt_drift):
+        parser.error("--mode, --single-shot and --allow-prompt-drift need --replay; evals.run runs both modes live")
+    if args.record and (args.record.exists() or not record.RUN_ID.fullmatch(args.record.name)):
+        parser.error("--record needs a new folder with a plain name")  # before the run, which costs money
     try:
         case_dir = find_case(args.case, CASES_DIR)
     except CaseMapError as exc:
         parser.error(str(exc))
-    use_gateway = (args.tools or ("local" if args.replay else "gateway")) == "gateway"
     if args.replay:
-        from agent.bedrock import ReplayClient
-
-        client = ReplayClient(args.replay, allow_drift=args.allow_prompt_drift)
-    else:
-        from agent.bedrock import LiveClient
-
-        client = LiveClient(args.profile)
-    recorder = Recorder(args.record) if args.record else None
-    if use_gateway:
-        try:
-            gateway = tools.GatewayTools(args.endpoint, args.profile)
-        except ValueError as exc:
-            parser.error(str(exc))
-        with gateway:
-            trace = MODES[args.mode](client, case_dir, recorder, gateway=gateway)
-    else:
-        trace = MODES[args.mode](client, case_dir, recorder)
-    report = trace.as_dict()
+        print(json.dumps(_replay(case_dir, args), indent=2, ensure_ascii=False))
+        return 0
     try:
-        from agent import pricing
-
-        report["cost_usd"] = str(pricing.cost_usd(pricing.load(), trace.input_tokens, trace.output_tokens))
-    except FileNotFoundError:
-        report["cost_usd"] = None
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+        gateway = contextlib.nullcontext(tools.LocalGateway()) if args.tools == "local" else tools.GatewayTools(args.endpoint, args.profile)
+    except ValueError as exc:
+        parser.error(str(exc))
+    found = [name for name in OVERRIDES_PROFILE if name in os.environ]  # names only, never a value
+    if found:
+        parser.error(f"unset {' and '.join(found)}: Bedrock would use it instead of --profile")
+    os.environ["AWS_PROFILE"] = args.profile  # decision A2: BedrockModel takes no session together with a Region
+    entry = case_entry(case_dir)
+    report = run_case(entry, gateway)
+    triage = report["triage"]
+    report["cost_usd"] = _cost(triage.get("input_tokens", 0), triage.get("output_tokens", 0))
+    print(json.dumps({key: value for key, value in report.items() if key != "responses"}, indent=2, ensure_ascii=False))
     if args.save:
-        path = save_run(report, case_entry(case_dir).number, args.profile)
+        path = save_run(report, entry.number, args.profile)
         print(f"saved {path.parent.name}/{path.name}", file=sys.stderr)  # never an absolute path with the user name
+    if args.record:
+        record.write(report, args.record.parent, args.record.name)
+        print(f"recorded in {args.record.name}", file=sys.stderr)
     return 0
 
 

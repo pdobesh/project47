@@ -1,0 +1,10 @@
+{
+  "alert": "NodeFilesystemAlmostFull",
+  "alert_fired_at": "2026-12-26T21:11:09Z",
+  "fault_started_at": "2026-12-26T21:09:33Z",
+  "node": "project43",
+  "proposal_at": "2026-12-26T21:11:46Z",
+  "scenario": "disk-full",
+  "trace_id": "6b302d842d05701f3b6eec4f2ef957f2",
+  "trace_id_source": "aws/spans, filled later by tools/fill_trace_ids.py"
+}

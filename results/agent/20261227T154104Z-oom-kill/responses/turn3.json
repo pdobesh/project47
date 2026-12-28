@@ -1,0 +1,30 @@
+{
+  "metrics": {
+    "latencyMs": 703
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>The Kubernetes workload evidence shows that the pod \"app-69c6bdcbdd-bcd72\" was restarted, which aligns with the OOM killer message in the kernel log. This confirms that the pod was killed due to memory exhaustion. The root cause is \"oom_kill\". The action to take is to propose a pull request to increase the memory limit for the affected pod.</thinking> "
+        },
+        {
+          "toolUse": {
+            "input": {
+              "alert": "KubePodOOMKilled"
+            },
+            "name": "get_runbook",
+            "toolUseId": "tooluse_vq72QllVyABx6000nyEHbh"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 5347,
+    "output": 107,
+    "total": 5454
+  }
+}

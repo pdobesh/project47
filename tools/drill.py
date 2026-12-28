@@ -22,7 +22,7 @@ drill; during the call it takes effect when the call ends, after 3 minutes at mo
 because a broken pipe would end the drill before its cleanup. It is deleted at the end, but not if this tool is
 killed or its window closed.
 
-results/agent/<run id>/ gets the three files of agent/record.py and drill.json, which tools/cost_report.py
+results/agent/<run id>/ gets the files of agent/record.py (the model's responses included) and drill.json, which tools/cost_report.py
 reads. Of the drill's own record only two times are taken. A run that does not count (no answer, or the recovery
 began before it) gets error.json instead of drill.json: the same keys and the reason.
 

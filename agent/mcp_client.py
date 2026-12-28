@@ -105,10 +105,10 @@ def expected_tools(schema_path: Path = TOOLS_SCHEMA, target: str = TARGET) -> li
 
 
 # Brief 8 (project48, Phase 4) adds the target `proposal` to both gateways, and its Cedar permits show
-# its one tool to rl-triage on the cases gateway and to rl-agent on the live one. The agent does not
-# call it, and the model is never offered it: the model's tools come from gateway/tools.schema.json,
-# not from the gateway's list. The list check accepts this one name besides the gateway's own tools,
-# and nothing else.
+# its one tool to rl-triage on the cases gateway and to rl-agent on the live one. Only the code calls
+# it, when the operator asks (agent.submit); the model is never offered it: the model's tools come from
+# gateway/tools.schema.json, not from the gateway's list. The list check accepts this one name besides
+# the gateway's own tools, and nothing else.
 OPTIONAL_TOOLS = ("proposal___submit_proposal",)
 
 

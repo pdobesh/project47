@@ -1,0 +1,10 @@
+{
+  "detail": "stop reason limit_structured_output_attempts",
+  "final": {
+    "action_class": "escalate",
+    "root_cause": "unknown"
+  },
+  "proposal": null,
+  "raw_proposal": null,
+  "violation": "structured_output"
+}

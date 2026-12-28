@@ -1,0 +1,30 @@
+{
+  "metrics": {
+    "latencyMs": 676
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>The evidence shows that the filesystem on the node is 26% full, which is not critically full but could be a concern. More importantly, there are deleted files that are still held open by processes, which suggests that the root cause could be 'disk_full_deleted_open'. I will confirm this by checking the kernel logs for any OOM killer messages or other relevant events.</thinking> "
+        },
+        {
+          "toolUse": {
+            "input": {
+              "profile": "node_kernel"
+            },
+            "name": "get_evidence",
+            "toolUseId": "tooluse_HXbbAPqw0wlnMr6Ys4JNx6"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 2706,
+    "output": 104,
+    "total": 2810
+  }
+}

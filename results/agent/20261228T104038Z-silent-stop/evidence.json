@@ -1,0 +1,15 @@
+{
+  "alert": "DatabaseBackupStale",
+  "evidence_ids": [],
+  "tool_calls": [
+    {
+      "arguments": {
+        "profile": "backup_status",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "error": "agent disabled",
+      "tool": "get_evidence"
+    }
+  ]
+}
