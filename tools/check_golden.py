@@ -106,6 +106,10 @@ CASES = [
     # Session B (B1)
     ("rl-tool-live", "ssm:GetParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "allowed"),
     ("rl-tool-live", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/agent/enabled", [], "implicitDeny"),
+    # Brief 9: the test hook of the loop drill. The tool reads it and never writes it.
+    ("rl-tool-live", "ssm:GetParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/drill/tool-fault", [], "allowed"),
+    ("rl-tool-live", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/drill/tool-fault", [], "implicitDeny"),
+    ("rl-agent", "ssm:PutParameter", f"arn:aws:ssm:{R}:{A}:parameter/rl/drill/tool-fault", [], "implicitDeny"),
     ("rl-tool-live", "ssm:SendCommand", f"arn:aws:ssm:{R}:{A}:document/rl-evidence", [], "allowed"),
     ("rl-tool-live", "ssm:SendCommand", f"arn:aws:ssm:{R}::document/AWS-RunShellScript", [], "implicitDeny"),
     ("rl-tool-live", "ssm:SendCommand", INSTANCE, LAB_INSTANCE, "allowed"),

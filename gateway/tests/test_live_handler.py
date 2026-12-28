@@ -64,8 +64,15 @@ class FakeSSM:
         self.reads = 0
         self.sent: list[dict] = []
         self.polls = 0
+        self.hook: object = "off"  # the test hook's value, or an exception to raise
+        self.hook_reads = 0
 
     def get_parameter(self, **kwargs):
+        if kwargs == {"Name": "/rl/drill/tool-fault"}:
+            self.hook_reads += 1
+            if isinstance(self.hook, Exception):
+                raise self.hook
+            return {"Parameter": {"Name": kwargs["Name"], "Type": "String", "Value": self.hook}}
         assert kwargs == {"Name": "/rl/agent/enabled"}
         self.reads += 1
         if isinstance(self.switch, Exception):
@@ -293,6 +300,81 @@ def test_the_switch_is_read_before_the_tool_or_any_argument(ssm, s3):
     ssm.switch = "false"
     assert handler.lambda_handler({"source": "case:c001", "profile": "rm"}, context(tool="live___delete")) == {
         "error": "agent disabled", "retryable": False}
+
+
+# --- test hook (Brief 9) ---------------------------------------------------------------------------
+
+NOW = 1_797_500_000
+INJECTED = {"error": "unavailable", "retryable": True}
+
+
+@pytest.fixture
+def wall(monkeypatch):
+    now = [float(NOW)]
+    monkeypatch.setattr(handler, "_time", lambda: now[0])
+    return now
+
+
+def test_an_active_hook_is_a_retryable_error_and_nothing_is_sent_or_stored(ssm, s3, wall, capsys):
+    ssm.hook = f"retryable-until:{NOW + 900}"
+    body = evidence()
+    assert body == INJECTED and is_error(body)
+    assert ssm.sent == [] and s3.calls == []
+    line = log_lines(capsys)[-1]
+    assert line["outcome"] == "unavailable" and line["fault_hook"] == "active"
+
+
+def test_the_hook_is_read_on_every_call_and_ends_by_itself(ssm, s3, wall):
+    ssm.hook = f"retryable-until:{NOW + 900}"
+    assert evidence() == INJECTED
+    assert evidence() == INJECTED
+    wall[0] = NOW + 900
+    assert "text" in evidence()
+    assert ssm.hook_reads == 3
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "off", "", "on", f"retryable-until:{NOW}", f"retryable-until:{NOW - 1}", "retryable-until:",
+        "retryable-until:999999999", "retryable-until:99999999999", f"retryable-until:{NOW + 900} ",
+        f"retryable-until:{NOW + 900}\n", f"Retryable-Until:{NOW + 900}", "retryable-until:-999999999", None, 1,
+    ],
+)
+def test_any_other_hook_value_is_off(ssm, s3, wall, value):
+    ssm.hook = value
+    assert "text" in evidence()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ClientError("ParameterNotFound"),
+        ClientError("AccessDeniedException"),
+        type("EndpointConnectionError", (Exception,), {"__module__": "botocore.exceptions"})("no network"),
+        KeyError("Parameter"),
+    ],
+)
+def test_a_hook_read_error_is_off_and_logged(ssm, s3, wall, capsys, error):
+    ssm.hook = error
+    assert "text" in evidence()
+    line = log_lines(capsys)[-1]
+    assert line["outcome"] == "ok" and line["fault_hook_error"]
+
+
+def test_the_hook_never_touches_get_runbook(ssm, s3, wall):
+    ssm.hook = f"retryable-until:{NOW + 900}"
+    assert "text" in runbook()
+    assert ssm.hook_reads == 0
+
+
+def test_the_kill_switch_and_the_input_checks_come_before_the_hook(ssm, s3, wall):
+    ssm.hook = f"retryable-until:{NOW + 900}"
+    assert evidence("shell")["error"] == "bad_profile"
+    ssm.switch = "false"
+    handler._SWITCH = None
+    assert evidence() == {"error": "agent disabled", "retryable": False}
+    assert ssm.hook_reads == 0
 
 
 # --- SSM is asynchronous: no target, timeout (L1) --------------------------------------------------
