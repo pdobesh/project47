@@ -239,7 +239,8 @@ Progress on 2026-12-28 (steps 13, 14 and 16; the runs are of 2026-12-26 to 2026-
 - The runs returned no trace ID. `tools/fill_trace_ids.py` took it from `aws/spans` and marks it in each
   `drill.json`.
 - The log search (`tools/log_check.py`, on `main` since pull request 51) passed for all six counting
-  runs: no prompt, runbook, answer or evidence text in the logs and spans.
+  runs: no prompt, runbook, answer or evidence text in the logs and spans. In the log of the function `rl-tool-live` the search found no
+  ID of the run (the control), so for that one log it does not show that it could have found the run.
 - Step 16, the records part: `cost_report.py --validate` passes and `--readme` has written both sections. All
   sessions in the ledger are stopped, and no node ran after the stop of `project44` on 2026-12-28. On 2026-12-28 the owner ran `tools/stop_sessions.py`: it found no open session. Step 16 is done.
 
