@@ -1,0 +1,27 @@
+{
+  "alert": "NodeFilesystemAlmostFull",
+  "evidence_ids": [
+    "6c47f978084ed609da433e3fe72f3a1bac28027df5806991c35d1e0dfe94f683",
+    "5c8d2a0d7705787c54c41a244d34efdfcdc9e114340c52961c13cc6e4ba07c74"
+  ],
+  "tool_calls": [
+    {
+      "arguments": {
+        "profile": "node_disk",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "6c47f978084ed609da433e3fe72f3a1bac28027df5806991c35d1e0dfe94f683",
+      "tool": "get_evidence"
+    },
+    {
+      "arguments": {
+        "profile": "node_kernel",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "5c8d2a0d7705787c54c41a244d34efdfcdc9e114340c52961c13cc6e4ba07c74",
+      "tool": "get_evidence"
+    }
+  ]
+}

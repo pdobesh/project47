@@ -1,0 +1,10 @@
+{
+  "alert": "DatabaseBackupStale",
+  "alert_fired_at": "2026-12-27T20:35:46Z",
+  "fault_started_at": "2026-12-27T20:23:49Z",
+  "node": "project44",
+  "proposal_at": "2026-12-27T20:36:06Z",
+  "scenario": "silent-stop",
+  "trace_id": "6b3176aa5311aaed664dc2653bd1e71f",
+  "trace_id_source": "aws/spans, filled later by tools/fill_trace_ids.py"
+}

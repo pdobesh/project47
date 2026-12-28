@@ -1,0 +1,10 @@
+{
+  "alert": "KubePodOOMKilled",
+  "alert_fired_at": "2026-12-27T18:58:54Z",
+  "fault_started_at": "2026-12-27T18:57:40Z",
+  "node": "project43",
+  "proposal_at": "2026-12-27T18:59:36Z",
+  "scenario": "oom-kill",
+  "trace_id": "6b3160063d517cf137438f7648c99890",
+  "trace_id_source": "aws/spans, filled later by tools/fill_trace_ids.py"
+}

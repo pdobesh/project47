@@ -1,0 +1,32 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "runbook_step",
+    "root_cause": "disk_full_deleted_open"
+  },
+  "proposal": {
+    "action_class": "runbook_step",
+    "alert": "NodeFilesystemAlmostFull",
+    "confidence": 0.9,
+    "evidence_ids": [
+      "bc877f4acd0f80ce426099e89b891d5cba66b8a149f480c631123914197fa7bc"
+    ],
+    "revert_commit": null,
+    "root_cause": "disk_full_deleted_open",
+    "runbook_step": "release_deleted_open_files",
+    "schema_version": 2,
+    "summary": "The alert 'NodeFilesystemAlmostFull' is a real incident. The root cause is 'disk_full_deleted_open', as there are deleted files still held open by processes. The action class is 'runbook_step', and the recommended runbook step is to release these deleted open files."
+  },
+  "raw_proposal": {
+    "action_class": "runbook_step",
+    "confidence": 0.9,
+    "evidence_ids": [
+      "bc877f4acd0f80ce426099e89b891d5cba66b8a149f480c631123914197fa7bc"
+    ],
+    "revert_commit": null,
+    "root_cause": "disk_full_deleted_open",
+    "runbook_step": "release_deleted_open_files",
+    "summary": "The alert 'NodeFilesystemAlmostFull' is a real incident. The root cause is 'disk_full_deleted_open', as there are deleted files still held open by processes. The action class is 'runbook_step', and the recommended runbook step is to release these deleted open files."
+  },
+  "violation": null
+}

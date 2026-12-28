@@ -1,0 +1,34 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "propose_pr",
+    "root_cause": "oom_kill"
+  },
+  "proposal": {
+    "action_class": "propose_pr",
+    "alert": "KubePodOOMKilled",
+    "confidence": 0.95,
+    "evidence_ids": [
+      "5226a197daafb2af1c1a032a0fec7ab3e9025e96383f7176349d64cd37bae17f",
+      "6098e601190fcbfd270262595134ad1cf962d0c03a269689b1df7fec53298ce5"
+    ],
+    "revert_commit": null,
+    "root_cause": "oom_kill",
+    "runbook_step": null,
+    "schema_version": 2,
+    "summary": "The alert 'KubePodOOMKilled' indicates that a pod was killed by the OOM killer due to memory exhaustion. The evidence shows that the pod 'Thread-15434 (p)' was killed. The appropriate action is to propose a pull request to increase the memory limit for the affected pods."
+  },
+  "raw_proposal": {
+    "action_class": "propose_pr",
+    "confidence": 0.95,
+    "evidence_ids": [
+      "5226a197daafb2af1c1a032a0fec7ab3e9025e96383f7176349d64cd37bae17f",
+      "6098e601190fcbfd270262595134ad1cf962d0c03a269689b1df7fec53298ce5"
+    ],
+    "revert_commit": null,
+    "root_cause": "oom_kill",
+    "runbook_step": null,
+    "summary": "The alert 'KubePodOOMKilled' indicates that a pod was killed by the OOM killer due to memory exhaustion. The evidence shows that the pod 'Thread-15434 (p)' was killed. The appropriate action is to propose a pull request to increase the memory limit for the affected pods."
+  },
+  "violation": null
+}

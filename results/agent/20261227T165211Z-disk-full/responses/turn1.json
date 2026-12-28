@@ -1,0 +1,30 @@
+{
+  "metrics": {
+    "latencyMs": 564
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>I need to determine if the alert \"NodeFilesystemAlmostFull\" is a real incident and identify the most likely root cause. I will start by reading the node_disk evidence to understand the disk usage and check for deleted files that are still held open by processes.</thinking>\n"
+        },
+        {
+          "toolUse": {
+            "input": {
+              "profile": "node_disk"
+            },
+            "name": "get_evidence",
+            "toolUseId": "tooluse_6zfOBfTWFhS8nuwewIRRyL"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 1849,
+    "output": 77,
+    "total": 1926
+  }
+}
