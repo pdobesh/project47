@@ -3,10 +3,10 @@
 The triage agent runs on Amazon Bedrock AgentCore Runtime under its own role, reads evidence through
 the tool gateway of Brief 6 and returns a version 2 proposal. It has hard limits, a kill switch,
 traces and a named endpoint `live` that is pinned to one version and can be rolled back. It still
-only reads and proposes. The plan and all decisions are in [PLAN.md](PLAN.md). Status: Session B
-(Runtime) is in progress. The six live runs, the rollback time and the kill switch time are recorded
-below. Both `silent-stop` runs ended in a wrong `no_action`. The SHOULD part (step 15) and the close
-of the session (step 16) are open.
+only reads and proposes. The plan and all decisions are in [PLAN.md](PLAN.md). Status: closed on
+2026-12-28 by the owner's decision. The six live runs, the rollback time and the kill switch time are
+recorded below; both `silent-stop` runs ended in a wrong `no_action`. The rest of the SHOULD part
+(step 15) is left out, and the teardown (step 17) is deferred: the runtime and the CI roles still exist.
 
 <!-- cost_report:start (written by tools/cost_report.py, do not edit by hand) -->
 
