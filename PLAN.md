@@ -241,8 +241,7 @@ Progress on 2026-12-28 (steps 13, 14 and 16; the runs are of 2026-12-26 to 2026-
 - The log search (`tools/log_check.py`, on `main` since pull request 51) passed for all six counting
   runs: no prompt, runbook, answer or evidence text in the logs and spans.
 - Step 16, the records part: `cost_report.py --validate` passes and `--readme` has written both sections. All
-  sessions in the ledger are stopped, and no node ran after the stop of `project44` on 2026-12-28. Open:
-  `tools/stop_sessions.py` by the owner, which on 2026-12-28 found no open session. Step 16 is done.
+  sessions in the ledger are stopped, and no node ran after the stop of `project44` on 2026-12-28. On 2026-12-28 the owner ran `tools/stop_sessions.py`: it found no open session. Step 16 is done.
 
 Closed on 2026-12-28 by the owner's decision (the short way):
 - Step 15, done in part: `agent.local` runs on the core and a test compares it with the Runtime (acceptance
