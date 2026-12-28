@@ -238,13 +238,22 @@ Progress on 2026-12-28 (steps 13, 14 and 16; the runs are of 2026-12-26 to 2026-
   leaves such a run out of the table and the six, names it under the table and counts its cost.
 - The runs returned no trace ID. `tools/fill_trace_ids.py` took it from `aws/spans` and marks it in each
   `drill.json`.
-- The log search (`tools/log_check.py`, on the branch `log-check`, not on `main`) passed for all six counting
+- The log search (`tools/log_check.py`, on `main` since pull request 51) passed for all six counting
   runs: no prompt, runbook, answer or evidence text in the logs and spans.
 - Step 16, the records part: `cost_report.py --validate` passes and `--readme` has written both sections. All
   sessions in the ledger are stopped, and no node ran after the stop of `project44` on 2026-12-28. Open:
-  `tools/stop_sessions.py` by the owner. Step 15 is open, and after its runs the README is written again.
+  `tools/stop_sessions.py` by the owner, which on 2026-12-28 found no open session. Step 16 is done.
 
-Steps 1 to 14 are done. What is left:
+Closed on 2026-12-28 by the owner's decision (the short way):
+- Step 15, done in part: `agent.local` runs on the core and a test compares it with the Runtime (acceptance
+  check 1), the model responses are recorded, the logs were searched after the live runs and the runbook
+  `runbooks/agent-degraded.md` is written. Left out: a further canary run, the alarm check (O3) and six more runs.
+- Step 17 is deferred, not done: the runtime, its endpoint, log groups, filters and alarm stay, CI keeps
+  `rl-ci-agent-plan` and `rl-ci-agent-deploy`, and `rl-operator` stays. Before a teardown: `tools/apply.py`
+  has no safe destroy of `infra-agent/` yet (it has to check the state key in `backend.hcl` and the profile),
+  the AWS jobs leave the workflows first, and waiting `release` runs are rejected.
+
+Steps 1 to 14 and 16 are done. The state of the others is in their rows:
 
 | # | Step | Who | Needs | Done when |
 |---|---|---|---|---|
@@ -252,9 +261,9 @@ Steps 1 to 14 are done. What is left:
 | 12 | **Done 2026-12-26.** B2 rollback: C changes one word of the prompt and adds the missing mask to `agent/mcp_client.py` (pull request) → O approves `publish` → release pull request (version 4) → O approves the apply → pull request `live_version = "4"` → apply → `--info` shows the new hash → pull request `live_version = "3"` → merge, O runs `tools/rollback_test.py` and approves the apply. The way back is to version 3: version 1 cannot triage and version 2 has no telemetry filter. The change must be in the prompt, because `rollback_test.py` tells the versions apart by the prompt hash, and versions 1 to 3 share one. The mask works on the computer that writes the record, so the way back to version 3 does not take it away | C pull requests, O approvals and the test | 10b | `results/rollback/<UTC>.json` |
 | 13 | **Done: applied 2026-12-24, checked with the run of 2026-12-26.** Node for live runs (proposal S3, decided by the owner on 2026-12-23): the live tool and the `SendCommand` condition of `rl-tool-live` use the tag `RlLiveTarget = true`. They leave `Project = aws-reliability-lab`, because Brief 8 sends a document that changes things to nodes with that tag. The nodes of `project43` and `project44` get the new tag. The document `rl-evidence` now fits these nodes: their k3s node name, the backup timer of `project44`, and an answer of at most 4,000 characters. The application log of the live gateway leaves out the message bodies, so no evidence text (O2). Order: the port of `bootstrap/` is merged in `project48` and applied there, then the pull request here is merged and `infra/` applied, then one line in `infra/main.tf` of `project43` and of `project44`, merged while no node runs: the merge starts an apply that stops a running node, and until the owner approves it, it holds back a stop and the nightly reaper | C pull requests, O approvals and applies | — | a live call returns evidence, not `no_target` |
 | 14 | **Done 2026-12-28.** B4: two runs each of `disk-full`, `oom-kill` (`project43` node) and `silent-stop` (`project44` node, about 17 minutes each) with `tools/drill.py --with-agent <scenario> --repo <folder>`. It runs the drill of the other repository, calls the agent when the alert fires and lets the drill recover after the answer. The alerts have other names there (`DrillFilesystemAlmostFull`, `AppPodRestarting`, `BackupTooOld`), so the tool passes the name that has a runbook here. `project44` backs up every 5 minutes, and by the old text of `gateway/runbooks/database-backup-stale.md` a backup of 17 minutes ago was no problem. Step 13 deploys a text for any schedule | O runs, C records | 11, 12, 13 | six folders under `results/agent/`, each with a `drill.json`; after each session the node is off, with its stop approved |
-| 15 | B6 SHOULD: canary run and searches (O2; the code is step 10b), alarm check (O3), runbook, six more runs (ADR 0006 is written); A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
-| 16 | **Records and README done 2026-12-28; `stop_sessions.py` and nodes off open.** B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py --validate`, then `--readme` (C runs it: it reads files only); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
-| 17 | End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator` by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
+| 15 | **Done in part 2026-12-28, the rest left out by the owner.** B6 SHOULD: canary run and searches (O2; the code is step 10b), alarm check (O3), runbook, six more runs (ADR 0006 is written); A6 rest (`agent/local.py` on the core) and `responses/turn<k>.json` | C writes, O runs | 14 | checks in section 9 |
+| 16 | **Done 2026-12-28.** B7: `tools/stop_sessions.py`; nodes off; `tools/cost_report.py --validate`, then `--readme` (C runs it: it reads files only); README table "Agent, live", rollback and kill switch times | O runs, C writes | 15 | checkpoint B |
+| 17 | **Deferred by the owner on 2026-12-28.** End: `apply.py infra-agent --allow-destroy`; remove both CI roles and `rl-operator` by a bootstrap pull request in `project48` | O | 16 | no runtime; roles gone |
 
 Small open items: archive `project46`; a lifecycle rule for `project47/plans/`; apply the narrowed `main` trust of
 `rl-ci-agent-plan` (`terraform.yml` only; changed here, not yet applied from `project48`); check the credit and the Bedrock budget e-mail.
