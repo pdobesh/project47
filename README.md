@@ -4,33 +4,49 @@ The triage agent runs on Amazon Bedrock AgentCore Runtime under its own role, re
 the tool gateway of Brief 6 and returns a version 2 proposal. It has hard limits, a kill switch,
 traces and a named endpoint `live` that is pinned to one version and can be rolled back. It still
 only reads and proposes. The plan and all decisions are in [PLAN.md](PLAN.md). Status: Session B
-(Runtime) is in progress. The agent runs in the Runtime, and its rollback and kill switch are
-measured; the table of live runs below is not filled yet.
+(Runtime) is in progress. The six live runs, the rollback time and the kill switch time are recorded
+below. Both `silent-stop` runs ended in a wrong `no_action`. The SHOULD part (step 15) and the close
+of the session (step 16) are open.
 
 <!-- cost_report:start (written by tools/cost_report.py, do not edit by hand) -->
 
 ## Agent, live
 
-> **DRAFT.** Every **TBD** is a placeholder for a value that is not in a committed record yet.
-> `python tools/cost_report.py --readme` replaces this whole section with one written from the records.
-
 | Run | Scenario | Root cause | As expected | Action | Reason code | Alert to proposal | Turns | Tool calls | Tokens | Release |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **TBD** (run 1) | disk-full | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** |
-| **TBD** (run 2) | disk-full | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** |
-| **TBD** (run 3) | oom-kill | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** |
-| **TBD** (run 4) | oom-kill | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** |
-| **TBD** (run 5) | silent-stop | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** |
-| **TBD** (run 6) | silent-stop | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** |
+| [20261226T211131Z](results/agent/20261226T211131Z-disk-full) | disk-full | disk_full_deleted_open | yes | runbook_step | - | 37 s | 3 | 2 | 8 099 | 2026.12.26-9 |
+| [20261227T154104Z](results/agent/20261227T154104Z-oom-kill) | oom-kill | oom_kill | yes | propose_pr | - | 27 s | 4 | 3 | 17 542 | 2026.12.26-9 |
+| [20261227T165211Z](results/agent/20261227T165211Z-disk-full) | disk-full | unknown | no (expected disk_full_deleted_open) | escalate | structured_output | 40 s | 4 | 2 (2 malformed) | 15 255 | 2026.12.26-9 |
+| [20261227T185917Z](results/agent/20261227T185917Z-oom-kill) | oom-kill | oom_kill | yes | propose_pr | - | 42 s | 4 | 3 | 17 848 | 2026.12.26-9 |
+| [20261227T203554Z](results/agent/20261227T203554Z-silent-stop) | silent-stop | none | no (expected backup_stale) | no_action | - | 20 s | 2 | 1 | 5 064 | 2026.12.26-9 |
+| [20261228T113847Z](results/agent/20261228T113847Z-silent-stop) | silent-stop | none | no (expected backup_stale) | no_action | - | 48 s | 2 | 1 | 5 185 | 2026.12.26-9 |
 
 n = 2 per scenario, observations, not rates. Model: `amazon.nova-lite-v1:0` in `eu-north-1`.
 
 As expected: is the final root cause the one that the recorded cases with the same alert expect (`cases/*/expected.json`), or `none` on a healthy system? This repository defines no expected cause per scenario. Reason code: why the code, not the model, ended a run as an escalation. Its root cause is then `unknown`, which counts as no.
 
-Test calls are left out here: [20261222T165828Z](results/agent/20261222T165828Z-NodeFilesystemAlmostFull), [20261223T140557Z](results/agent/20261223T140557Z-NodeFilesystemAlmostFull), [20261223T141111Z](results/agent/20261223T141111Z-NodeFilesystemAlmostFull).
+Not counted, and not in the table: [20261228T104038Z](results/agent/20261228T104038Z-silent-stop) (silent-stop). The agent switch was off (`agent_disabled`), so the agent did not triage. The cost below counts it.
+
+Test calls are left out here, but the cost below counts them: [20261222T165828Z](results/agent/20261222T165828Z-NodeFilesystemAlmostFull), [20261223T140557Z](results/agent/20261223T140557Z-NodeFilesystemAlmostFull), [20261223T141111Z](results/agent/20261223T141111Z-NodeFilesystemAlmostFull).
 
 - Rollback from version 4 to 3: 12 s from the start of the apply to the first answer of the old version, 701 s from the merge ([record](results/rollback/20261226T113641Z.json)).
 - Kill switch: 13 s from the confirmed `off` to the end of the first refused run; the resolution is one run plus up to 10 s of cache ([record](results/killswitch/20261224T174801Z.json)).
+
+## Cost of Brief 7
+
+As of 2026-12-28, from the run records and the session ledger, not from the bill. List prices of `eu-north-1`, published 2026-12-11 (model) and 2026-11-30 (AgentCore). Amounts in the table are rounded up.
+
+| Item | Basis | Kind | USD |
+| --- | --- | --- | --- |
+| Model | 9 runs with 79 627 input and 3 546 output tokens | measured | 0.0061 |
+| Model, tokens not recorded | 4 runs, 0.003 USD each | bound | 0.0120 |
+| Runtime | 52 sessions from start to stop, 1 vCPU and 1 GB | bound | 0.0193 |
+| Gateway | 15 sessions, 8 calls each | bound | 0.0006 |
+| Total | without the node | at most | 0.0380 |
+
+The bounds rest on the assumptions of PLAN.md, section 8: at most 0.003 USD for the model and 8 gateway calls in one triage, and at most 1 vCPU for 90 s and 1 GB for 390 s in one session, at the dearer of the two list prices (V2). By the same section CloudWatch, S3 and GitHub Actions cost about 0. Runs of the agent outside the Runtime (local, evaluation) are not counted.
+
+Listed apart, the lab node: about 0.12 USD per hour. The live runs used at least 47 minutes, from fault to proposal: 0.09 USD. The plan estimates about 4 hours: 0.48 USD.
 
 ---
 

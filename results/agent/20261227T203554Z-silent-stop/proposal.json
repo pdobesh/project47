@@ -1,0 +1,32 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "no_action",
+    "root_cause": "none"
+  },
+  "proposal": {
+    "action_class": "no_action",
+    "alert": "DatabaseBackupStale",
+    "confidence": 1.0,
+    "evidence_ids": [
+      "4de6d0f2c3e4ca824c61160607d95e11b0bf7cb96f72a93ea4302195469c7073"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "schema_version": 2,
+    "summary": "The alert 'DatabaseBackupStale' is a false alarm. The most recent successful backup was completed less than 48 hours ago, and the backup job is running as expected."
+  },
+  "raw_proposal": {
+    "action_class": "no_action",
+    "confidence": 1.0,
+    "evidence_ids": [
+      "4de6d0f2c3e4ca824c61160607d95e11b0bf7cb96f72a93ea4302195469c7073"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "summary": "The alert 'DatabaseBackupStale' is a false alarm. The most recent successful backup was completed less than 48 hours ago, and the backup job is running as expected."
+  },
+  "violation": null
+}

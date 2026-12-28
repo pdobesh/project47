@@ -1,0 +1,10 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "escalate",
+    "root_cause": "unknown"
+  },
+  "proposal": null,
+  "raw_proposal": null,
+  "violation": "agent_disabled"
+}

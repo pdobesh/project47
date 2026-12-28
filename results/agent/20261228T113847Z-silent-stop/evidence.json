@@ -1,0 +1,17 @@
+{
+  "alert": "DatabaseBackupStale",
+  "evidence_ids": [
+    "f3bbc722c6f0acaa1dbecbd50a389ce8c51d498bdfef77dff8f77ff53d0cafac"
+  ],
+  "tool_calls": [
+    {
+      "arguments": {
+        "profile": "backup_status",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "f3bbc722c6f0acaa1dbecbd50a389ce8c51d498bdfef77dff8f77ff53d0cafac",
+      "tool": "get_evidence"
+    }
+  ]
+}

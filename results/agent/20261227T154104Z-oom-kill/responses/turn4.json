@@ -1,0 +1,39 @@
+{
+  "metrics": {
+    "latencyMs": 1653
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>The runbook confirms that if a container is killed by the OOM killer, the action is to propose a pull request to increase the memory limit for the affected pod. The evidence supports this root cause, and the action class is \"propose_pr\".</thinking>\n\n"
+        },
+        {
+          "toolUse": {
+            "input": {
+              "action_class": "propose_pr",
+              "confidence": 0.95,
+              "evidence_ids": [
+                "7f006598510c566c6200a559d75e16b9402b801c6d9a24c26fd1475e6c0fc1bc",
+                "6ae6322e3eb2634a794308007a122c8c22b7ecf9f8394419af3b0c05a2e07aac"
+              ],
+              "revert_commit": null,
+              "root_cause": "oom_kill",
+              "runbook_step": null,
+              "summary": "The alert 'KubePodOOMKilled' is a real incident. The pod 'app-69c6bdcbdd-bcd72' was killed by the OOM killer due to memory exhaustion. The action is to propose a pull request to increase the memory limit for the affected pod."
+            },
+            "name": "report_triage",
+            "toolUseId": "tooluse_C6cBR7CnozRMshRZyrgsTp"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 5878,
+    "output": 300,
+    "total": 6178
+  }
+}

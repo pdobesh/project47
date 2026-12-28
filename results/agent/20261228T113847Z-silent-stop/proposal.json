@@ -1,0 +1,32 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "no_action",
+    "root_cause": "none"
+  },
+  "proposal": {
+    "action_class": "no_action",
+    "alert": "DatabaseBackupStale",
+    "confidence": 0.95,
+    "evidence_ids": [
+      "f3bbc722c6f0acaa1dbecbd50a389ce8c51d498bdfef77dff8f77ff53d0cafac"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "schema_version": 2,
+    "summary": "The most recent successful database backup was completed 17 minutes ago, which is within the 48-hour limit for a daily backup. The backup job is running as expected, so this alert is likely a false alarm."
+  },
+  "raw_proposal": {
+    "action_class": "no_action",
+    "confidence": 0.95,
+    "evidence_ids": [
+      "f3bbc722c6f0acaa1dbecbd50a389ce8c51d498bdfef77dff8f77ff53d0cafac"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "summary": "The most recent successful database backup was completed 17 minutes ago, which is within the 48-hour limit for a daily backup. The backup job is running as expected, so this alert is likely a false alarm."
+  },
+  "violation": null
+}
