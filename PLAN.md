@@ -253,6 +253,13 @@ Closed on 2026-12-28 by the owner's decision (the short way):
   has no safe destroy of `infra-agent/` yet (it has to check the state key in `backend.hcl` and the profile),
   the AWS jobs leave the workflows first, and waiting `release` runs are rejected.
 
+After the close, 2026-12-29: the nodes of `project43` and `project44` ran at the same time, both with
+`RlLiveTarget = true`, and one `get_evidence` answer held the data of both clusters. The tag stays on
+both (S3 above): each drill needs its own node, one at a time. `rl-tool-live` now enforces that. When
+the command is listed on more than one instance, it answers `no_target` and reads and stores nothing.
+The code is an existing one, so the released agent needs no change. In AWS only after the owner applies
+`infra/`.
+
 Steps 1 to 14 and 16 are done. The state of the others is in their rows:
 
 | # | Step | Who | Needs | Done when |

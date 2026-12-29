@@ -12,14 +12,17 @@ within 10 seconds; an error is never kept, so the next call reads again.
   get_evidence  source exactly "live", profile one of the five, pod optional (decision S5). Sends the
                 Command document rl-evidence (decision X1) with SSM Run Command to the instances
                 tagged RlLiveTarget = true, the only ones the role may reach (decision L1; the tag
-                is step 13 of PLAN.md): the k3s nodes of project43 and project44.
+                is step 13 of PLAN.md): the k3s nodes of project43 and project44. They are two
+                clusters, so one call reads one node only.
                 SSM is asynchronous, so the function then polls ListCommandInvocations:
+                  more than one instance listed                             no_target
                   no invocation 5 seconds after the send (TARGET_SECONDS)   no_target
-                  an invocation not finished 20 seconds after the send     timeout
-                Every finished invocation is read with GetCommandInvocation. The text has one
-                section per instance, in instance order: a header line with the instance and the
-                status, the standard output, and the standard error if there is any. A failed
-                command is evidence too: its status is in the header.
+                  the invocation not finished 20 seconds after the send     timeout
+                Nothing is read or stored in these cases. With more than one instance, the log line
+                holds their number in `instances`.
+                The finished invocation is read with GetCommandInvocation. The text is a header
+                line with the instance and the status, the standard output, and the standard error
+                if there is any. A failed command is evidence too: its status is in the header.
   get_runbook   source exactly "live", alert an exact alert name: gateway.functions.common.get_runbook,
                 the same lookup as on the cases gateway.
 
@@ -145,6 +148,9 @@ def _get_evidence(arguments: dict[str, str], context: object, log: dict) -> str:
     log["command_id"] = command_id
     while True:
         statuses = _invocations(ssm, command_id, log)
+        if len(statuses) > 1:  # two clusters run: their logs never go into one answer
+            log["instances"] = len(statuses)
+            raise ToolError("no_target")
         elapsed = _clock() - start
         if statuses and FINISHED.issuperset(statuses.values()):
             break
@@ -154,11 +160,9 @@ def _get_evidence(arguments: dict[str, str], context: object, log: dict) -> str:
             raise ToolError("timeout")
         _sleep(POLL_INTERVAL)
     log["instances"] = len(statuses)
-    sections = []
-    for instance in sorted(statuses):
-        result = _aws(log, "ssm_error", lambda: ssm.get_command_invocation(CommandId=command_id, InstanceId=instance))
-        sections.append(_section(instance, result))
-    return "\n\n".join(sections)
+    instance = next(iter(statuses))
+    result = _aws(log, "ssm_error", lambda: ssm.get_command_invocation(CommandId=command_id, InstanceId=instance))
+    return _section(instance, result)
 
 
 def _invocations(ssm, command_id: str, log: dict) -> dict[str, str]:

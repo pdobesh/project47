@@ -50,14 +50,16 @@ class FakeSSM:
 
     `switch` is the parameter's value, or an exception to raise. `instances` maps an instance ID to
     the list of statuses that ListCommandInvocations reports on successive polls (the last one
-    repeats); `appear_after` is the number of polls that list nothing yet.
+    repeats; None: that instance is not listed yet); `appear_after` is the number of polls that list
+    nothing yet. `result_reads` holds the instances whose output was asked for.
     """
 
     def __init__(self, clock: Clock):
         self.clock = clock
         self.switch: object = "true"
-        self.instances: dict[str, list[str]] = {"i-0aaa1111bbbb2222c": ["InProgress", "Success"]}
+        self.instances: dict[str, list[str | None]] = {"i-0aaa1111bbbb2222c": ["InProgress", "Success"]}
         self.outputs: dict[str, dict] = {}
+        self.result_reads: list[str] = []
         self.appear_after = 0
         self.send_error: Exception | None = None
         self.list_error: Exception | None = None
@@ -97,6 +99,7 @@ class FakeSSM:
             {"CommandId": COMMAND_ID, "InstanceId": i, "Status": s[min(self.polls - self.appear_after, len(s)) - 1]}
             for i, s in self.instances.items()
         ]
+        listed = [invocation for invocation in listed if invocation["Status"] is not None]
         # Two pages when there is more than one instance, to prove that every page is read.
         if len(listed) > 1 and "NextToken" not in kwargs:
             return {"CommandInvocations": listed[:1], "NextToken": "page-2"}
@@ -105,6 +108,7 @@ class FakeSSM:
     def get_command_invocation(self, **kwargs):
         assert kwargs["CommandId"] == COMMAND_ID
         instance = kwargs["InstanceId"]
+        self.result_reads.append(instance)
         status = self.instances[instance][-1]
         default = {"StandardOutputContent": f"profile node_disk on {instance}\nFilesystem  Size  Used Avail Use%\n/dev/nvme0n1p1 20G 19G 1G 95% /\n", "StandardErrorContent": ""}
         return {"CommandId": COMMAND_ID, "InstanceId": instance, "Status": status, **self.outputs.get(instance, default)}
@@ -224,17 +228,11 @@ def test_the_text_is_redacted_before_it_is_hashed_stored_or_returned(ssm, s3):
     assert FAKE_KEY not in stored and "ops@example.com" not in stored and "[REDACTED:" in stored
 
 
-def test_every_instance_is_a_section_in_instance_order_with_its_status_and_stderr(ssm, s3):
-    ssm.instances = {"i-0bbb": ["Success"], "i-0aaa": ["InProgress", "Failed"]}
-    ssm.outputs = {
-        "i-0aaa": {"StandardOutputContent": "", "StandardErrorContent": "kubectl: connection refused\n"},
-        "i-0bbb": {"StandardOutputContent": "ok\n", "StandardErrorContent": ""},
-    }
+def test_a_failed_command_is_evidence_with_its_status_and_stderr(ssm, s3):
+    ssm.instances = {"i-0aaa": ["InProgress", "Failed"]}
+    ssm.outputs = {"i-0aaa": {"StandardOutputContent": "", "StandardErrorContent": "kubectl: connection refused\n"}}
     text = evidence("k8s_workload")["text"]
-    assert text == (
-        "instance i-0aaa status Failed\n(no output)\n--- stderr ---\nkubectl: connection refused\n\n"
-        "instance i-0bbb status Success\nok"
-    )
+    assert text == "instance i-0aaa status Failed\n(no output)\n--- stderr ---\nkubectl: connection refused"
 
 
 def test_a_long_output_is_cut_and_marked(ssm, s3):
@@ -400,9 +398,24 @@ def test_a_command_not_finished_after_twenty_seconds_is_timeout(ssm, s3, clock):
     assert s3.calls == []
 
 
-def test_one_unfinished_instance_of_two_is_timeout(ssm, s3):
-    ssm.instances = {"i-0aaa": ["Success"], "i-0bbb": ["Pending", "Delayed"]}
-    assert evidence()["error"] == "timeout"
+# --- one node only: the logs of two clusters never come back as one answer ------------------------
+
+
+@pytest.mark.parametrize(
+    "instances",
+    [
+        {"i-0aaa": ["Success"], "i-0bbb": ["Success"]},
+        {"i-0aaa": ["Success"], "i-0bbb": ["Pending"]},  # no timeout: waiting would not change the answer
+        {"i-0aaa": ["InProgress", "Success"], "i-0bbb": [None, "Success"]},  # the second is listed later
+    ],
+)
+def test_two_answering_nodes_are_no_target_and_nothing_is_read_or_stored(ssm, s3, clock, capsys, instances):
+    ssm.instances = instances
+    assert evidence() == {"error": "no_target", "retryable": True}
+    assert ssm.result_reads == [] and s3.calls == []
+    assert clock.slept <= handler.POLL_INTERVAL
+    line = log_lines(capsys)[-1]
+    assert line["outcome"] == "no_target" and line["instances"] == 2
 
 
 def test_a_command_not_listed_yet_is_polled_again(ssm, s3):
