@@ -95,7 +95,7 @@ call in `evidence.json`.
 | `agent_disabled` | The switch is off, or the live tool cannot read it | It is already off. Check `agent_switch.py status` |
 | `gateway_error` | The gateway did not connect, or gave an unusable answer | No. Run step 3 with `--selfcheck` to see which calls fail |
 | `model_error` | The Bedrock call failed. The run logs 0 tokens, so the alarm misses it | No |
-| `tool_errors` above 0 | `no_target`: no node with the tag `RlLiveTarget = true` is running, normal when the nodes are off. `timeout`, `unavailable`: Systems Manager or S3 | No |
+| `tool_errors` above 0 | `no_target`: no node with the tag `RlLiveTarget = true` is running, normal when the nodes are off, or more than one is (the log line of `rl-tool-live` then has `instances` above 1: stop all but one). `timeout`, `unavailable`: Systems Manager or S3 | No |
 | Escalates, reason `null` | The model's own decision, often after tool errors | No |
 | `AWS error: …`, `{"error": …}` or nothing for 3 minutes | No run, so usually no log line and no metric. `config` means wrong settings of the runtime | No. Try the command of step 6.4 (`--info`), which needs no model and no tool |
 

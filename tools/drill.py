@@ -6,7 +6,7 @@
     python tools/drill.py --with-agent false-page --alert <alert with a runbook>  # no drill, no fault
 
 Owner only: the agent is called with the profile `rl-operator`, the drill uses the operator profile of its own
-repository (D8). Its node has to be on, and no other node with the tag RlLiveTarget: the live tool reads them all.
+repository (D8). Its node has to be on, and no other node with the tag RlLiveTarget: the live tool answers no_target.
 The agent must not be switched off. --dry-run prints what would be started and called, and does neither.
 
 The drill runs as a child process and this tool reads its log. At the line that says the alert fires it calls
