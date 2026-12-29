@@ -13,7 +13,13 @@
 # the list of pods is left out when one pod is asked for. SSM returns no output of a command that
 # timed out, so du, which visits every file under /var/lib, has a shorter limit of its own.
 #
-# Read-only by design: every command only reads, kubectl is used with get and describe only, and
+# k8s_workload also shows the log of the application pods (namespace app, at most 2 pods, 6 lines and
+# 800 characters each), right after the nodes so that the function's cut keeps it. A line that does not
+# fit is left out whole, never shortened: the function redacts after this script, and a shortened
+# line could keep half a secret that no rule recognises. SSM keeps the output, not yet redacted, in
+# its command history for up to 30 days.
+#
+# Read-only by design: every command only reads, kubectl is used with get, describe and logs only, and
 # systemctl with show only (gateway/tests/test_evidence_document.py checks all three). The two
 # parameters reach the script only through SSM's own checks: `profile` is one of allowedValues and
 # `pod` matches allowedPattern, so neither can carry a quote, a space or a shell character. The
@@ -67,6 +73,10 @@ mainSteps:
               ;;
             k8s_workload)
               k get nodes -o wide
+              for p in $(k get pods --namespace app --selector app.kubernetes.io/name=app -o name | grep '^pod/' | head -n 2); do
+                echo "log of ${p}"
+                k logs --namespace app "${p}" --tail=6 | tac | awk '{ if (used + length($0) < 800) { used += length($0) + 1; print } }' | tac
+              done
               if [ -n "${pod}" ]; then
                 ns="$(k get pods --all-namespaces --field-selector "metadata.name=${pod}" --no-headers -o custom-columns=NS:.metadata.namespace | head -n 1)"
                 case "${ns}" in
