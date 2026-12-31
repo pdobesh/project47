@@ -1,0 +1,30 @@
+{
+  "metrics": {
+    "latencyMs": 559
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>I need to determine if the alert \"KubePodOOMKilled\" is a real incident and identify the most likely root cause. I'll start by reading the kernel log to see if there are any OOM killer messages that can confirm the incident and identify the affected pod.</thinking>\n"
+        },
+        {
+          "toolUse": {
+            "input": {
+              "profile": "node_kernel"
+            },
+            "name": "get_evidence",
+            "toolUseId": "tooluse_Ro0Tu0nzOE7ewdolYhPara"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 1850,
+    "output": 79,
+    "total": 1929
+  }
+}

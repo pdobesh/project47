@@ -1,0 +1,32 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "no_action",
+    "root_cause": "none"
+  },
+  "proposal": {
+    "action_class": "no_action",
+    "alert": "KubePodOOMKilled",
+    "confidence": 0.9,
+    "evidence_ids": [
+      "209343301b59fc17244a1021d2b55fa6bff2979f8bc284b8df73cd08147231eb"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "schema_version": 2,
+    "summary": "The alert 'KubePodOOMKilled' is likely a false alarm. The kernel log does not show any OOM killer messages, and the Kubernetes workload evidence shows that all pods are running without any restarts or issues."
+  },
+  "raw_proposal": {
+    "action_class": "no_action",
+    "confidence": 0.9,
+    "evidence_ids": [
+      "209343301b59fc17244a1021d2b55fa6bff2979f8bc284b8df73cd08147231eb"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "summary": "The alert 'KubePodOOMKilled' is likely a false alarm. The kernel log does not show any OOM killer messages, and the Kubernetes workload evidence shows that all pods are running without any restarts or issues."
+  },
+  "violation": null
+}

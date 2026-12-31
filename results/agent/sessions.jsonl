@@ -102,3 +102,13 @@
 {"at": "2026-12-28T10:40:49Z", "event": "stopped", "session_id": "rl-triage-20261228T104038Z-silent-stop-d977f19b532b443aa9a17df02a66c87d"}
 {"at": "2026-12-28T11:38:47Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261228T113847Z-silent-stop", "session_id": "rl-triage-20261228T113847Z-silent-stop-ca9d3b7af9ab42389bdb9328f408a6be"}
 {"at": "2026-12-28T11:39:00Z", "event": "stopped", "session_id": "rl-triage-20261228T113847Z-silent-stop-ca9d3b7af9ab42389bdb9328f408a6be"}
+{"at": "2026-12-29T13:38:13Z", "endpoint": "live", "event": "started", "mode": "info", "run_id": "20261229T133813Z-info", "session_id": "rl-triage-20261229T133813Z-info-5e455c16211e4f11ad98520adc72d61a"}
+{"at": "2026-12-29T13:38:18Z", "event": "stopped", "session_id": "rl-triage-20261229T133813Z-info-5e455c16211e4f11ad98520adc72d61a"}
+{"at": "2026-12-29T13:46:16Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261229T134616Z-NodeFilesystemAlmostFull", "session_id": "rl-triage-20261229T134616Z-NodeFilesystemAlmostFull-f9faa59a31404a11813aa6fe4c92636d"}
+{"at": "2026-12-29T13:46:35Z", "event": "stopped", "session_id": "rl-triage-20261229T134616Z-NodeFilesystemAlmostFull-f9faa59a31404a11813aa6fe4c92636d"}
+{"at": "2026-12-29T14:24:00Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261229T142400Z-KubePodOOMKilled", "session_id": "rl-triage-20261229T142400Z-KubePodOOMKilled-919065f521114f96a0c4d2aec2d9ca67"}
+{"at": "2026-12-29T14:24:18Z", "event": "stopped", "session_id": "rl-triage-20261229T142400Z-KubePodOOMKilled-919065f521114f96a0c4d2aec2d9ca67"}
+{"at": "2026-12-29T15:29:34Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261229T152934Z-KubePodOOMKilled", "session_id": "rl-triage-20261229T152934Z-KubePodOOMKilled-7b0d0721c07345bfa29e0b0c6dc330e3"}
+{"at": "2026-12-29T15:29:53Z", "event": "stopped", "session_id": "rl-triage-20261229T152934Z-KubePodOOMKilled-7b0d0721c07345bfa29e0b0c6dc330e3"}
+{"at": "2026-12-29T15:34:42Z", "endpoint": "live", "event": "started", "mode": "triage", "run_id": "20261229T153442Z-KubePodOOMKilled", "session_id": "rl-triage-20261229T153442Z-KubePodOOMKilled-55cb70ce96d94010abfd45ad41365e3b"}
+{"at": "2026-12-29T15:35:00Z", "event": "stopped", "session_id": "rl-triage-20261229T153442Z-KubePodOOMKilled-55cb70ce96d94010abfd45ad41365e3b"}

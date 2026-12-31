@@ -1,0 +1,30 @@
+{
+  "metrics": {
+    "latencyMs": 662
+  },
+  "output": {
+    "message": {
+      "content": [
+        {
+          "text": "<thinking>The kernel log does not show any OOM killer messages, which means the alert \"KubePodOOMKilled\" might not be due to memory exhaustion. I need to check the Kubernetes workload to see if there are any pods that were killed by the OOM killer.</thinking> "
+        },
+        {
+          "toolUse": {
+            "input": {
+              "profile": "k8s_workload"
+            },
+            "name": "get_evidence",
+            "toolUseId": "tooluse_zycC6uGDaOHzLQyRLTfSNt"
+          }
+        }
+      ],
+      "role": "assistant"
+    }
+  },
+  "stopReason": "tool_use",
+  "usage": {
+    "input": 3609,
+    "output": 80,
+    "total": 3689
+  }
+}

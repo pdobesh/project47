@@ -1,0 +1,27 @@
+{
+  "alert": "KubePodOOMKilled",
+  "evidence_ids": [
+    "4092ab5820177a006492d90f841f2a725827e364ae75d2d9c786f26f495e50d0",
+    "209343301b59fc17244a1021d2b55fa6bff2979f8bc284b8df73cd08147231eb"
+  ],
+  "tool_calls": [
+    {
+      "arguments": {
+        "profile": "node_kernel",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "4092ab5820177a006492d90f841f2a725827e364ae75d2d9c786f26f495e50d0",
+      "tool": "get_evidence"
+    },
+    {
+      "arguments": {
+        "profile": "k8s_workload",
+        "source": "live"
+      },
+      "endpoint": "https://rl-tools-live-<suffix>.gateway.bedrock-agentcore.eu-north-1.amazonaws.com/mcp",
+      "evidence_id": "209343301b59fc17244a1021d2b55fa6bff2979f8bc284b8df73cd08147231eb",
+      "tool": "get_evidence"
+    }
+  ]
+}
