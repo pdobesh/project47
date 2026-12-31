@@ -1,0 +1,36 @@
+{
+  "detail": "",
+  "final": {
+    "action_class": "no_action",
+    "root_cause": "none"
+  },
+  "proposal": {
+    "action_class": "no_action",
+    "alert": "KubePodOOMKilled",
+    "confidence": 0.9,
+    "evidence_ids": [
+      "4092ab5820177a006492d90f841f2a725827e364ae75d2d9c786f26f495e50d0",
+      "bf487a995078aea9cbd05a53dfb47529628ae0415b0b6633dcf955793d7992fc",
+      "dc86bb97253cfc71724659c9221f067bae19aa1c564d9a375941ae8b92461264"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "schema_version": 2,
+    "summary": "The alert 'KubePodOOMKilled' is likely a false alarm. There are no OOM killer messages in the kernel logs, no pods were killed by the OOM killer, and there are no recent changes in the release configuration. No action is required."
+  },
+  "raw_proposal": {
+    "action_class": "no_action",
+    "confidence": 0.9,
+    "evidence_ids": [
+      "4092ab5820177a006492d90f841f2a725827e364ae75d2d9c786f26f495e50d0",
+      "bf487a995078aea9cbd05a53dfb47529628ae0415b0b6633dcf955793d7992fc",
+      "dc86bb97253cfc71724659c9221f067bae19aa1c564d9a375941ae8b92461264"
+    ],
+    "revert_commit": null,
+    "root_cause": "none",
+    "runbook_step": null,
+    "summary": "The alert 'KubePodOOMKilled' is likely a false alarm. There are no OOM killer messages in the kernel logs, no pods were killed by the OOM killer, and there are no recent changes in the release configuration. No action is required."
+  },
+  "violation": null
+}
